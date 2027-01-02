@@ -50,7 +50,15 @@ export const INDONESIAN: typeof ENGLISH = {
     setFirst: (sets) => `Mengambilnya dari ${sets}: ubah dulu kumpulan soalnya`,
     examinationsOf: "Ujian dengan soal ini",
     noneOnPage: "Tidak ada di halaman ini.",
+    examinationsOfPassage: "Ujian dengan bacaan ini",
+    keptEarlier: "Ujian yang tetap memakai versi sebelumnya",
+    keptAsPublished:
+      "Semuanya tetap berjalan seperti saat diterbitkan, dengan batas waktu, urutan, dan petunjuk versi itu. Hitung ulang hanya mengambil penilaian, soal, dan bacaan yang sudah dibetulkan, tidak yang lain. Ujian lain yang dibuat seperti ujian itu memakai versi terbaru. Setelah ujian yang pertama ditutup, halamannya memasukkan semua yang belum mengerjakannya ke ujian baru itu, dengan kode baru.",
+    makeLike: "Buat ujian lain seperti ini",
     useCorrected: "Pakai soal yang sudah dibetulkan",
+    usePassage: "Pakai bacaan yang sudah diperbaiki",
+    reachesWhoBegins: (version) =>
+      `Yang mulai dari sekarang membaca versi ${String(version)}. Yang sudah mulai tetap memakai versi saat mereka mulai, dan tidak ada skor yang berubah.`,
     reachesExaminations: (version) =>
       `Skor semua yang sudah mulai dihitung dengan versi ${String(version)}. Peserta yang belum mulai mendapat versi yang sudah diperbaiki.`,
     byAdministrator: "Administrator yang melakukannya.",
@@ -91,6 +99,8 @@ export const INDONESIAN: typeof ENGLISH = {
       doneBefore: (title) =>
         `Semua yang mendapat soal ini di “${title}” sudah diberi poinnya.`,
       rules: { "/reason": "Isi alasan 1 sampai 500 karakter." },
+      scoredNow: (versions) =>
+        `Skor ujian ini sekarang dihitung dengan versi ${versions} soal ini.`,
       refusals: {
         marked: {
           title: "Poin soal ini diberikan oleh penilai",
@@ -168,6 +178,28 @@ export const INDONESIAN: typeof ENGLISH = {
     importRules: { "/file": "Pilih paket yang akan diimpor." },
     unreadPackage:
       "Ini bukan paket QTI 3 yang bisa dibaca, atau terlalu besar. Pilih berkas ZIP seperti yang disimpan program pembuatnya.",
+    sameNames: {
+      pairs: "Nama yang sama",
+      identifier: "Nama",
+      inPackage: "Di paket",
+      here: "Di sini",
+      more: (count) => `Dan ${shown(count)} lagi.`,
+      question: "Apakah ini soal yang sama?",
+      notYet: (count, name) =>
+        `Belum ada yang diimpor: ${shown(count)} nama ${name === "" ? "di paket ini" : `dengan “${name}”`} sudah dipakai di sini, untuk isi yang tidak sama.`,
+      same: "Soal yang sama, dalam versi lain",
+      sameDescription:
+        "Yang ada di sini mendapat versi ini. Ujian tetap memakai versinya.",
+      others: "Soal lain, hanya namanya yang sama",
+      othersDescription:
+        "Disimpan di samping yang ada di sini, dengan nama paket di depan namanya.",
+      name: "Nama paket",
+      nameDescription:
+        "Bila versi sebelumnya dari paket ini diimpor dengan sebuah nama, isi nama itu lagi.",
+      nameRule: "Isi nama selain yang sudah dipakai.",
+      noName:
+        "Paket ini tidak bisa diberi nama, dan tidak ada yang disimpan: tesnya memanggil sebuah bagian dengan nama bagian itu sendiri, di tempat-tempat di bawah. Pembuatnya perlu memakai nama yang diberikan tes itu kepada bagian tersebut. Bila ternyata soalnya sama, pilihlah jawaban itu.",
+    },
     imported: (count) => `${shown(count)} isi sudah diimpor.`,
     nothingNew: "Tidak ada yang baru: semua isi paket ini sudah ada di sini.",
     storedHeading: "Isi paketnya",
@@ -238,6 +270,8 @@ export const INDONESIAN: typeof ENGLISH = {
       `${extension} ${place}${title === undefined ? "" : ` dalam “${title}”`}`,
     unreachedEntries: (outcome, entries) =>
       `Tabel ${outcome} tidak pernah memakai yang ditulis untuk ${entries}, karena baris sebelumnya sudah mengambil semua skor itu. Tabel batas bawah dimulai dari batas tertinggi.`,
+    hiddenEntries: (variable, answers) =>
+      `Pemetaan ${variable} tidak pernah memberikan poin untuk ${answers}, karena baris sebelumnya sudah mengambil semua jawaban itu. Baris yang membedakan huruf besar ditulis sebelum yang tidak membedakannya.`,
     outcomes: "Skor",
     outcome: "Skor",
     minimum: "Terkecil",
@@ -257,6 +291,8 @@ export const INDONESIAN: typeof ENGLISH = {
         ? "Ini hilang selamanya. Ekspor dulu bila mungkin masih Anda perlukan."
         : `Seluruh ${String(versions)} versinya hilang selamanya. Ekspor dulu bila mungkin masih Anda perlukan.`,
     isDeleted: (title) => `“${title}” sudah dihapus.`,
+    changedBeforeDeletion:
+      "Isinya berubah setelah Anda membukanya, jadi belum dihapus. Halaman ini menampilkan yang sekarang: lihat dulu, lalu hapus lagi.",
     deletedAfterPreview:
       "Sedang dihapus. Pratinjau atau ujian terhapus yang memakainya dibersihkan dulu.",
     keptByPreview:
@@ -324,8 +360,6 @@ export const INDONESIAN: typeof ENGLISH = {
   exchange: {
     offer: "Tukar soal",
     refusals: {
-      questions_not_exchangeable:
-        "Soal tes ini tidak bisa ditukar di sini. Tesnya memakai berkas dari paketnya yang tidak ikut ke versi baru, seperti gambar atau pengaturan yang memilih soalnya, atau tesnya terlalu besar. Tukar soalnya di program asalnya, lalu impor lagi.",
       test_changed:
         "Tes ini sudah berubah setelah Anda membukanya, jadi perubahan Anda belum disimpan. Sekarang soalnya ditampilkan seperti adanya: periksa, lalu simpan lagi.",
     },
@@ -347,6 +381,8 @@ export const INDONESIAN: typeof ENGLISH = {
     pickerTitle: (title) => `Pengganti untuk “${title}”`,
     hasLater: (latest, held) =>
       `Soal ini sudah diubah: tes memakai versi ${String(held)}, dan yang terbaru versi ${String(latest)}.`,
+    isAgain: (latest, earlier) =>
+      `Versi ${String(latest)} sama lagi dengan versi ${String(earlier)}.`,
     useVersion: (version) => `Pakai versi ${String(version)}`,
     use: "Pakai",
     useTitle: (title) => `Pakai “${title}”`,
@@ -363,6 +399,8 @@ export const INDONESIAN: typeof ENGLISH = {
         ? "Belum ada soal yang ditukar."
         : `${shown(count)} soal ditukar.`,
     none: "Belum ada soal yang ditukar. Tukar dulu satu soal, lalu simpan.",
+    takesPassages: () =>
+      "Versi yang disimpan juga memakai bacaan yang sudah diperbaiki",
     notTaken: (title) =>
       `“${title}” tidak bisa dipakai lagi. Tukar dengan soal lain.`,
     saved: (version) => `Versi ${String(version)} tersimpan.`,
@@ -374,7 +412,7 @@ export const INDONESIAN: typeof ENGLISH = {
     revise: "Ubah",
     reviseTitle: (title) => `Ubah “${title}”`,
     revisePurpose: (version) =>
-      `Anda mulai dari versi ${String(version)}, yang tetap seperti sekarang.`,
+      `Anda mulai dari versi ${String(version)}, yang tetap seperti sekarang. Ujian yang sudah dibuat tetap memakai versinya.`,
     title: "Judul tes",
     navigation: "Cara peserta berpindah soal",
     navigations: {

@@ -21,7 +21,7 @@ import {
   startAttemptOf,
   type StartedAttempt,
 } from "@provatia/kernel-testing/management";
-import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
+import { activated, pnpDocument } from "@provatia/kernel-testing/pnp-document";
 import {
   CONTENT,
   OPERATIONS,
@@ -307,22 +307,25 @@ const EXPLAINED = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsq
 </qti-assessment-item>`;
 
 /**
- * Starts an attempt of {@link EXPLAINED}, which may be answered twice, and of
- * the planets items `I2` and `I3`, in a part navigated in `mode` that shows
- * its explanations after each question.
+ * Starts an attempt of {@link EXPLAINED}, which may be answered twice, within
+ * `seconds` where they are given, and of the planets items `I2` and `I3`, in a
+ * part navigated in `mode` that shows its explanations after each question.
  */
 function startPracticeAttempt(
   mode: "linear" | "nonlinear" = "nonlinear",
   explainsLast = true,
+  seconds?: number,
 ): Promise<StartedAttempt> {
-  const identifier = `planets-practice-${mode}-${String(explainsLast)}`;
+  const identifier = `planets-practice-${mode}-${String(explainsLast)}-${String(seconds)}`;
+  const limit =
+    seconds === undefined ? "" : `<qti-time-limits max-time="${seconds}"/>`;
   return startAttemptOf(
     planetsWith(
       identifier,
       `<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="${identifier}" title="Planets explained">
   <qti-test-part identifier="P1" navigation-mode="${mode}" submission-mode="individual">
     <qti-assessment-section identifier="S1" title="Planets" visible="true">
-      <qti-assessment-item-ref identifier="I1" href="items/explained.xml"><qti-item-session-control max-attempts="2" show-feedback="${String(explainsLast)}"/></qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="I1" href="items/explained.xml"><qti-item-session-control max-attempts="2" show-feedback="${String(explainsLast)}"/>${limit}</qti-assessment-item-ref>
       <qti-assessment-item-ref identifier="I2" href="items/item-2.xml"/>
       <qti-assessment-item-ref identifier="I3" href="items/item-3.xml"/>
     </qti-assessment-section>
@@ -455,13 +458,128 @@ export function startAttemptWithBreaks(
   );
 }
 
+/** An item whose text has a recording that starts by itself. */
+const SOUNDED = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="sounded" title="Tone" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/>
+  <qti-item-body>
+    <audio src="../sounds/tone.wav" autoplay="true"/>
+    <p>You hear a <qti-text-entry-interaction response-identifier="RESPONSE"/>.</p>
+  </qti-item-body>
+</qti-assessment-item>`;
+
+/**
+ * Starts an attempt of {@link SOUNDED} whose candidate is granted breaks, and
+ * has a screen reader where `hasScreenReader`.
+ */
+function startSoundedQuestion(
+  hasScreenReader: boolean,
+): Promise<StartedAttempt> {
+  const breaks = "<environment><breaks>true</breaks></environment>";
+  return startAttemptOf(
+    planetsWith(
+      "planets-sounded",
+      `<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="planets-sounded" title="Planets heard">
+  <qti-test-part identifier="P1" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-assessment-section identifier="S1" title="Planets" visible="true">
+      <qti-assessment-item-ref identifier="I1" href="items/sounded.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+</qti-assessment-test>`,
+      { sounded: SOUNDED },
+      {
+        "sounds/tone.wav": wave(
+          new Uint8Array(PLAYED_SECONDS * SAMPLE_RATE).fill(128),
+        ),
+      },
+    ),
+    {
+      pnpDocument: pnpDocument(
+        hasScreenReader
+          ? activated(
+              "spoken",
+              `<spoken><reading-type>screen-reader</reading-type><link-indication>none</link-indication><typing-echo>none</typing-echo></spoken>${breaks}`,
+            )
+          : breaks,
+      ),
+    },
+  );
+}
+
+/**
+ * {@link EXPLAINED} as the item `name` beneath `interaction`, whose response
+ * `identifier` is of the base type `type`.
+ */
+const explainedBeneath = (
+  name: string,
+  interaction: string,
+  identifier: string,
+  type: string,
+) =>
+  EXPLAINED.replace('"explained"', `"${name}"`)
+    .replace(
+      "<qti-outcome-declaration",
+      `<qti-response-declaration identifier="${identifier}" cardinality="single" base-type="${type}"/>$&`,
+    )
+    .replace("<qti-item-body>", `$&${interaction}`);
+
+/** The interaction of `item`, bound to `response` in place of `bound`. */
+const interactionOf = (item: string, bound: string, response: string) =>
+  /<qti-item-body>(.*)<\/qti-item-body>/su
+    .exec(item)?.[1]
+    ?.replace(`"${bound}"`, `"${response}"`) ?? "";
+
+/**
+ * Starts an attempt of two questions, each with a hint and answered twice at
+ * most: `HEARD` beneath the recording of {@link PLAYED_ONCE}, and `SAID`
+ * beneath the task of {@link SPOKEN}, whose answer is `SPEECH`.
+ */
+function startQuestionsWithHints(): Promise<StartedAttempt> {
+  const tries =
+    '<qti-item-session-control max-attempts="2" show-feedback="true"/>';
+  return startAttemptOf(
+    planetsWith(
+      "planets-hints",
+      `<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="planets-hints" title="Planets with hints">
+  <qti-test-part identifier="P1" navigation-mode="nonlinear" submission-mode="individual">
+    <qti-assessment-section identifier="S1" title="Planets" visible="true">
+      <qti-assessment-item-ref identifier="HEARD" href="items/heard.xml">${tries}</qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="SAID" href="items/said.xml">${tries}</qti-assessment-item-ref>
+    </qti-assessment-section>
+  </qti-test-part>
+</qti-assessment-test>`,
+      {
+        heard: explainedBeneath(
+          "heard",
+          interactionOf(PLAYED_ONCE, "PLAYS", "PLAYS"),
+          "PLAYS",
+          "integer",
+        ),
+        said: explainedBeneath(
+          "said",
+          interactionOf(SPOKEN, "RESPONSE", "SPEECH"),
+          "SPEECH",
+          "file",
+        ),
+      },
+      {
+        "sounds/tone.wav": wave(
+          new Uint8Array(PLAYED_SECONDS * SAMPLE_RATE).fill(128),
+        ),
+        ...RECORDING_MODULE,
+      },
+    ),
+  );
+}
+
 /** The commands, for the configuration of the project. */
 export const ATTEMPT_COMMANDS = asCommands({
   releaseStage,
   startAttemptWithBreaks,
   startListeningAttempt,
   startPracticeAttempt,
+  startQuestionsWithHints,
   startScheduledAttempt,
+  startSoundedQuestion,
   startTimedQuestion,
   startToldQuestion,
   startUnreviewableQuestion,
@@ -473,7 +591,9 @@ declare module "vitest/browser" {
     startAttemptWithBreaks: typeof startAttemptWithBreaks;
     startListeningAttempt: typeof startListeningAttempt;
     startPracticeAttempt: typeof startPracticeAttempt;
+    startQuestionsWithHints: typeof startQuestionsWithHints;
     startScheduledAttempt: typeof startScheduledAttempt;
+    startSoundedQuestion: typeof startSoundedQuestion;
     startTimedQuestion: typeof startTimedQuestion;
     startToldQuestion: typeof startToldQuestion;
     startUnreviewableQuestion: typeof startUnreviewableQuestion;

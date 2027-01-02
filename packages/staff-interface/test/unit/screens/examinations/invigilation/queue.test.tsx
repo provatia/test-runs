@@ -69,6 +69,8 @@ test("one who moves to another computer, or is paused, stands apart from those w
     id: "att_1",
     state: "in_progress",
     remaining_times: [],
+    break_held: false,
+    cut_short: false,
     items_presented: 1,
     items_responded: 0,
   } as const;
@@ -93,6 +95,8 @@ test("one who is in both lists read, since they changed between the two, stands 
     id: "att_1",
     state: "suspended",
     remaining_times: [],
+    break_held: false,
+    cut_short: false,
     items_presented: 1,
     items_responded: 0,
   } as const;

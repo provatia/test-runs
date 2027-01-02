@@ -11,10 +11,11 @@
  * though its answer is lost").
  */
 import type { Answer, RequestOptions } from "@provatia/platform-client";
+import { ignoreSecondPress } from "@provatia/tokens/presses";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { endOffer, hush } from "../toast.tsx";
-import { isUnconfirmed, request, requestFile } from "./api.ts";
+import { isAnswerLost, isUnconfirmed, request, requestFile } from "./api.ts";
 import { isMerged, isUntouched } from "./merge-patch.ts";
 import type { Refusal } from "./refusal.tsx";
 
@@ -37,11 +38,15 @@ export interface Read {
   readonly renew: () => Promise<void>;
 }
 
-type Sent = Pick<RequestOptions, "body" | "mediaType" | "file"> & {
+type Sent = Pick<
+  RequestOptions,
+  "body" | "mediaType" | "file" | "timeoutMilliseconds"
+> & {
   /**
-   * What a `PATCH` changes, a signature is of, a score is replaced on, or
-   * rooms are given on, as the screen read it: its tag is sent as `If-Match`,
-   * and it is read again when someone changed it since.
+   * What a `PATCH` changes, a signature or a publication is of, a score is
+   * replaced on, rooms or a list are given on, or a deletion takes, as the
+   * screen read it: its tag is sent as `If-Match`, and it is read again when
+   * someone changed it since.
    */
   readonly changes?: Read;
   /**
@@ -61,7 +66,23 @@ type Sent = Pick<RequestOptions, "body" | "mediaType" | "file"> & {
    * is done again, where the platform would only repeat its first answer.
    */
   readonly isAnew?: boolean;
+  /**
+   * Reads whether all is still as the staff member was told as they were asked,
+   * for a request that the platform does not refuse for what somebody else did
+   * since: otherwise it is not sent. One whose answer was lost is sent again
+   * unread, since what it did is no one else's.
+   */
+  readonly isAsTold?: () => Promise<Answer<boolean>>;
 };
+
+/** Answers {@link Sent.isAsTold}: whether `isSo` of what `reading` gives. */
+export async function isStill<Value>(
+  reading: Promise<Answer<Value>>,
+  isSo: (now: Value) => boolean,
+): Promise<Answer<boolean>> {
+  const now = await reading;
+  return now.ok ? { ...now, value: isSo(now.value) } : now;
+}
 
 /** The answer of a request that was carried out. */
 export interface CarriedOut<Value> {
@@ -119,6 +140,13 @@ interface Keyed {
  */
 function fileChanged(): Refusal {
   return { ok: false, status: 0, problem: undefined, isFileChanged: true };
+}
+
+/** The refusal of a request that is not sent, for what somebody else did. */
+function overtaken(): Refusal {
+  // The second of two presses would send it before that is read.
+  ignoreSecondPress();
+  return { ok: false, status: 0, problem: undefined, isOvertaken: true };
 }
 
 /** A change of which nobody knows whether it was made. */
@@ -223,6 +251,8 @@ export function useOperation({
   const isRefused = useRef(false);
   /** The keys of the requests not known to be carried out, by each. */
   const keyed = useRef(new Map<string, Keyed>());
+  /** The requests whose last answer was lost, each as it is sent. */
+  const lost = useRef(new Set<string>());
 
   const carryOut = useCallback(
     async <Value>(
@@ -280,12 +310,22 @@ export function useOperation({
       path: string,
       sent: Sent = {},
     ): Promise<Answer<Value> | undefined> => {
-      const { changes, key, act, isAnew, ...options } = sent;
+      const { changes, key, act, isAnew, isAsTold, ...options } = sent;
       const named = JSON.stringify([method, path, sent.body]);
       const content = sent.file?.content;
       return carryOut(named, async () => {
         if (content !== undefined && !(await isReadable(content))) {
           return fileChanged();
+        }
+        if (isAsTold !== undefined && !lost.current.has(named)) {
+          const told = await isAsTold();
+          if (!told.ok) {
+            return told;
+          }
+          if (!told.value) {
+            await changes?.renew();
+            return overtaken();
+          }
         }
         const isChange = method === "PATCH";
         const on = isChange
@@ -312,11 +352,9 @@ export function useOperation({
           },
           act,
         );
-        if (
-          isChange &&
-          !answer.ok &&
-          (answer.status === 0 || answer.status >= 500)
-        ) {
+        const isLost = isAnswerLost(answer);
+        lost.current[isLost ? "add" : "delete"](named);
+        if (isChange && isLost) {
           unanswered.set(path, {
             shown: changes?.tag,
             sentOn: on.tag,

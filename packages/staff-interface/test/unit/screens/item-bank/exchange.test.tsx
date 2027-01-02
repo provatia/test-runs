@@ -52,6 +52,7 @@ function held(version: number, mars = 1): QuestionsOfTest {
   };
   return {
     version,
+    superseded_content: [],
     parts: [
       {
         identifier: "P",
@@ -216,7 +217,8 @@ test("the dialog of a question whose later version is not read says why, and off
 });
 
 test("the questions of a test part stand under its title where that says more than those of its sections", async () => {
-  const { version, parts } = held(1);
+  const stored = held(1);
+  const { parts } = stored;
   const [part] = parts;
   const [planets, moons] = part?.sections ?? [];
   if (part === undefined || planets === undefined || moons === undefined) {
@@ -225,7 +227,7 @@ test("the questions of a test part stand under its title where that says more th
   const page = showExchange(
     () => undefined,
     () => ({
-      version,
+      ...stored,
       parts: [
         { identifier: "P1", title: "Planets", sections: [planets] },
         { identifier: "P2", title: "Afternoon", sections: [moons] },
@@ -249,7 +251,7 @@ test("a place named as what every object has is exchanged once its question is",
   }
   const questions = [{ ...mars, place: "constructor" }];
   const stored = {
-    version: 1,
+    ...held(1),
     parts: [{ ...part, sections: [{ ...section, questions }] }],
   };
   let sent: unknown;
@@ -308,6 +310,65 @@ test("the later version of a question that gives other points says so, and is no
     .poll(() => page.querySelector("dialog")?.textContent)
     .toContain(words.otherPoints("Mars", 3, 1));
   expect(() => buttonOf(page, words.useVersion(2))).toThrow();
+});
+
+/** platform/staff-interface/tests#Question of an imported test put back */
+test.each([
+  ["an earlier one again says which", { restored_version: 1 }],
+  ["none of the earlier says nothing of them", {}],
+])("the later version of a question that is %s", async (_, again) => {
+  const later = {
+    id: "itm_mars",
+    kind: "item" as const,
+    title: "Mars",
+    version: 2,
+    latest_version: 3,
+    ...again,
+  };
+  const page = showExchange(
+    () => undefined,
+    () => ({ ...held(1, 2), superseded_content: [later] }),
+    listed("itm_mars", "Mars", 3),
+  );
+  (await shownButton(page, words.exchangeTitle("Mars"))).click();
+  await shownButton(page, words.useVersion(3));
+  const said = page.querySelector("dialog")?.textContent;
+  expect(said?.includes(words.isAgain(3, 1))).toBe("restored_version" in again);
+});
+
+/** platform/staff-interface/tests#Corrected passage of an imported test */
+test("a corrected passage is named, and saved without a question exchanged", async () => {
+  const sent: unknown[] = [];
+  const page = showExchange(
+    (body) => {
+      sent.push(body);
+      return { version: 2 };
+    },
+    () => ({
+      ...held(1),
+      superseded_content: [
+        {
+          id: "stm_1",
+          kind: "stimulus",
+          title: "Rings of Saturn",
+          version: 1,
+          latest_version: 2,
+        },
+        {
+          id: "itm_mars",
+          kind: "item",
+          title: "Mars",
+          version: 1,
+          latest_version: 2,
+        },
+      ],
+    }),
+  );
+  await expect
+    .poll(() => page.textContent)
+    .toContain(`${words.takesPassages(1)}: Rings of Saturn`);
+  buttonOf(page, assembly.submitRevision(2)).click();
+  await expect.poll(() => sent).toEqual([{ version: 1, questions: [] }]);
 });
 
 test("the later version of a question takes its place, and a colleague's version leaves what was exchanged to be saved after it", async () => {

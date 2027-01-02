@@ -97,7 +97,14 @@ function ResultsFields({
       ) : null}
       <CommentsField {...fields} />
       <RankField {...fields} offered={offered} fixedBy={readsFixedBy} />
-      <ReportsField {...fields} fixedBy={byReleasers} />
+      <ReportsField
+        {...fields}
+        fixedBy={byReleasers}
+        areIssued={
+          examination?.score_reports === true &&
+          examination.first_released_at !== undefined
+        }
+      />
     </SettingsGroup>
   );
 }
@@ -154,6 +161,9 @@ export function SettingsFields(props: SettingsFieldsProps): ReactNode {
                 ? {
                     saved: {
                       id: examination.id,
+                      keysInUse: isDraft
+                        ? []
+                        : (examination.browser_exam_keys ?? []),
                       showsQuitPassword: scopes.includes("invigilation:write"),
                       ...(examination.config_key === undefined
                         ? {}

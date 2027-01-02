@@ -63,3 +63,20 @@ test("the group is named by its label and described by its error, and a choice b
   const marker = host.querySelector('input[value="marker"]');
   expect(referred(marker, "aria-describedby")).toContain("Marks responses.");
 });
+
+test("a choice whose value holds spaces is described by what it means", () => {
+  const { host } = showScreen(
+    <CheckboxGroup
+      label="Rooms"
+      options={[
+        { value: "Lab 1", label: "Lab 1", description: "20 candidates" },
+        { value: "Lab 2", label: "Lab 2", description: "18 candidates" },
+      ]}
+      value={[]}
+    />,
+  );
+  const described = [...host.querySelectorAll("input")].map((room) =>
+    referred(room, "aria-describedby"),
+  );
+  expect(described).toEqual([["20 candidates"], ["18 candidates"]]);
+});

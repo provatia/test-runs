@@ -8,12 +8,12 @@ use provatia_platform::cohort_scoring;
 use provatia_platform::database::organization_transaction;
 use provatia_platform::id::{CandidateRecordId, EntryId, ExaminationId, ResponseToMarkId};
 use provatia_platform::marking::{self, NewResponse, ResponseState};
-use reqwest::StatusCode;
+use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 use uuid::Uuid;
 
-use crate::instance::{Answer, Instance, wait_for_locks};
+use crate::instance::{Answer, Instance, SendChecked, wait_for_locks};
 use crate::support::{KERNEL, published_entries, transaction_of_the_organization};
 
 /// The attempt of each entry, as a kernel would name it.
@@ -70,7 +70,7 @@ async fn compute(instance: &Instance, session: &str, examination: &str) -> Answe
         .post(
             &format!("/v1/examinations/{examination}/cohort-scoring"),
             session,
-            None,
+            Some(&json!({ "reason": "The marks came late" })),
         )
         .await
 }
@@ -136,13 +136,40 @@ async fn cohort_scores_are_computed_again_once_no_worker_holds_their_computation
     let asked = compute(&instance, &session, &examination).await;
     assert_eq!(asked.status(), StatusCode::ACCEPTED, "{}", asked.text());
     let computing: Value = asked.json();
-    assert_eq!(computing, json!({ "computing": true }));
+    assert_eq!(computing, json!({ "computing": true, "scales": [] }));
     let due: i64 =
         sqlx::query_scalar("SELECT count(*) FROM cohort_computations WHERE started_at IS NULL")
             .fetch_one(pool)
             .await
             .expect("the computation");
     assert_eq!(due, 1, "the one that failed may still write its scores");
+}
+
+/// services/api-conventions#Key reused with a different body
+#[tokio::test]
+async fn a_key_that_asked_for_one_reason_is_refused_for_another() {
+    let (instance, session, examination) = closed_awaiting_marks().await;
+    sqlx::query("UPDATE responses SET state = 'settled'")
+        .execute(&instance.database.pool)
+        .await
+        .expect("the responses are settled");
+    let path = format!("/v1/examinations/{examination}/cohort-scoring");
+    let ask = async |reason: &str| {
+        instance
+            .with_session(Method::POST, &path, &session)
+            .header("Idempotency-Key", "compute-again")
+            .json(&json!({ "reason": reason }))
+            .send_checked()
+            .await
+    };
+    ask("The marks came late")
+        .await
+        .json_with(StatusCode::ACCEPTED);
+
+    let other = ask("Two candidates were withdrawn").await;
+
+    let refused = other.json_with(StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(refused["code"], "idempotency_key_reused");
 }
 
 // platform/cohort-scoring#Nothing to compute
@@ -359,5 +386,73 @@ async fn a_reinstatement_makes_a_computation_due_only_where_the_last_left_the_en
         stands().await,
         Some((false, true)),
         "a cancelled one counts in none"
+    );
+}
+
+/// The second attempt of the entry held back lacks its source, as one whose
+/// cancelled result is kept after all may; the scale that stands counted the
+/// first.
+///
+/// platform/cohort-scoring#Interview of a result held back is taken back
+#[tokio::test]
+async fn no_new_scale_leaves_out_an_entry_held_back_whose_other_attempt_counted() {
+    let (instance, session, examination) = closed_awaiting_marks().await;
+    let pool = &instance.database.pool;
+    let later = "att_01m92pkxv0e2gsdxbq5m1vj0h3";
+    sqlx::query(
+        "WITH settled AS (
+             UPDATE responses SET state = 'settled'
+             RETURNING organization_id, entry_id, attempt_id
+         ), made AS (
+             UPDATE entries SET state = 'completed', attempt_id = settled.attempt_id,
+                    released_at = CASE WHEN settled.attempt_id = $1[1] THEN now() END,
+                    released_by = CASE WHEN settled.attempt_id = $1[1] THEN 'assessment_platform' END,
+                    cohort_scores_due_at = CASE WHEN settled.attempt_id = $1[2]
+                                                THEN 'infinity'::timestamptz END
+             FROM settled WHERE settled.entry_id = entries.entry_id
+         )
+         INSERT INTO entry_attempts (organization_id, attempt_id, entry_id, started_at, completed_at,
+                                     result_revision, numeric_outcomes, outcomes_digest)
+         SELECT organization_id, attempt_id, entry_id, now(), now(), 1,
+                '{\"SCORE\": 4, \"PU_STD\": 500}'::jsonb, '\\x00'::bytea
+         FROM settled
+         UNION ALL
+         SELECT organization_id, $2, entry_id, now(), now(), 1, '{}'::jsonb, '\\x00'::bytea
+         FROM settled WHERE attempt_id = $1[2]",
+    )
+    .bind(ATTEMPTS)
+    .bind(later)
+    .execute(pool)
+    .await
+    .expect("the attempts");
+    sqlx::query(
+        "INSERT INTO cohort_computations (organization_id, examination_id, ended_at, scale)
+         SELECT organization_id, examination_id, now(), '[]' FROM examinations
+         ON CONFLICT (organization_id, examination_id)
+         DO UPDATE SET due_at = NULL, ended_at = now(), scale = '[]'",
+    )
+    .execute(pool)
+    .await
+    .expect("the scale stands");
+
+    let refused = compute(&instance, &session, &examination).await;
+    let problem = refused.json_with(StatusCode::CONFLICT);
+    assert_eq!(problem["code"], "source_missing", "{problem}");
+    assert_eq!(problem["attempts"], json!([later]), "{problem}");
+
+    // An entry that the scale did not count waits alone.
+    sqlx::query(
+        "UPDATE entry_attempts SET numeric_outcomes = '{\"SCORE\": 4}' WHERE attempt_id = $1",
+    )
+    .bind(ATTEMPTS[1])
+    .execute(pool)
+    .await
+    .expect("the first attempt holds no cohort score");
+    let accepted = compute(&instance, &session, &examination).await;
+    assert_eq!(
+        accepted.status(),
+        StatusCode::ACCEPTED,
+        "{}",
+        accepted.text()
     );
 }

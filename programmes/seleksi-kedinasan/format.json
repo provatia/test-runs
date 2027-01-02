@@ -63,7 +63,8 @@
   "differs": [
     { "$ref": "../skd-cpns/format.json#/differs/0" },
     "the further tests are those of PKN STAN alone; how many questions they have, their time, and their scoring are estimates",
-    "the further tests follow SKD at once, while PKN STAN holds them on a later day for those it admits"
+    "the further tests follow SKD at once, while PKN STAN holds them on a later day for those it admits",
+    "a candidate ends the break between the further tests when they are ready, while that of PKN STAN lasts from 11.40 to 13.30"
   ],
   "total": {
     "rule": "sum",

@@ -208,7 +208,7 @@ export function RoomDivision({ id }: { readonly id: string }): ReactNode {
             );
           }}
         </Rows>
-        <div ref={footRef} className="staff-division-foot">
+        <div ref={footRef} className="staff-rooms-foot">
           <p role="status">
             {placed > count ? (
               <Highlight>{words.tooMany(placed - count)}</Highlight>

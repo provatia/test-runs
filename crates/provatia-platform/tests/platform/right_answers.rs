@@ -60,10 +60,13 @@ struct Kept {
     version: Option<u32>,
     /// The place of a question annulled, whose point everyone has.
     annulled: Option<usize>,
-    /// The place of a question of which a later version is stored.
-    corrected: Option<usize>,
+    /// The place of a question of which a later version is stored, and
+    /// whether that is an earlier one again, which a rescoring replaced.
+    corrected: Option<(usize, bool)>,
     /// Whether a CAT engine chooses the questions.
     is_adaptive: bool,
+    /// Whether another client of the tenant deleted the delivery.
+    is_deleted: bool,
     /// How many more results it reads before it fails once.
     fails_after: Option<usize>,
     /// The attempts of each request for results, and what else was read.
@@ -158,6 +161,9 @@ async fn kernel(kept: Kernel) -> LocalServer {
                 .flat_map(|(_, named)| named.split(',').map(str::to_owned).collect::<Vec<_>>())
                 .collect();
             let mut kept = kept.lock().expect("what is kept");
+            if kept.is_deleted {
+                return refusal(StatusCode::NOT_FOUND, "not_found");
+            }
             if kept.fails_after == Some(0) {
                 kept.fails_after = None;
                 return refusal(StatusCode::CONFLICT, "tenant_changed");
@@ -183,9 +189,13 @@ async fn kernel(kept: Kernel) -> LocalServer {
     let corrected = {
         let kept = Arc::clone(&kept);
         async move || {
-            let corrected = kept.lock().expect("what is kept").corrected;
-            let listed: Vec<Value> = corrected.map(corrected_item).into_iter().collect();
-            Json(json!({ "data": listed, "next_cursor": null }))
+            let kept = kept.lock().expect("what is kept");
+            if kept.is_deleted {
+                return refusal(StatusCode::NOT_FOUND, "not_found");
+            }
+            let later = kept.corrected.map(corrected_item);
+            let listed: Vec<Value> = later.into_iter().collect();
+            Json(json!({ "data": listed, "next_cursor": null })).into_response()
         }
     };
     let document = async move |Path((content, version)): Path<(String, u32)>| {
@@ -247,7 +257,10 @@ fn result(attempt: &str, kept: &Kept) -> Value {
             })
         })
         .collect();
-    let annulled: Vec<String> = kept.annulled.map(item).into_iter().collect();
+    let annulled = kept
+        .annulled
+        .map(|place| json!({ "item": item(place), "rescoring": 1 }));
+    let annulled: Vec<Value> = annulled.into_iter().collect();
     answer(
         "AttemptResult",
         json!({
@@ -257,15 +270,18 @@ fn result(attempt: &str, kept: &Kept) -> Value {
     )
 }
 
-/// The later version of the question at `place`.
-fn corrected_item(place: usize) -> Value {
-    answer(
-        "CorrectedContent",
-        json!({
-            "id": item(place), "kind": "item", "title": format!("Question {place}"), "version": 2,
-            "created_at": "2027-01-11T12:00:00Z",
-        }),
-    )
+/// The later version of the question at `place`, with another key, or with
+/// that of an earlier one again, which a rescoring replaced.
+fn corrected_item((place, is_put_back): (usize, bool)) -> Value {
+    let mut version = json!({
+        "id": item(place), "kind": "item", "title": format!("Question {place}"), "version": 2,
+        "created_at": "2027-01-11T12:00:00Z", "changes": ["key"],
+    });
+    if is_put_back {
+        version["restored_version"] = json!(1);
+        version["replaced_by"] = json!(1);
+    }
+    answer("CorrectedContent", version)
 }
 
 /// The description of `content`, the test or an item of what is `kept`.
@@ -377,6 +393,18 @@ impl Sat {
                 .await
                 .expect("a transaction");
         right_answers::make_due(&mut transaction, self.examination)
+            .await
+            .expect("the count is due");
+        transaction.commit().await.expect("it stays due");
+    }
+
+    /// Makes the count due within a day, as the end of an attempt does.
+    async fn end_one(&self) {
+        let mut transaction =
+            organization_transaction(&self.instance.database.pool, self.organization)
+                .await
+                .expect("a transaction");
+        right_answers::make_due_within_a_day(&mut transaction, &[self.examination])
             .await
             .expect("the count is due");
         transaction.commit().await.expect("it stays due");
@@ -743,11 +771,6 @@ async fn an_option_that_no_candidate_knew_by_one_label_is_named_by_its_text() {
         [(None, 40, 2), (None, 40, 0), (None, 40, 39)]
     );
     assert_eq!(doubted(&to_check), [true, true, false]);
-    let results = sat
-        .instance
-        .staff_session(sat.organization, "budi@example.org", &[Role::Results])
-        .await;
-    assert_eq!(sat.read(&results).await, json!([]), "nothing names them");
     assert_eq!(
         to_check[1]["question"],
         json!({ "item": item(1), "version": 1, "title": "Question 1" })
@@ -857,34 +880,53 @@ async fn questions_whose_answers_say_nothing_of_a_key_are_counted_apart() {
     );
 }
 
+/// Before the close the role reads a number at most, which a shuffled test has
+/// none of, and after it what an administrator does.
+///
 /// platform/results-release#Role that reads results alone
+/// platform/results-release#Questions told to the results role after the close
 /// platform/audit#Right options read before a release
 #[tokio::test]
-async fn a_key_is_told_to_who_reads_content_and_its_reading_recorded() {
-    let sat = Sat::by(40, paper()).await;
-    sat.close().await;
-    assert!(sat.count().await);
+async fn a_key_is_told_to_who_reads_the_answers_and_its_reading_recorded() {
+    let unnamed = json!({
+        "number": 2, "opened": 40, "right": 2, "key_doubted": true, "corrected": false,
+    });
+    for (shuffled, told) in [(false, json!([unnamed])), (true, json!([]))] {
+        let sat = Sat::by(40, paper()).await;
+        sat.keep(|kept| kept.shuffled = shuffled);
+        let results = sat.session(Role::Results).await;
+        let administrator = sat
+            .instance
+            .staff_session(sat.organization, "budi@example.org", &[Role::Administrator])
+            .await;
+        sat.run("UPDATE examinations SET results_released = 'at_completion'")
+            .await;
+        sat.make_due().await;
+        sat.run("UPDATE right_answers SET due_at = now()").await;
+        assert!(sat.count().await);
 
-    let results = sat.session(Role::Results).await;
-    let to_check = sat.read(&results).await;
-    assert_eq!(
-        to_check[0],
-        json!({
-            "number": 2, "opened": 40, "right": 2, "key_doubted": true, "corrected": false,
-        })
-    );
-    assert_eq!(counts(&to_check), COUNTS);
-    assert_eq!(records_of(&sat.instance, "content.read").await, []);
+        let readings = |count| vec![("staff_member".to_owned(), TEST.to_owned()); count];
+        assert_eq!(sat.read(&results).await, told);
+        let read = records_of(&sat.instance, "content.read").await;
+        assert_eq!(read, readings(0));
+        for _ in 0..2 {
+            assert_eq!(doubted(&sat.read(&administrator).await), [true]);
+        }
+        let read = records_of(&sat.instance, "content.read").await;
+        assert_eq!(read, readings(1));
 
-    let administrator = sat
-        .instance
-        .staff_session(sat.organization, "budi@example.org", &[Role::Administrator])
-        .await;
-    for _ in 0..2 {
-        assert_eq!(counts(&sat.read(&administrator).await), COUNTS);
+        sat.close().await;
+        assert!(sat.count().await);
+        let named = sat.read(&results).await;
+        assert_eq!(named, sat.read(&administrator).await);
+        assert_eq!(named[0]["question"]["title"], "Question 2");
+        assert_eq!(
+            named[0]["question"]["key"],
+            json!({ "label": "B", "chosen": 2 })
+        );
+        let read = records_of(&sat.instance, "content.read").await;
+        assert_eq!(read, readings(2));
     }
-    let read = records_of(&sat.instance, "content.read").await;
-    assert_eq!(read, [("staff_member".to_owned(), TEST.to_owned())]);
 }
 
 /// The candidate at the first place, who alone chose C, sat a second attempt,
@@ -951,6 +993,39 @@ async fn a_count_reads_each_result_once_and_goes_on_where_it_was_cut_off() {
     assert_eq!(sent, [21, 27], "{statements:?}");
 }
 
+/// The first of 102 candidates ends once 100 others are counted, and the kernel
+/// tells of it later: by its clock they had ended before the count was due.
+///
+/// platform/results-release#Attempt that ends during a count
+#[tokio::test]
+async fn an_attempt_that_ends_during_a_count_is_counted_a_day_later() {
+    let sat = Sat::by(102, paper()).await;
+    let session = sat.session(Role::Administrator).await;
+    sat.run("UPDATE examinations SET results_released = 'at_completion'")
+        .await;
+    sat.run("UPDATE entry_attempts SET completed_at = NULL WHERE attempt_id LIKE '%000'")
+        .await;
+    sat.make_due().await;
+    sat.keep(|kept| kept.fails_after = Some(1));
+    assert!(sat.count().await, "a refusal is left for the next run");
+    sat.run("UPDATE entry_attempts SET completed_at = started_at WHERE completed_at IS NULL")
+        .await;
+    for _ in 0..2 {
+        sat.end_one().await;
+    }
+
+    for _ in 0..2 {
+        assert!(sat.count().await);
+        assert_eq!(counts(&sat.read(&session).await), [(Some(2), 101, 5)]);
+        assert!(sat.is_due().await, "once a day has passed");
+    }
+    sat.run("UPDATE right_answers SET due_at = due_at - interval '1 day'")
+        .await;
+    assert!(sat.count().await);
+    assert_eq!(counts(&sat.read(&session).await), [(Some(2), 102, 6)]);
+    assert!(!sat.is_due().await, "nobody ended meanwhile");
+}
+
 /// Results are released as each candidate ends, and the examination stays open,
 /// in which the last of 41 candidates is still writing.
 ///
@@ -990,7 +1065,12 @@ async fn a_key_in_doubt_is_told_while_an_examination_is_open_until_staff_find_it
     assert_eq!(sat.confirm(&session, (2, 1)).await, StatusCode::OK);
     assert_eq!(sat.confirm(&session, (2, 1)).await, StatusCode::OK);
     let recorded = records_of(&sat.instance, "examination.confirm_key").await;
-    assert_eq!(recorded.len(), 2, "of the examination and of the question");
+    let of: Vec<_> = recorded.iter().map(|(_, resource)| resource).collect();
+    assert_eq!(of.len(), 2, "of the examination and of the question");
+    assert!(
+        of.iter().any(|of| of.ends_with("/versions/1")),
+        "of its version: {of:?}"
+    );
     for _ in 0..2 {
         assert_eq!(sat.read(&session).await, json!([]));
         assert_eq!(sat.awaited(&session).await, None);
@@ -1008,6 +1088,47 @@ async fn a_key_in_doubt_is_told_while_an_examination_is_open_until_staff_find_it
     assert_eq!(sat.is_counting(&session).await, false);
     assert_eq!(counts(&sat.read(&session).await), [(Some(2), 41, 3)]);
     assert_eq!(sat.awaited(&session).await, Some(1));
+}
+
+/// Staff release the results, and candidates read theirs before, to keep or
+/// cancel it. Beside the question whose key is in doubt, none is named before
+/// there is a result to release.
+///
+/// platform/results-release#Wrong key where candidates may cancel a result
+#[tokio::test]
+async fn a_key_in_doubt_is_told_while_candidates_may_cancel_a_result_that_rests_on_it() {
+    let sat = Sat::by(40, paper()).await;
+    let session = sat.session(Role::Administrator).await;
+    sat.run("UPDATE examinations SET candidates_may_cancel = true")
+        .await;
+
+    sat.make_due().await;
+    sat.run("UPDATE right_answers SET due_at = now()").await;
+    assert!(sat.count().await);
+
+    assert_eq!(counts(&sat.read(&session).await), COUNTS[..1]);
+    assert_eq!(sat.awaited(&session).await, Some(1));
+    sat.close().await;
+    assert!(sat.count().await);
+    assert_eq!(counts(&sat.read(&session).await), COUNTS[..3]);
+}
+
+/// Those left are too few to say anything of a key.
+///
+/// platform/results-release#Wrong key for which candidates cancelled
+#[tokio::test]
+async fn the_answers_of_whoever_cancelled_the_result_count_for_the_keys() {
+    let sat = Sat::by(30, paper()).await;
+    let session = sat.session(Role::Administrator).await;
+    sat.run("UPDATE entry_attempts SET chosen = 'cancelled' WHERE attempt_id LIKE '%00_'")
+        .await;
+
+    sat.close().await;
+    assert!(sat.count().await);
+
+    let to_check = sat.read(&session).await;
+    assert_eq!(counts(&to_check)[0], (Some(2), 30, 2));
+    assert_eq!(doubted(&to_check), [true, false, false]);
 }
 
 /// Those of the lower places alone answered the first question right, a typed
@@ -1100,14 +1221,14 @@ async fn a_key_that_was_corrected_is_not_found_right_until_a_rescoring() {
             .map(|question| question["corrected"] == true)
             .collect()
     };
-    sat.keep(|kept| kept.corrected = Some(4));
+    sat.keep(|kept| kept.corrected = Some((4, false)));
     assert_eq!(
         corrected(&sat.read(&session).await),
         [false; 3],
         "not in doubt"
     );
 
-    sat.keep(|kept| kept.corrected = Some(2));
+    sat.keep(|kept| kept.corrected = Some((2, false)));
     assert_eq!(corrected(&sat.read(&session).await), [true, false, false]);
     let refused = StatusCode::UNPROCESSABLE_ENTITY;
     assert_eq!(sat.confirm(&session, (2, 1)).await, refused);
@@ -1126,6 +1247,18 @@ async fn a_key_that_was_corrected_is_not_found_right_until_a_rescoring() {
     assert_eq!(sat.confirm(&session, (2, 1)).await, StatusCode::OK);
 }
 
+/// platform/rescoring#Wrong key put back by an older package
+#[tokio::test]
+async fn a_key_in_doubt_is_found_right_though_the_one_before_it_was_put_back() {
+    let sat = Sat::by(40, paper()).await;
+    let session = sat.session(Role::Administrator).await;
+    sat.close().await;
+    assert!(sat.count().await);
+    sat.keep(|kept| kept.corrected = Some((2, true)));
+    assert_eq!(sat.read(&session).await[0]["corrected"], false);
+    assert_eq!(sat.confirm(&session, (2, 1)).await, StatusCode::OK);
+}
+
 /// platform/results-release#Next question in the place of one found right
 #[tokio::test]
 async fn a_key_found_right_before_the_release_makes_place_for_the_next() {
@@ -1140,4 +1273,24 @@ async fn a_key_found_right_before_the_release_makes_place_for_the_next() {
     let next = [COUNTS[1], COUNTS[2], (Some(1), 40, 36)];
     assert_eq!(counts(&sat.read(&session).await), next);
     assert_eq!(sat.awaited(&session).await, Some(0), "a release is awaited");
+}
+
+/// platform/results-release#Counted after the delivery is deleted
+#[tokio::test]
+async fn a_count_ends_once_another_client_has_deleted_the_delivery() {
+    let sat = Sat::by(40, paper()).await;
+    let session = sat.session(Role::Administrator).await;
+    sat.close().await;
+    assert!(sat.count().await);
+    assert_eq!(sat.awaited(&session).await, Some(1));
+
+    sat.keep(|kept| kept.is_deleted = true);
+    assert_eq!(sat.confirm(&session, (2, 1)).await, StatusCode::OK);
+    assert_eq!(sat.awaited(&session).await, Some(0));
+
+    sat.make_due().await;
+    assert!(sat.count().await);
+    assert!(!sat.is_due().await, "no answer is left to count");
+    assert_eq!(sat.is_counting(&session).await, false);
+    assert_eq!(sat.read(&session).await, json!([]));
 }

@@ -6,13 +6,14 @@
  */
 import type {
   AnnulmentOfQuestion,
-  ExaminationOfQuestion,
+  ExaminationOfContent,
   RescoredExamination,
 } from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
 import { flushSync } from "react-dom";
 
-import { type Operation, useOperation } from "../../api/operation.ts";
+import { readEvery } from "../../api/lists.ts";
+import { isStill, type Operation, useOperation } from "../../api/operation.ts";
 import { detailsAt, errorAt } from "../../api/refusal.tsx";
 import { Button, Modal, TextField } from "../../components/index.ts";
 import { Form } from "../../forms/form.tsx";
@@ -21,20 +22,21 @@ import { useStrings } from "../../locales/localization.tsx";
 import { itemBankStrings } from "../../locales/part-strings.ts";
 import { ActionLink } from "../../navigation/routing.tsx";
 import { useToast } from "../../toast.tsx";
+import { LackingResult } from "../lacking-result.tsx";
 
 /** The lines the reason starts with. */
 const REASON_LINES = 2;
 
 /** The examination, and what the dialog of its annulment is closed with. */
 interface Asked {
-  readonly examination: ExaminationOfQuestion;
+  readonly examination: ExaminationOfContent;
   readonly onClose: () => void;
 }
 
 /** Asks whether everyone `reached` gets the points of `question`, and why. */
 function Asking({
   question,
-  examination: { id, title, released },
+  examination: { id, title, released, versions },
   reached: {
     candidates,
     still_writing: writing,
@@ -45,6 +47,7 @@ function Asking({
   onClose,
   onAnnulled,
   onOvertaken,
+  onChanged,
 }: Asked & {
   readonly question: string;
   readonly reached: AnnulmentOfQuestion;
@@ -52,13 +55,33 @@ function Asking({
   readonly onAnnulled: () => void;
   /** Reads anew whom it reaches, which has changed since. */
   readonly onOvertaken: () => Promise<void>;
+  /** Reads the examinations of the question anew. */
+  readonly onChanged: () => void;
 }): ReactNode {
   const { cancel } = useStrings();
   const words = itemBankStrings.useStrings().used.annulment;
   const say = useToast();
   const annulling = useOperation();
   const [reason, setReason] = useState("");
+  /** The versions of the question that score it since they were told. */
+  const [scoredBy, setScoredBy] = useState<string>();
+  const told = scoredBy ?? versions.join(", ");
+  /** Whether it is scored as it was: a right key may be in force since. */
+  const isAsTold = () =>
+    isStill(
+      readEvery<ExaminationOfContent>(`/v1/content/${question}/examinations`),
+      (every) => {
+        const listed = every.find((examination) => examination.id === id);
+        const now = listed?.versions.join(", ") ?? told;
+        if (now !== told) {
+          setScoredBy(now);
+          onChanged();
+        }
+        return now === told;
+      },
+    );
   const consequences = [
+    ...(scoredBy === undefined ? [] : [words.scoredNow(scoredBy)]),
     words.reaches,
     ...(released > 0 ? [words.released] : []),
     ...(writing > 0 ? [words.stillWriting(writing)] : []),
@@ -69,7 +92,7 @@ function Asking({
     const answer = await annulling.answerTo<RescoredExamination>(
       "POST",
       `/v1/examinations/${id}/rescoring`,
-      { body: { item: question, annulled: true, reason } },
+      { body: { item: question, annulled: true, reason }, isAsTold },
     );
     if (answer?.ok === true) {
       say(words.done(title));
@@ -96,6 +119,7 @@ function Asking({
           onChange={setReason}
           {...errorAt(annulling.refusal, words.rules, "/reason")}
         />
+        <LackingResult examination={id} refusal={annulling.refusal} />
         <div className="provatia-dialog-actions">
           <Button type="submit" variant="primary">
             {words.give(candidates, maximum)}
@@ -141,15 +165,16 @@ export function AnnulmentButton({
   examination,
   isLatest,
   reading,
-  onAnnulled,
+  onChanged,
 }: {
   /** The identifier of the question. */
   readonly question: string;
-  readonly examination: ExaminationOfQuestion;
+  readonly examination: ExaminationOfContent;
   /** Whether its latest version scores the examination. */
   readonly isLatest: boolean;
   readonly reading: Operation;
-  readonly onAnnulled: () => void;
+  /** Reads the examinations of the question anew. */
+  readonly onChanged: () => void;
 }): ReactNode {
   const { used: words } = itemBankStrings.useStrings();
   const say = useToast();
@@ -160,7 +185,7 @@ export function AnnulmentButton({
     flushSync(onClose);
     // The button that opened the dialog goes from the row.
     focusHeading({ preventScroll: true });
-    onAnnulled();
+    onChanged();
   };
   const ask = async () => {
     const read = await reading.send<AnnulmentOfQuestion>(
@@ -189,6 +214,7 @@ export function AnnulmentButton({
           onClose={onClose}
           onAnnulled={finish}
           onOvertaken={ask}
+          onChanged={onChanged}
         />
       ) : (
         <Refused

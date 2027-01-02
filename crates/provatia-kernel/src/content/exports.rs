@@ -30,6 +30,7 @@ use uuid::Uuid;
 
 use super::assets::{self, RootAsset};
 use super::packages::PackageTurns;
+use super::roots::HeldAt;
 use super::versions::{self, ExportedVersion, VersionSize};
 use super::{Location, modules, packages, pins, references, roots, topics};
 use crate::api::blocking;
@@ -48,11 +49,6 @@ const MAX_EXPORTED_ITEMS: usize = 1_000;
 /// Versions to export, each a content object and the number of its version,
 /// with the paths the exported test's root holds it at.
 type ExportedPaths = Vec<((Uuid, i32), Vec<String>)>;
-
-/// Where other roots than the one that an export takes a version from hold it,
-/// by the content object and the number of the version: those whose import
-/// found it unchanged, and the one that stored it.
-type HeldUnchanged = BTreeMap<(Uuid, i32), Vec<Location>>;
 
 /// The versions of an export that it takes from another root than the one that
 /// stored them, each with the location there.
@@ -336,7 +332,8 @@ pub(crate) async fn export(
     exported.refuse_two_versions(&paths, &sizes)?;
     let roots: BTreeSet<RootId> = sizes.values().map(VersionSize::root).collect();
     let roots: Vec<RootId> = roots.into_iter().collect();
-    let mut unchanged = roots::list_unchanged_at(&mut transaction, &roots, &versions).await?;
+    let (mut unchanged, followed) =
+        roots::list_unchanged_at(&mut transaction, &roots, &versions).await?;
     let elsewhere = elsewhere(&sizes, &unchanged);
     for (version, location) in &elsewhere {
         if let Some(size) = sizes.get_mut(version) {
@@ -344,7 +341,7 @@ pub(crate) async fn export(
             unchanged.entry(*version).or_default().push(stored);
         }
     }
-    let layout = Layout::of(&paths, &sizes, &unchanged)?;
+    let layout = Layout::of(&paths, &sizes, (&unchanged, &followed))?;
     let length = file_bytes(&mut transaction, &layout, &sizes).await?;
     transaction.commit().await?;
     // Room and the turn are awaited in no transaction. Versions never change, but
@@ -399,7 +396,7 @@ fn archive_body(archive: Bytes, held: OwnedSemaphorePermit) -> Body {
 /// unchanged, as `unchanged` says, and which stored another version of the
 /// export, when the root that stored it stored no other. The files that it
 /// names are the same in both, and the package so holds those of one.
-fn elsewhere(sizes: &BTreeMap<(Uuid, i32), VersionSize>, unchanged: &HeldUnchanged) -> Elsewhere {
+fn elsewhere(sizes: &BTreeMap<(Uuid, i32), VersionSize>, unchanged: &HeldAt) -> Elsewhere {
     let mut exported: BTreeSet<RootId> = sizes
         .iter()
         .filter(|(version, _)| !unchanged.contains_key(version))
@@ -620,12 +617,13 @@ struct Layout {
 
 impl Layout {
     /// The layout of the export of the versions of `sizes`, each held at
-    /// its `paths`, or at the path of its location, and by other roots as
-    /// `unchanged` says.
+    /// its `paths`, or at the path of its location, and by other roots, as
+    /// `unchanged` says of those that hold its files too, and `followed` of
+    /// those that may hold others.
     fn of(
         paths: &ExportedPaths,
         sizes: &BTreeMap<(Uuid, i32), VersionSize>,
-        unchanged: &HeldUnchanged,
+        (unchanged, followed): (&HeldAt, &HeldAt),
     ) -> Result<Self, ApiError> {
         let mut layout = Self::default();
         // The root whose files each directory holds for the test.
@@ -633,13 +631,14 @@ impl Layout {
         // One deleted meanwhile has no size.
         let located = || {
             paths.iter().filter_map(|(version, held)| {
-                let at = unchanged.get(version).map_or(&[][..], Vec::as_slice);
-                Some((held, &sizes.get(version)?.stored.location, at))
+                let [at, followed] = [unchanged, followed]
+                    .map(|others| others.get(version).map_or(&[][..], Vec::as_slice));
+                Some((held, &sizes.get(version)?.stored.location, at, followed))
             })
         };
         // First those that say by themselves which root each directory holds.
-        let (alone, shared): (Vec<_>, Vec<_>) = located().partition(|(_, _, at)| at.is_empty());
-        for (held, stored, at) in alone.into_iter().chain(shared) {
+        let (alone, shared): (Vec<_>, Vec<_>) = located().partition(|(_, _, at, _)| at.is_empty());
+        for (held, stored, at, _) in alone.into_iter().chain(shared) {
             if held.is_empty() {
                 roots.insert(String::new(), stored.root);
                 layout.directories.insert(stored.root, String::new());
@@ -664,9 +663,9 @@ impl Layout {
                 }
             }
         }
-        for (held, stored, unchanged_at) in located() {
+        for (held, stored, unchanged_at, followed) in located() {
             let at = stored_package_path(&layout.path(stored.root, &stored.path))?;
-            for other in unchanged_at {
+            for other in unchanged_at.iter().chain(followed) {
                 let named = stored_package_path(&layout.path(other.root, &other.path))?;
                 if named != at {
                     let moved = layout.moved.entry(other.root).or_default();
@@ -1217,7 +1216,7 @@ mod tests {
             };
             sizes.insert(size.stored.key(), size);
         }
-        let layout = Layout::of(&paths, &sizes, &HeldUnchanged::new());
+        let layout = Layout::of(&paths, &sizes, (&HeldAt::new(), &HeldAt::new()));
         let layout = layout.expect("each path is one of a package");
         assert_eq!(layout.directory(root), "near");
     }

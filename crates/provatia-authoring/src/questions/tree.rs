@@ -2,15 +2,17 @@
 //! in the names QTI gives them, and what of one document another lacks.
 
 use std::cmp::Ordering;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{self, Write as _};
 use std::iter;
 
-use provatia_qti::{DocumentError, StandardTemplate, as_seen, case_folded, parse_boolean, xml};
+use provatia_qti::{
+    AssetHref, DocumentError, StandardTemplate, as_seen, case_folded, parse_boolean, xml,
+};
 use thiserror::Error;
 
 use super::direction::is_right_to_left;
-use super::typed::as_typed;
+use super::typed::{TAKES_NUMBER, as_typed, without_stop};
 use super::{catalogs, spoken};
 
 /// The namespace of the documents.
@@ -372,6 +374,17 @@ const SIGNATURE: [&str; 4] = [
     "xsi:schemaLocation",
 ];
 
+/// What names a file in the place of a reference: the name that `renamed` has
+/// for it, or itself.
+pub(super) fn renamed(
+    renamed: &BTreeMap<String, String>,
+) -> impl FnMut(AssetHref<'_>) -> String + '_ {
+    |file| {
+        let name = renamed.get(file.href).map_or(file.href, String::as_str);
+        name.to_owned()
+    }
+}
+
 /// The document of the root `element` as `read` gives it back, or as it is
 /// where `read` finds it not valid.
 pub(super) fn written(
@@ -403,7 +416,8 @@ pub(super) fn unless_lost<T>(
 /// it, does not hold, and what it holds beside it, each once.
 ///
 /// `platform/questions` lists what makes no difference, under "Documents
-/// that say the same" and "What an item need not state".
+/// that say the same", "What an item need not state", and "Field for a number
+/// with decimals".
 fn obstacles(held: &Element, written: &Element) -> Vec<Obstacle> {
     let [mut held, mut written] = [held, written].map(Element::clone);
     for item in [&mut held, &mut written] {
@@ -490,7 +504,7 @@ fn simplify(element: &mut Element) {
                 .filter_map(Node::element_mut)
                 .flat_map(|entry| &mut entry.attributes);
             for (_, key) in attributes.filter(|(name, _)| name == "map-key") {
-                *key = case_folded(&as_typed(key));
+                *key = case_folded(without_stop(&as_typed(key)));
             }
         }
         "qti-mapping" => {
@@ -671,6 +685,8 @@ fn compare_attributes(held: &Element, written: &Element, found: &mut Vec<Obstacl
         if held.attribute(name).is_some()
             || default(name).is_some_and(|default| same_value(value, default))
             || (held.name == "qti-outcome-declaration" && name == "normal-maximum")
+            // The patterns that score its response say the same.
+            || name == TAKES_NUMBER.0
         {
             continue;
         }

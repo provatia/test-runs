@@ -110,7 +110,7 @@ fn time(name: &'static str, value: &str) -> Result<OffsetDateTime, InvalidField>
     operation_id = "list_audit_records",
     tag = "audit",
     summary = "List the audit trail",
-    description = "The organisation's audit records in the order they were recorded, a page at a time, limited to \
+    description = "The organisation's audit records in the order of their times, a page at a time, limited to \
                    those the filters given match.",
     params(AuditFilter, PageQuery),
     responses(

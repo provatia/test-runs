@@ -26,8 +26,8 @@ Row-level security keeps tenants apart. In the object store the kernel alone doe
 | Name, reference, PNP document, and groups of a candidate | Personal | Assessment platform | The [candidate is erased](staff-guide.md#candidates), or the last examination of a candidate in no group is deleted by its [retention](staff-guide.md#have-old-examinations-deleted) |
 | The identifier an erased candidate has in the kernel | Personal | Assessment platform | The kernel reports its data removed |
 | A candidate's photo | Personal | Assessment platform | The candidate is erased, a staff member [removes or replaces it](staff-guide.md#candidates), the [days the organisation sets](staff-guide.md#other-settings) have passed, or an administrator presses **Stop holding photos** there, which erases every photo |
-| Entries, with their rooms, context values, additional time, times, scores from elsewhere with the reason of a change, scores copied to rank them, ranks, the scores and the ranks before the last rescoring, and breaks | Personal | Assessment platform | The candidate is erased, the entry deleted, or the examination deleted, by a staff member or once the retention the organisation gives closed examinations has passed |
-| Incidents, interventions, and the reason of a termination, a move, a withdrawal, or a reinstatement, which may tell of an illness or a fraud | Personal | Assessment platform | The same |
+| Entries, with their rooms, context values, additional time, times, each score from elsewhere with who gave it and why, scores copied to rank them, ranks, the final ranks last told, the scores and the ranks before the last rescoring, and breaks | Personal | Assessment platform | The candidate is erased, the entry deleted, or the examination deleted, by a staff member or once the retention the organisation gives closed examinations has passed |
+| Incidents, interventions, and the reason of a termination, its lifting, a move, a withdrawal, or a reinstatement, which may tell of an illness or a fraud | Personal | Assessment platform | The same |
 | Marks, comments, which a candidate reads where the examination shows them, and the reason of a correction | Personal | Assessment platform, and the kernel as external scores without the comment, those of a correction with the reason | The same |
 | Score reports, each with the name, the reference, and the scores it shows | Personal | Assessment platform | The same, or the report is withdrawn, which leaves its number and its times |
 | Email address and name of a staff member | Personal | Assessment platform | An administrator [removes them](staff-guide.md#remove-the-name-of-someone-who-left) after the staff member left, or the [organisation is removed](operating.md#commands) |
@@ -52,7 +52,7 @@ A staff member who leaves is deactivated, and stays named in what they did until
 | A name that somebody typed, as in an incident or a comment | Only a person can tell that it is one | What holds it is erased or deleted |
 | A backup from before the removal | It is a copy of the database as it was | The operator destroys it; after a restoration, [the names are removed again](operating.md#what-was-ended-since-a-backup) |
 
-The reason of a [withdrawal](staff-guide.md#withdraw-a-result) or a reinstatement often accuses a candidate, who may dispute it, as that of a termination always does. It is kept with the entry, and goes with it:
+The reason of a [withdrawal](staff-guide.md#withdraw-a-result) or a reinstatement often accuses a candidate, who may dispute it, as that of a termination always does, and that of [clearing them](staff-guide.md#clear-a-candidate-of-misconduct) may accuse whoever ended the attempt. It is kept with the entry, and goes with it:
 
 | Who | Learns the reason |
 |---|---|

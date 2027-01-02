@@ -6,6 +6,8 @@
   background: var(--provatia-semantic-color-surface-sunken);
   font-family: var(--provatia-semantic-font-family-code);
   font-size: var(--provatia-semantic-font-size-body);
+  /* A row for a spreadsheet has tabs, which are copied as they are shown. */
+  white-space: pre-wrap;
   user-select: all;
 }
 

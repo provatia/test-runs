@@ -134,7 +134,7 @@ for (const { language, browserLocale, strings } of LANGUAGES) {
       await expectSaid(words.pausedCount(2));
       // What was done is taken back where it was said, while it is said.
       await press(strings.undo);
-      await expectSaid(words.resumedCount(2));
+      await expectSaid(words.resumedCount(2, 0));
       await expect(heading).toHaveText(words.stillToCome(7));
 
       // The screen takes it back too, for as long as they are paused.
@@ -145,7 +145,7 @@ for (const { language, browserLocale, strings } of LANGUAGES) {
       await expect(heading).toHaveText(words.allPaused(2));
       await check();
       await press(words.resumeWhole);
-      await expectSaid(words.wholeResumed);
+      await expectSaid(words.wholeResumed(undefined).slice(0, -1));
       await expect(heading).toHaveText(words.stillToCome(7));
 
       await press(words.wholeRoom);

@@ -4,14 +4,14 @@
 
 use axum::Json;
 use axum::extract::State;
-use provatia_kernel_client::{self as kernel_client, AttemptResult, ProblemCode};
+use provatia_kernel_client::{self as kernel_client, AttemptResult, ItemInAnnulment, ProblemCode};
 use serde::Serialize;
-use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::endpoints::published_or_closed;
 use super::outcomes;
+use super::rescored_versions::AskedRescorings;
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::kernel;
@@ -22,59 +22,49 @@ use crate::records::Actor;
 use crate::state::ApiState;
 
 /// A question that was annulled in an examination.
-#[derive(Debug, Clone, PartialEq, Serialize, ToSchema, sqlx::FromRow)]
+#[derive(Debug, PartialEq, Serialize, ToSchema)]
 pub(super) struct AnnulledItem {
     /// The item.
-    #[sqlx(rename = "content_id")]
     #[schema(value_type = ItemId)]
     item: String,
     /// Who annulled it: the identifier of a staff member or of a platform
-    /// credential.
-    #[sqlx(flatten)]
-    #[schema(value_type = String)]
-    annulled_by: Actor,
+    /// credential; absent where another client of the kernel did, as
+    /// `annulled_at` and `reason` are.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = String, required = false, nullable = false)]
+    annulled_by: Option<Actor>,
     /// When.
-    #[sqlx(rename = "asked_at")]
-    #[serde(with = "time::serde::rfc3339")]
-    annulled_at: OffsetDateTime,
+    #[serde(
+        with = "time::serde::rfc3339::option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schema(required = false, nullable = false)]
+    annulled_at: Option<OffsetDateTime>,
     /// Why, as they wrote it.
-    reason: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    reason: Option<String>,
 }
 
-/// Every annulment of an item of `examination` that the kernel accepted, in
-/// order.
-pub(super) async fn list(
-    transaction: &mut PgConnection,
-    examination: ExaminationId,
-) -> Result<Vec<AnnulledItem>, sqlx::Error> {
-    sqlx::query_as(
-        "SELECT content_id, actor, actor_id, asked_at, reason FROM rescorings
-         WHERE examination_id = $1 AND reason IS NOT NULL AND number IS NOT NULL
-         ORDER BY asked_at, rescoring_id",
-    )
-    .bind(examination)
-    .fetch_all(transaction)
-    .await
-}
-
-/// Those of `annulments`, in order, that `result`, a revision, is the first to
-/// hold after one that held the items `before` as annulled.
+/// The items that `result`, a revision, is the first to hold as annulled after
+/// one that held those of `before`, each with who of `asked` annulled it:
+/// nobody where another client of the kernel did.
 pub(super) fn first_held<Items>(
-    annulments: &[AnnulledItem],
+    asked: &AskedRescorings,
     result: &AttemptResult<Items>,
-    before: &[kernel_client::ItemId],
+    before: &[ItemInAnnulment],
 ) -> Vec<AnnulledItem> {
     let annulled = result.annulled_items.iter();
     annulled
-        .filter(|item| !before.contains(item))
-        .filter_map(|item| {
-            let mut of_item = annulments.iter().filter(|held| held.item == item.as_str());
-            let earlier = of_item
-                .clone()
-                .rfind(|held| held.annulled_at <= result.revised_at);
-            // One whose answer was lost has the time it was last asked for,
-            // which can follow what it did.
-            earlier.or_else(|| of_item.next()).cloned()
+        .filter(|annulled| !before.contains(annulled))
+        .map(|annulled| {
+            let asked = asked.get(&annulled.rescoring);
+            AnnulledItem {
+                item: annulled.item.to_string(),
+                annulled_by: asked.map(|asked| asked.actor),
+                annulled_at: asked.map(|asked| asked.asked_at),
+                reason: asked.map(|asked| asked.reason.clone()),
+            }
         })
         .collect()
 }

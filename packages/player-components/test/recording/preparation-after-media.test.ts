@@ -7,7 +7,9 @@ import { commands, userEvent } from "vitest/browser";
 
 import { ENGLISH } from "../../src/locales/english.ts";
 import { ENGLISH_RECORDING } from "../../src/locales/recording-english.ts";
+import type { ProvatiaItem } from "../../src/index.ts";
 import { bodyRoot } from "../placed-item.ts";
+import { playControl, recordingOf } from "../placed-recorded.ts";
 import { silence } from "../silence.ts";
 import {
   placeRecording,
@@ -183,6 +185,108 @@ test("media that loops without an end holds the preparation for one play", async
   item.remove();
 });
 
+/** The audio of the text that asks the question, with further `attributes`. */
+const textAudio = (attributes = "") =>
+  `<audio src="/question.wav" autoplay="true" ${attributes}/>`;
+
+/** The places of a question's text for an audio that asks it. */
+const TEXT_PLACES: readonly (readonly [string, Recording])[] = [
+  ["the body", { heard: textAudio() }],
+  [
+    "the body, with the browser's controls",
+    { heard: textAudio('controls="true"') },
+  ],
+  ["a passage of the test", { stimulus: textAudio() }],
+];
+
+/** Plays the audio that `item` shows, of `seconds`, as the browser does. */
+async function hearText(item: ProvatiaItem, seconds: number) {
+  await userEvent.click(item);
+  const audio = await recordingOf(item);
+  audio.src = silence(seconds);
+  return audio;
+}
+
+/** player/rendering#Question asked in the text */
+test.for(TEXT_PLACES)(
+  "the preparation starts once an audio in %s has been heard",
+  async ([, shown]) => {
+    const { item, component } = await placeRecording({
+      preparation: 20,
+      response: 40,
+      ...shown,
+    });
+    await waitToSay(component, ENGLISH_RECORDING.listening);
+    const audio = await hearText(item, 1.5);
+    await audio.play();
+    await expect.poll(() => audio.currentTime).toBeGreaterThan(0.5);
+    expect(said(component)).toBe(ENGLISH_RECORDING.listening);
+    await waitToSay(component, PREPARING);
+    expect(audio.ended).toBe(true);
+    item.remove();
+  },
+);
+
+/** player/rendering#Question asked in the text */
+test("an audio of the text that repeats itself holds the preparation until it has been heard once", async () => {
+  const { item, component } = await placeRecording({
+    preparation: 20,
+    response: 40,
+    heard: textAudio('controls="true" loop="true"'),
+  });
+  await waitToSay(component, ENGLISH_RECORDING.listening);
+  const audio = await hearText(item, 1.5);
+  await audio.play();
+  await expect.poll(() => audio.currentTime).toBeGreaterThan(1);
+  expect(said(component)).toBe(ENGLISH_RECORDING.listening);
+  await waitToSay(component, PREPARING);
+  expect(audio.paused).toBe(false);
+  item.remove();
+});
+
+/** player/rendering#Question that waits for a screen reader */
+test.for(TEXT_PLACES)(
+  "with a screen reader, nothing begins until the candidate has played the audio in %s",
+  async ([, shown]) => {
+    hurryClock();
+    const { item, component } = await placeRecording({
+      preparation: 20,
+      response: 40,
+      names: ["spoken"],
+      ...shown,
+    });
+    await waitToSay(component, ENGLISH_RECORDING.playFirst);
+    // 30 seconds of the clock that the interaction reads.
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    const audio = await hearText(item, 1);
+    expect([said(component), audio.paused]).toEqual([
+      ENGLISH_RECORDING.playFirst,
+      true,
+    ]);
+    const control = playControl(item);
+    if (control === undefined) {
+      await audio.play();
+    } else {
+      await userEvent.click(control);
+    }
+    await waitToSay(component, PREPARING);
+    expect(audio.ended).toBe(true);
+    item.remove();
+  },
+);
+
+/** player/rendering#Question that the candidate may play */
+test("the preparation waits for no audio that does not start by itself", async () => {
+  const { item, component } = await placeRecording({
+    preparation: 20,
+    response: 40,
+    heard: '<audio src="/question.wav" controls="true"/>',
+  });
+  const heard = await waitToSay(component, PREPARING);
+  expect(heard).not.toContain(ENGLISH_RECORDING.listening);
+  item.remove();
+});
+
 /** player/rendering#Question that does not play */
 test("the preparation starts once media that does not load has stood still for 20 seconds", async () => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "performance"] });
@@ -198,6 +302,31 @@ test("the preparation starts once media that does not load has stood still for 2
   await waitToSay(component, PREPARING);
   item.remove();
 });
+
+/** player/rendering#Question that waits for a screen reader */
+test.for([
+  [20, ENGLISH_RECORDING.playFirst, PREPARING],
+  [0, ENGLISH_RECORDING.playFirstUnprepared, ENGLISH_RECORDING.recording(40)],
+] as const)(
+  "with a screen reader and %i seconds to prepare, nothing begins until the candidate has played the media, however long that takes",
+  async ([preparation, words, next]) => {
+    hurryClock();
+    const { item, component, audio, plays } = await placeAfterMedia(
+      'max-plays="1"',
+      { names: ["spoken"], preparation },
+    );
+    const heard = await waitToSay(component, words);
+    // 30 seconds of the clock that the interaction reads.
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    expect([said(component), audio.paused]).toEqual([words, true]);
+    await play(audio, 1);
+    await waitToSay(component, next, heard);
+    expect(plays.ended).toBe(1);
+    // Nothing is said over the recording.
+    expect(heard.slice(heard.indexOf(words))).toEqual([words, next]);
+    item.remove();
+  },
+);
 
 /** player/rendering#Question that does not play */
 test("the preparation starts once media that is paused has stood still", async () => {

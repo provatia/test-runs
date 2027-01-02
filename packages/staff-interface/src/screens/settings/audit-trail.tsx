@@ -25,7 +25,10 @@ import { isNamed } from "../../language/named.ts";
 import { Listing } from "../../lists/listing.tsx";
 import type { Strings } from "../../locales/locale.ts";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
-import { settingsStrings } from "../../locales/part-strings.ts";
+import {
+  examinationsStrings,
+  settingsStrings,
+} from "../../locales/part-strings.ts";
 import { Page } from "../../navigation/page.tsx";
 import {
   ActionLink,
@@ -35,6 +38,7 @@ import {
 } from "../../navigation/routing.tsx";
 import { currentTime } from "../../time/current.ts";
 import { shownTime } from "../../time/shown.ts";
+import { saidChanges } from "./changed-fields.ts";
 import { useIsNarrow } from "./narrow.ts";
 
 /** The actor the API names for a command of the operator. */
@@ -170,6 +174,27 @@ function Named({
   return area === undefined ? name : <Link to={`${area}/${id}`}>{name}</Link>;
 }
 
+/** How many of the fields that a change changed stand open. Chosen. */
+const OPEN_FIELDS = 5;
+
+/** A line for each of `said`, those after the first few folded. */
+function Changes({ said }: { readonly said: readonly string[] }): ReactNode {
+  const { moreFields } = settingsStrings.useStrings().auditTrail;
+  const lines = said.map((each) => <p key={each}>{each}</p>);
+  const folded = lines.slice(OPEN_FIELDS);
+  return (
+    <>
+      {lines.slice(0, OPEN_FIELDS)}
+      {folded.length === 0 ? null : (
+        <details className="staff-details">
+          <summary>{moreFields(folded.length)}</summary>
+          {folded}
+        </details>
+      )}
+    </>
+  );
+}
+
 /** The row that limits the trail, under a word of its own on a phone. */
 function FilterRow({
   filter,
@@ -239,6 +264,7 @@ function FilterRow({
 export function AuditTrail(): ReactNode {
   const strings = useStrings();
   const areaStrings = settingsStrings.useStrings();
+  const examinations = examinationsStrings.useStrings();
   const language = useLanguage();
   const query = useQuery();
   const filter = filterOf(query);
@@ -269,9 +295,20 @@ export function AuditTrail(): ReactNode {
             <Named id={record.resource} names={names} />
           </>
         )}
+        <Changes
+          said={[
+            ...saidChanges(
+              record.changes ?? [],
+              examinations,
+              areaStrings,
+              strings.roleNames,
+              language,
+            ),
+          ]}
+        />
       </Row>
     ),
-    [areaStrings, language, names, resource],
+    [areaStrings, examinations, language, names, resource],
   );
   const words = areaStrings.auditTrail;
   if (nameOfResource === undefined) {

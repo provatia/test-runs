@@ -452,6 +452,57 @@ proptest! {
         prop_assert_eq!(original, resumed);
     }
 
+    /// An answer, a comment, or a play that arrives during a suspension is
+    /// taken where it would have been taken as the suspension began, and
+    /// what the candidate returns to is the same.
+    ///
+    /// qti/test-processing#Answer given before a suspension
+    #[test]
+    fn a_change_taken_during_a_suspension_leaves_the_session_as_one_taken_before_it(
+        test in 0usize..TEST_COUNT,
+        is_nonlinear in any::<bool>(),
+        steps in prop::collection::vec((step(), 0u32..120_000), 0..30),
+        change in prop_oneof![
+            (0usize..4).prop_map(Step::Respond),
+            Just(Step::Comment),
+            Just(Step::Play),
+        ],
+        gaps in (0u32..120_000, 0u32..90_000, 0u32..600_000),
+        seed in any::<u64>(),
+    ) {
+        let mut content = content_of(test, is_nonlinear);
+        let mut before = session_of(test, &content, seed);
+        let mut gaps_of_all: Vec<u32> = steps.iter().map(|(_, gap)| *gap).collect();
+        gaps_of_all.extend([gaps.0, gaps.1, gaps.2]);
+        let times = timestamps(&gaps_of_all);
+        for ((step, _), at) in steps.iter().zip(&times) {
+            let _accepted = apply_to_test(&mut before, &mut content, step, *at);
+        }
+        let &[.., suspended_at, arrived_at, resumed_at] = times.as_slice() else {
+            unreachable!("three times follow the steps");
+        };
+        // What has elapsed by then has ended for both.
+        let _elapsed = before.end_elapsed(&content, suspended_at);
+        let mut during = before.clone();
+        let given = apply_to_test(&mut before, &mut content, &change, suspended_at);
+        let suspended = before.suspend(&content, suspended_at);
+        prop_assert_eq!(&suspended, &during.suspend(&content, suspended_at));
+        if suspended.is_ok() {
+            let unchanged = during.clone();
+            let taken = during.during_suspension(|session| {
+                apply_to_test(session, &mut content.clone(), &change, arrived_at)
+            });
+            prop_assert_eq!(taken.is_ok(), given.is_ok(), "{:?} and {:?}", taken, given);
+            if taken.is_err() {
+                prop_assert_eq!(&during, &unchanged);
+            }
+            for session in [&mut before, &mut during] {
+                session.resume(&content, resumed_at).expect("the session resumes");
+            }
+            prop_assert_eq!(before, during);
+        }
+    }
+
     /// Every item given has its number, from 1 on without a gap, and the
     /// last number stated for a test part is that of its last item once the
     /// part has ended.

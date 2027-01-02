@@ -8,7 +8,7 @@ use serde::{Deserialize, Deserializer};
 use thiserror::Error;
 
 use crate::identifiers::EventPosition;
-use crate::messages::{Invalid, ProblemCode, ReferencedBy};
+use crate::messages::{IdentifiersInUse, Invalid, ProblemCode, ReferencedBy};
 
 /// An RFC 9457 problem details document, with the kernel's stable code.
 #[derive(Debug, Deserialize)]
@@ -31,6 +31,9 @@ pub struct Problem {
     /// remove, boxed so that every other problem, which names none, stays
     /// small.
     pub referenced_by: Option<Box<ReferencedBy>>,
+    /// With `qti_identifier_in_use` of a package: its documents that differ
+    /// from the content with their QTI identifiers, boxed likewise.
+    pub identifiers_in_use: Option<Box<IdentifiersInUse>>,
 }
 
 impl fmt::Display for Problem {

@@ -25,6 +25,7 @@ import {
 import { Restored, useEnteredDraft } from "../../../forms/drafts.tsx";
 import { Form } from "../../../forms/form.tsx";
 import { byName } from "../../../language/by-name.ts";
+import { asSeen } from "../../../language/entered-text.ts";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
@@ -42,6 +43,7 @@ import {
   hoursOf,
   isAssigned,
   isDivisible,
+  isInstant,
   shownHours,
   watches,
 } from "./rooms.ts";
@@ -53,11 +55,6 @@ interface EnteredRoom {
   readonly closes: string;
   /** Whether each staff member who can be assigned to it is, by identifier. */
   readonly staff: Readonly<Record<string, boolean>>;
-}
-
-/** Whether `entered` is an instant, and not empty or the parts of a time begun. */
-function isInstant(entered: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}T/.test(entered);
 }
 
 /** The assignments of `member` with one to `room` of `examination`, or without. */
@@ -116,7 +113,7 @@ function RoomForm({
   });
   const { entered, changed } = draft;
   const { opens, closes, staff } = entered;
-  const name = entered.name.trim();
+  const name = asSeen(entered.name);
   // The change gives the rooms in the order they are read, which a refusal
   // names one by.
   const at = `/rooms/${String(rooms.indexOf(room))}`;

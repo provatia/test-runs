@@ -166,8 +166,8 @@ The interface SHALL show and save as one the right answers that are the same num
 - **THEN** one right answer is shown
 
 #### Scenario: Right answers with two dashes
-- **WHEN** an author saves `1945–1949` and `1945—1949` as the right answers, to which the assessment platform adds `1945-1949`, and opens the question again
-- **THEN** the two that the author wrote are shown
+- **WHEN** an author writes `1945–1949` and `1945—1949` as the right answers of a question, both texts
+- **THEN** the question is saved with `1945–1949` as its one right answer
 
 ### Requirement: Dashes for the characters of a gap
 For gaps to type in, the interface SHALL offer one choice that shows a dash for each missing character in all of them, off at first, and SHALL say of each gap how many candidates see: the characters of its first right answer as it is saved, spaces and punctuation included. A number of dashes that was saved SHALL stay until that answer changes. A gap with more than 20 SHALL be named as what keeps the question from being saved.
@@ -233,11 +233,15 @@ What a text holds and the text editor has no button for SHALL be shown as candid
 - **THEN** the new version holds the table as it was, with the list in its cell
 
 ### Requirement: Text pasted into a question
-When text is pasted into a text field of the editor, the interface SHALL keep the markup that "Texts of a question" of `specs/platform/questions` admits, take the rest as plain text, and say so when a picture or a table was left out. What holds nothing that the field takes SHALL change nothing, pasted or dropped. Cells pasted into a table SHALL stand there in their rows and columns, merged ones included, and those around them SHALL keep their words.
+When text is pasted into a field of the editor, the interface SHALL keep the markup that "Texts of a question" of `specs/platform/questions` admits, take the rest as plain text, and say so when a picture, a table, or the colour or strike-through of some words was left out. What holds nothing that the field takes SHALL change nothing, pasted or dropped. Cells pasted into a table SHALL stand there in their rows and columns, merged ones included, and those around them SHALL keep their words.
 
 #### Scenario: Paragraph of a word processor
 - **WHEN** an author pastes a red paragraph with a bold word and an embedded picture from a word processor
 - **THEN** the text holds the paragraph with its bold word and no colour, and the interface says that the picture has to be inserted
+
+#### Scenario: Underlined word and one in red
+- **WHEN** an author pastes "the word rapid", with "rapid" underlined, and then "the word slow", with "slow" in red
+- **THEN** the text holds "rapid" underlined, and after the second the interface says that a colour was left out
 
 #### Scenario: Screenshot pasted over chosen cells
 - **WHEN** an author chooses two cells of a table and pastes a screenshot
@@ -489,12 +493,19 @@ The page of a question SHALL list each examination that holds it, with its versi
 - **WHEN** an author saves a change of version 1 of a question of which a colleague has saved version 2
 - **THEN** the interface says that theirs is version 3, that version 2 is kept, and leads to it
 
+### Requirement: What a corrected passage reaches
+The page of a passage SHALL list each examination that presents it, as that of a question does, with the version that whoever begins next reads. For a published one with an earlier version than the latest it SHALL say that whoever begins from now on can read the latest, that whoever has begun keeps theirs, and that no score changes, and SHALL lead a staff member with `results:write` to using it, and say to anyone else that an administrator does so. A closed one it SHALL name without either.
+
+#### Scenario: Passage of an open and of a closed examination
+- **WHEN** an administrator opens the page of a passage that was corrected after two examinations were published, one of which is closed, and again once the test holds the corrected passage
+- **THEN** both times the page names both with version 1, and leads from the open one alone to using version 2
+
 ### Requirement: Points of a faulty question for everyone
 Beside each examination that somebody has started, the page of a question SHALL offer a staff member with `results:write` to give everyone its points. It SHALL first say how many people get how many points, whatever they answered, that they see their new score at once where results are released, how many still write, and, beside its latest version, that only its points change, and SHALL ask why. Where it cannot, it SHALL say what to do instead, and where it is done, that everyone has its points.
 
 #### Scenario: Two right answers found in a released examination
 - **WHEN** an administrator gives everyone the points of a question worth 5, which 640 people were given in the closed and released examination "Tryout SKB 3", and enters why
-- **THEN** the dialog asks "Give everyone 5 points in Tryout SKB 3?", its button says "Give 5 points to 640 people", and afterwards the page says beside the examination that the question is annulled there
+- **THEN** the dialog asks "Give everyone 5 points in “Tryout SKB 3”?", its button says "Give 5 points to 640 people", and afterwards the page says beside the examination that the question is annulled there
 
 #### Scenario: Points given while people still write
 - **WHEN** an administrator wants to give everyone the points of a question in an examination that holds its latest version, in which 2 of 30 people still write
@@ -532,6 +543,25 @@ For an item that cannot be read as a question, the interface SHALL say in plain 
 #### Scenario: Imported slider item
 - **WHEN** an author opens an imported item with a slider interaction
 - **THEN** the page says that candidates answer it by moving a slider and that it cannot be changed here, and offers its preview
+
+### Requirement: Package of names that are in use
+Where names of a package are in use here by content that is not the same, the interface SHALL say that nothing is imported yet and how many there are, show the first 10 with their titles in the package and here, and ask whether they are the same questions in another version, or others. For others it SHALL ask for a name of the package, proposing the file's, and say why where the package takes none. The file SHALL stay chosen. Where names are in use under that name too, it SHALL ask again.
+
+#### Scenario: Questions of another seller
+- **WHEN** an author imports `Kings.zip`, whose question `q1`, "First king", is "Red planet" here, and says that these are other questions
+- **THEN** the page has shown both titles, proposes the name `Kings`, and imports the package with the prefix `Kings-`
+
+#### Scenario: Correction of another seller's package
+- **WHEN** an author imports the corrected `Kings.zip`, says that these are other questions, of the name `Kings`, and then that they are the same
+- **THEN** the page has asked again, with what is here under `Kings`, and imports the package with that prefix as one of new versions
+
+#### Scenario: Name that another package has
+- **WHEN** the questions here under the name `Kings` are others too, and the author says so
+- **THEN** the page asks for another name, and sends nothing under `Kings` again
+
+#### Scenario: Package that takes no name
+- **WHEN** an author says that the questions of a package are others, and its test counts the questions of a section by the identifier of the section's own document
+- **THEN** the page says that the package cannot take a name and why, names the file and the line, and what its maker has to change, and the author can still say that the questions are the same
 
 ### Requirement: What an import has to check
 Where an import stored a question on which nobody can score, whose key holds an answer that nobody can give, or whose companion materials Provatia does not show, the interface SHALL list those questions before the rest, say how many they are, and say of each what is wrong. Each SHALL lead to the version that was imported.
@@ -611,7 +641,7 @@ The page of a question that can be changed SHALL offer to make another like it, 
 - **THEN** the new question is stored in the same root and shows the picture
 
 ### Requirement: What a version asks and scores
-The page of a version of a content object SHALL name its kinds of question in plain words, and never by a name of a QTI element alone, and its outcomes with their ranges and who scores them. It SHALL say, without being asked, which entries of the table of an outcome no score reaches, and why, and of a question or a passage whose sound tests listening, that nothing stands for the sound.
+The page of a version of a content object SHALL name its kinds of question in plain words, and never by a name of a QTI element alone, and its outcomes with their ranges and who scores them. It SHALL say, without being asked, which entries of the table of an outcome no score reaches, and of the mapping of a response no answer, and why, and of a question or a passage whose sound tests listening, that nothing stands for the sound.
 
 #### Scenario: Question that tests listening opened
 - **WHEN** a staff member opens a question whose author stated that its sound tests listening
@@ -625,6 +655,10 @@ The page of a version of a content object SHALL name its kinds of question in pl
 - **WHEN** an author opens a test whose table gives `GRADE` a value from 0, from 50, and from 80, in this order
 - **THEN** the page says that the table never uses what it gives for 50 and 80, since an earlier entry takes every such score
 
+#### Scenario: Exact spelling after any
+- **WHEN** an author opens a question whose mapping gives 0.5 for `York` in any case, and after it 1 for `York` in its exact case
+- **THEN** the page says that the mapping never gives its points for the second, since an earlier entry takes every such answer
+
 ### Requirement: What a version holds that only a vendor can run
 Of a version that holds a vendor-defined extension (`specs/qti/content-inspection` "Vendor-defined extensions are identified"), itself or in a document that it pins, the page SHALL say, without being asked, where each stands, in which question or section document, and that Provatia keeps and exports it, cannot run it, and publishes no examination with it, and SHALL offer neither a preview nor an examination.
 
@@ -637,10 +671,10 @@ Of a version that holds a vendor-defined extension (`specs/qti/content-inspectio
 - **THEN** the page says that a question, at its line and column in "Map", cannot be run, and offers neither a preview nor to use the test in an examination
 
 ### Requirement: Pasted questions
-The interface SHALL read from a pasted text the questions of up to 200 blocks, each a text with an optional number, 2 to 20 options that begin with a letter and a full stop or a closing parenthesis, and a line with the letter of each right one; or the cells of a spreadsheet, one question to a row, of the text, the options, and these letters. The numbers and letters that a document shows before the items of a list SHALL stand in the text, whatever a program copies for them.
+The interface SHALL read from a pasted text the questions of up to 200 blocks, each a text with an optional number, 2 to 20 options that begin with a letter and a full stop or a closing parenthesis, and a line with the letter of each right one; or the cells of a spreadsheet, one question to a row, of the text, the options, and these letters, under their headings. The numbers and letters that a document shows before the items of a list SHALL stand in the text, whatever a program copies for them.
 
 #### Scenario: Rows of a spreadsheet
-- **WHEN** an author pastes two rows of the cells question, four options, and `B`
+- **WHEN** an author pastes the headings "Soal", "A", "B", "C", "D", and "Kunci", and two rows of a question, four options, and `B`
 - **THEN** the interface shows two questions, each with its second option as the right one
 
 #### Scenario: Lines broken within a paragraph
@@ -664,25 +698,116 @@ The interface SHALL read from a pasted text the questions of up to 200 blocks, e
 - **THEN** the page shows it as question 5
 
 ### Requirement: Columns of a pasted spreadsheet
-The headings of a pasted spreadsheet SHALL say which column holds the number, the text, each option, the answer, and the explanation. A column that they name otherwise SHALL be left out and named, and no row SHALL be read where two headings say the same, an option is missing between others, or none names the questions. Without headings, a row SHALL be read only where none of its cells may be a topic, a level, or points.
+The headings of a pasted spreadsheet SHALL say which column holds the number, the text, each option, the answer, and the explanation. A column that they name otherwise SHALL be left out and named, and so SHALL one without a heading where others name the options. No row SHALL be read where one without a heading may hold options, two headings say the same, an option is missing between others, or none name the questions and what answers them: the page SHALL say so once, with headings to copy.
 
 #### Scenario: Sheet with a column for the level
 - **WHEN** an author pastes the headings "No", "Level", "Soal", "A", "B", and "Kunci", and a row of "1", "C1", "Red?", "Venus", "Mars", and "B"
 - **THEN** the page shows question 1, "Red?", with the options "Venus" and "Mars", of which the second is right, and names "Level" as not read
 
 #### Scenario: Sheet without headings
-- **WHEN** an author pastes a row of "1", "C1", "Which is red?", "Venus", "Mars", and "B" alone
-- **THEN** the page names it as not read, and shows no question "C1"
+- **WHEN** an author pastes two rows such as "1", "C1", "Which is red?", "Venus", "Mars", and "B" alone
+- **THEN** the page shows no question, says once that no headings name the columns, and offers a row of them to copy
+
+#### Scenario: Column without a heading
+- **WHEN** the headings of a pasted sheet are "Soal", "A", "B", "C", an empty cell, and "Kunci", and a row has "Saturn" beneath the empty one
+- **THEN** the page shows the question with three options, and names "Saturn" as not read
+
+### Requirement: Rows of a pasted table
+A pasted spreadsheet, or table of a document, SHALL be read by its columns wherever its headings stand, also with two columns and with rows that lack their last cells. What stands alone in a row of a spreadsheet above the headings SHALL be passed over, and lines above a table SHALL be named. A row not read SHALL be named by its number and first words. Numbers without a question SHALL be named together where questions follow, and else not. Questions in lines SHALL be read as such beside a table.
+
+#### Scenario: Title above the headings
+- **WHEN** a row that holds "Ulangan Harian 1" alone, and an empty one, stand above the headings of a pasted sheet
+- **THEN** the page shows the questions beneath the headings, and nothing of the title
+
+#### Scenario: Table of a document beneath a title
+- **WHEN** an author pastes the line "Ulangan Harian 1", and beneath it a table with the headings "Soal" and "Kunci" and the row "Why?" and "Dust."
+- **THEN** the page shows the essay "Why?" with "Dust." as its guide for markers, and names the line as not read
+
+#### Scenario: Row without its question
+- **WHEN** a row beneath "No", "Soal", "A", "B", and "Kunci" holds "2", an empty cell, "Venus", "Mars", and "B"
+- **THEN** the page names "2 Venus Mars B" as not read
+
+#### Scenario: Numbers written beforehand
+- **WHEN** the rows of a pasted sheet are numbered to 40, and those from 26 on hold nothing else
+- **THEN** the page shows 25 questions, and says nothing of the other rows
+
+#### Scenario: Letters in a picture as options
+- **WHEN** beneath the headings "Soal", "A", "B", "C", and "Kunci" the first row holds a question about a picture, the options "A", "B", and "C", and the answer "B"
+- **THEN** the page shows it with these three options, and the questions beneath it
+
+#### Scenario: Table of keys beside questions in lines
+- **WHEN** two questions stand in lines, with a tab behind each number and each letter, and beneath them a table with the headings "Soal" and "Kunci" and the rows "1" and "B", and "2" and "A"
+- **THEN** the page shows both questions, the first with its second option as the right one, and the second with its first
+
+### Requirement: Numbered options of a pasted spreadsheet
+Where the headings of a pasted spreadsheet number the options, as "Opsi 1" does, an answer SHALL be the number of an option or its letter. A row whose number is also the words of another option, or whose answer is neither letter nor number, SHALL be named as not read, and the page SHALL say there that the answer is what heads the column of the right option.
+
+#### Scenario: Number as the answer
+- **WHEN** beneath the headings "Soal", "Opsi 1", "Opsi 2", "Opsi 3", and "Kunci" the answer to a question is "3"
+- **THEN** the page shows its third option as the right one
+
+#### Scenario: Number that is the words of another option
+- **WHEN** the options there are "3", "4", and "5", and the answer is "3"
+- **THEN** the page names the row as not read
+
+#### Scenario: Words as the answer
+- **WHEN** beneath the headings "Soal", "A", "B", and "Kunci" the answer to a question is "Mars", its second option
+- **THEN** the page names the row as not read, and says that the answer in a row of a table is what heads the column of the right option
+
+### Requirement: Rows that repeat the options of others
+Rows of a pasted spreadsheet that repeat the options, the answer, or the points of one another SHALL each be a question, and no statement of a table.
+
+#### Scenario: Answers alike in succession
+- **WHEN** an author pastes the headings "Soal", "A", "B", and "Kunci", and four rows with "Benar" and "Salah" whose answers are "A", "A", "B", and "B"
+- **THEN** the page shows four questions with these two options, of which the first is right twice, and then the second
+
+### Requirement: Answers by the first letters of options
+A pasted answer of one letter SHALL be that of an option. Where it is also the first letter of another option, the page SHALL name it as not clear if an answer to the same options, or in the same sheet, can only be a first letter, or one in the sheet is the words of an option. So SHALL it where several rows of a sheet have these options, or they are "Benar" or "Betul" and "Salah", unless another answer to them shows that letters are meant, as "A" does.
+
+#### Scenario: "B" and "S" beside "Benar" and "Salah"
+- **WHEN** of two pasted questions with the options "Benar" and "Salah", in rows or in lines, one has the answer "B", and the other "S"
+- **THEN** the page shows both, names their answers as not clear, and saves neither until the right option is chosen there
+
+#### Scenario: "B" alone beside "Benar" and "Salah"
+- **WHEN** each of two such questions has the answer "B"
+- **THEN** the page names both answers as not clear, and with "A" as the answer of one it reads "Salah" as right in the other
+
+#### Scenario: Scale in several rows
+- **WHEN** two rows of a pasted sheet have the options "Baik", "Cukup", and "Kurang", and the answers "B" and "C"
+- **THEN** the page names both answers as not clear, and with "A" as the answer of a third it reads "Cukup" and "Kurang" as right
+
+#### Scenario: Scale in several questions of a document
+- **WHEN** two questions pasted from a document have the options "A. Baik", "B. Cukup", and "C. Kurang", and the lines "Jawaban: B" and "Jawaban: C"
+- **THEN** the page reads "Cukup" and "Kurang" as right
+
+#### Scenario: Sheet with an answer in words
+- **WHEN** one row of a pasted sheet has the answer "Mars", which is its second option, and another the answer "B" beside "Bumi", "Io", and "Venus"
+- **THEN** the page names the first as not read, and the answer of the second as not clear
+
+### Requirement: Answers that are the words of another option
+Where an answer of one letter in a pasted sheet is also all that another option says, the page SHALL name it as not clear, unless another answer in the sheet can only be the letter of an option.
+
+#### Scenario: Blood groups as options
+- **WHEN** the only row of a pasted sheet has the options "O", "A", "B", and "AB", and the answer "A"
+- **THEN** the page names the answer as not clear, and with "C" as the answer to a question about planets beneath it reads "O" as right
 
 ### Requirement: Letters in some cells of a pasted row
-Where two options of a pasted row or more, but not all, begin with the letter of their column, the letters SHALL stay in their words, and the page SHALL say which options have their letter twice. One alone SHALL be read as an initial.
+Where two options of a pasted row or more, but not all, begin with the letter of their column, the letters SHALL stay in their words, and the page SHALL say which options have their letter twice. One alone SHALL be read as an initial. A row in which several options have letters, and one that of another column, SHALL be named as not read.
 
 #### Scenario: Row with a letter forgotten
-- **WHEN** an author pastes a row of "Which is red?", "A. Venus", "B. Mars", "Jupiter", "D. Saturn", and "B"
+- **WHEN** beneath headings a row holds "Which is red?", "A. Venus", "B. Mars", "Jupiter", "D. Saturn", and "B"
 - **THEN** the page shows the question with these four options as they stand, and says that A, B, and D have their letter twice
 
+#### Scenario: Options with the letters of other columns
+- **WHEN** beneath the headings "A", "B", and "C" the options of a row are "C. Venus", "A. Mars", and "B. Jupiter"
+- **THEN** the page names the row as not read
+
+#### Scenario: Question that begins with an initial
+- **WHEN** beneath the headings "Soal", "A", "B", and "Kunci" one of the questions is "B. J. Habibie was born in?"
+- **THEN** the page shows it with its two options and its answer, and the questions beside it with theirs
+
 ### Requirement: Options of pasted questions
-The options of a pasted question SHALL be read wherever their letters stand: each on a line, several on one, also behind the question, or in columns that are read downwards or across. A line that goes on from an option, as a PDF copies it, SHALL be of it. Letters in a sentence SHALL be no options, and neither the foot of a page nor a bullet or a box SHALL be of one. What else stands behind the options, and those from a letter on that stands twice or is left out, SHALL be named as not read.
+The options of a pasted question SHALL be read wherever their letters stand: each on a line, several on one, also behind the question, or in columns that are read downwards or across. A line that goes on from an option, as a PDF copies it, SHALL be of it. Letters in a sentence above them SHALL be none, and neither the foot of a page nor a bullet or a box SHALL be of one. What else stands behind the options, and those from a letter on that stands twice or is left out, SHALL be named as not read.
 
 #### Scenario: Options in columns
 - **WHEN** beneath a pasted question stand "A. Venus" and "C. Jupiter" on one line, with a tab or spaces between them, and "B. Mars" and "D. Saturn" on the next
@@ -700,6 +825,10 @@ The options of a pasted question SHALL be read wherever their letters stand: eac
 - **WHEN** a pasted question reads "1. Compare the pictures (a), (b), and (c).", and "A. (a) is red." and "B. (b) is red." stand beneath it
 - **THEN** its text is this sentence, and it has these two options
 
+#### Scenario: Options that are signs
+- **WHEN** beneath a pasted question stand "A. ,", "B. ;", and "C. :", each on a line, or beside one another with a tab or two spaces between them
+- **THEN** its options are these three signs
+
 #### Scenario: Option broken off in a PDF
 - **WHEN** the option "B. Mars, the soil of" of a text from a PDF goes on in the next line with "which rusts", and "II. Essay" stands behind the last option
 - **THEN** option B reads "Mars, the soil of which rusts", and "II. Essay" is named as not read
@@ -711,6 +840,33 @@ The options of a pasted question SHALL be read wherever their letters stand: eac
 #### Scenario: Foot of a page
 - **WHEN** "Halaman 2 dari 4", or the address of a website that stands on every page, comes between two options in a text from a PDF
 - **THEN** the options read as in the PDF
+
+### Requirement: Letters that mark words of a pasted sentence
+Where three letters or more, from A on, stand before, behind, or beneath words of a pasted sentence that are underlined or have another look, the question SHALL have the whole sentence as its text, and these words as its options. Where no look shows the words, and the letters may either mark some or begin options, the sentence SHALL stay whole, its options SHALL be the letters alone, and the page SHALL say beside it that nothing shows which words they mark.
+
+#### Scenario: Underlined words with letters
+- **WHEN** a pasted question reads "Guppies are sometimes call (A) rainbow fish because of (B) the males' bright (C) colors (D).", with "call", "because of", "bright", and "colors" underlined, and "Answer: A" beneath it
+- **THEN** its text is this sentence with these words underlined, its options are A. call, B. because of, C. bright, and D. colors, and A is right
+
+#### Scenario: Letters beneath the underlined words
+- **WHEN** a line "A B C" stands beneath a pasted sentence that has three underlined words
+- **THEN** each letter stands in brackets behind its word in the text, and the three words are the options
+
+#### Scenario: Letters that nothing shows the words of
+- **WHEN** a pasted question reads "Guppies are sometimes call (A) rainbow fish (B) because of (C) the males' bright (D) colors.", without a look, and "Answer: A" stands beneath it
+- **THEN** its text is this sentence, its options are the letters A to D with no others before them, A is right, and the page says that nothing shows which words the letters mark
+
+#### Scenario: List behind the words of a question
+- **WHEN** a pasted question reads "The capital is (A) Paris (B) London (C) Rome (D) Berlin"
+- **THEN** its text is "The capital is", and its options are these four cities
+
+#### Scenario: List beneath its question
+- **WHEN** beneath a pasted question that ends in "....", "?", ":", or "adalah" stands the line "a) merah b) putih c) biru d) hijau"
+- **THEN** its options are these four colours
+
+#### Scenario: List behind adalah
+- **WHEN** a pasted question reads "Warna bendera adalah (a) merah (b) putih (c) biru"
+- **THEN** its text is "Warna bendera adalah", and its options are these three colours
 
 ### Requirement: What may be of no pasted option
 A line between or behind the options of a pasted question that holds a number alone, or that stands at least three times in the text, SHALL be of no option, unless the letter of one stands alone before it. A question SHALL be named as not read where such a line stands between its options, or a tick or a cross beside one of them, since it may mark that option or the next.
@@ -747,11 +903,42 @@ A letter with a full stop within the words of an option, as in "E. coli", SHALL 
 - **THEN** the page names question 3 and "Kunci: 3. A" as not read, and shows question 4 with its own two options, of which B is right
 
 ### Requirement: Raised and lowered characters of a pasted text
-What a document raises or lowers SHALL stand in the pasted text in the characters that Unicode has for it, and otherwise behind "^" or "_", so that a power is not read as a number.
+What a document raises or lowers SHALL stand in the pasted text in the characters that Unicode has for it, and otherwise between `[sup]` and `[/sup]` or `[sub]` and `[/sub]`, and candidates SHALL see it raised or lowered.
 
 #### Scenario: Powers and molecules
 - **WHEN** an author pastes from a word processor "3,2 x 10-4 m2 of H2O at 30oC", in which "-4", "2", and "o" are raised and the "2" of H2O is lowered
 - **THEN** the text reads "3,2 x 10⁻⁴ m² of H₂O at 30°C"
+
+### Requirement: Looks of pasted words
+Words and punctuation that a document sets bold, italic, or underlined SHALL stand in the pasted text between marks, such as `[u]` and `[/u]`, and SHALL have that look in the question, unless the whole of its text, or of an option or a statement, has it. Such marks SHALL change nothing else that is read. The page SHALL name beside a question the colour or strike-through of a part of a line, and a look it could not keep. Underlined spaces SHALL stand as `____`.
+
+#### Scenario: Underlined word of a document
+- **WHEN** an author pastes from Word, from Google Docs, from LibreOffice, and from a cell of Excel the question "The word closest to rapid in line 2", with "rapid" underlined
+- **THEN** each time the text reads "The word closest to [u]rapid[/u] in line 2", and candidates see "rapid" underlined
+
+#### Scenario: Underlined punctuation
+- **WHEN** a pasted question reads "Ibu membeli apel, jeruk; dan mangga.", with the comma, the semicolon, and the full stop alone underlined
+- **THEN** candidates see these three underlined, and where a letter in brackets stands behind each, they are the options
+
+#### Scenario: Underlined room for a word
+- **WHEN** a pasted question reads "Mars is", a row of underlined spaces, and "."
+- **THEN** its text reads "Mars is ____."
+
+#### Scenario: Words in a colour
+- **WHEN** an author pastes "Kata merah berarti?", with "merah" in red, and two options
+- **THEN** the text has "merah" between `[colour]` and `[/colour]`, and the page says beside the question that a colour or a highlight was left out
+
+#### Scenario: Right option in bold
+- **WHEN** of the options of a pasted question "B. Mars" alone is bold, and no line states an answer
+- **THEN** candidates would see no option in bold, and the page names the question as without an answer
+
+#### Scenario: Look that could not be kept
+- **WHEN** the text of a pasted question ends in the line "Jawaban yang benar:", with "benar" underlined
+- **THEN** its options and its text are read as without the underline, and the page says beside the question that a look was left out
+
+#### Scenario: Bold words that a line begins with
+- **WHEN** the number of a pasted question, the letters of its options, and the line "Jawaban: B" are bold
+- **THEN** the question is read as it is without them, B is right, and nothing is named as left out
 
 ### Requirement: Signs and hidden words of a pasted document
 A sign that only its font draws, as Symbol and Wingdings do, SHALL stand in the pasted text as the character that Unicode has for it, and a question SHALL be named as one with a formula where Unicode has none. What a review deletes, what is hidden, and comments SHALL be left out of the text.
@@ -849,6 +1036,31 @@ The page of pasted questions SHALL read as the answer of a question a line after
 - **WHEN** the answer of a pasted question reads "Jawaban: B. Its dust is rust."
 - **THEN** B is right, and "Its dust is rust." is its explanation
 
+### Requirement: Pasted answers that may not be the right ones
+A word beside the name of a pasted answer SHALL leave it the right one only from a closed list, such as "benar", "paling tepat", "the", or "final". With any other, as in "Jawaban siswa: B" or "Wrong answer: B", the page SHALL mark no option, and SHALL say beside the question that this line is not clear; and a column of a spreadsheet that is headed so SHALL be left out.
+
+#### Scenario: Answer that may not be the right one
+- **WHEN** a pasted question with the options A and B ends with "Jawaban siswa: B"
+- **THEN** the page says beside it that the answer "Jawaban siswa: B" is not clear, and saves it once the author has chosen its right option
+
+### Requirement: Pasted answers above their questions
+The interface SHALL read the answer of a pasted question beneath it, or in the keys of its part behind it. Where an answer or keys stand before the first question, and neither behind the last, all may stand above their own: the interface SHALL read none of them, SHALL list each among what it did not read, and SHALL say there that an answer stands beneath its question.
+
+#### Scenario: Answers above their questions
+- **WHEN** an author pastes "Jawaban: B", question 1 with its options, "Jawaban: A", and question 2 with its options
+- **THEN** neither question has a right option, and the page lists "Jawaban: B" and "Jawaban: A" as not read, and says that an answer stands beneath its question
+
+### Requirement: Lines of no pasted question
+Each line of a pasted text SHALL stand in a question, or be named as not read, but for the foot of a page and the headings of keys. A line that states a letter as the answer SHALL be in the text of none, and SHALL be named where no options stand above it. What is named of a question that is not read SHALL go on with its answer and its explanation.
+
+#### Scenario: Answer beneath a title
+- **WHEN** an author pastes "ULANGAN HARIAN", "Jawaban: C", question 1, "Jawaban: B", question 2, and "Jawaban: A"
+- **THEN** the page names "ULANGAN HARIAN" as not read, and "Jawaban: C" beside it
+
+#### Scenario: Line between the options and the answer
+- **WHEN** behind the options of pasted question 1 stand an empty line, "SOAL IPA KELAS 7", "Jawaban: B", and "Pembahasan: Karat.", and then questions 2 to 4 without answers
+- **THEN** the page shows four questions, and names "SOAL IPA KELAS 7" and "Jawaban: B Karat." as not read
+
 ### Requirement: Letters of a pasted answer
 Letters with a comma, a semicolon, "&", "+", "and", or "dan" between them SHALL all be right, in a question with several answers. An answer that names no option, names one twice, leaves open which, or may be those of several questions SHALL be shown beside its question.
 
@@ -865,7 +1077,7 @@ Letters with a comma, a semicolon, "&", "+", "and", or "dan" between them SHALL 
 - **THEN** the page says beside the last that "Kunci: B, A, C" is not clear, and beside the others that they have no answer
 
 ### Requirement: Keys at the end of pasted questions
-Where answers stand together after pasted questions, each behind the number of its question, such as `1. A 2. C` or a row of a table for each, the interface SHALL read each as the answer line of the question with that number, among those that follow the keys before. It SHALL name as not read a key whose number none of these questions has, or more than one, counting those whose options are not read, and those of statements that a question counts, and SHALL match none by its place.
+Where answers stand together after pasted questions, each behind the number of its question, such as `1. A 2. C` or a row of a table, the interface SHALL read each as the answer line of the question with that number, of those behind the keys before. It SHALL match none by its place, and SHALL name as not read a key whose number none of these has, or one whose options are not read.
 
 #### Scenario: Keys at the end of a document
 - **WHEN** an author pastes questions 1 to 3 without a line for their answers, and after them "Kunci: 1. B 2. A 3. A"
@@ -887,6 +1099,10 @@ Where answers stand together after pasted questions, each behind the number of i
 - **WHEN** a pasted text holds two parts whose questions each count from 1, each part followed by its keys
 - **THEN** the keys of a part are the answers of its own questions
 
+#### Scenario: Keys beneath the headings of the parts
+- **WHEN** a pasted text has "A. PILIHAN GANDA" with questions 1 and 2 and "B. URAIAN" with two essays, and then "KUNCI JAWABAN", "A. PILIHAN GANDA", "1. A", "2. B", "B. URAIAN", and the model answers of the essays
+- **THEN** A and B are right in the two questions, and what is beneath "B. URAIAN" is named as not read
+
 #### Scenario: Keys of one of several papers
 - **WHEN** "KUNCI JAWABAN PAKET A" stands between questions 1 to 3 without a line for their answers and "1. B 2. A 3. A"
 - **THEN** B, A, and A are right in these questions
@@ -902,6 +1118,56 @@ Where answers stand together after pasted questions, each behind the number of i
 #### Scenario: Statements that look like keys
 - **WHEN** a pasted question lists "1. C", "2. N", and "3. O" before it asks which of them are gases
 - **THEN** the three lines are of its text
+
+### Requirement: Keys of a pasted text with several parts
+Where the numbers of a pasted text begin again, a list of keys SHALL go whole to the one part that has all its numbers, counting numbered lines that are no question, such as statements to judge. A heading above it names its part by label, or by words where no other part holds questions. The list SHALL be named as not read where several parts have its numbers, or the named one lacks some. Where none has them all, a key SHALL be of the question whose number stands there once.
+
+#### Scenario: Statements to judge before the questions
+- **WHEN** a pasted text has "A. BENAR SALAH" with statements 1 to 3, "B. PILIHAN GANDA" with questions 1 to 3, and then "KUNCI JAWABAN", "BAGIAN A", "1. B 2. S 3. B", "BAGIAN B", and "1. A 2. B 3. A"
+- **THEN** A, B, and A are right in the questions, and the keys beneath "BAGIAN A" are named as not read
+
+#### Scenario: Keys that fit two parts
+- **WHEN** questions 1 to 3 are followed by essays 1 to 3 and by "Kunci: 1. B 2. A 3. A"
+- **THEN** the page says of the three questions that they have no answer, and names these keys as not read
+
+#### Scenario: Keys that fit one part alone
+- **WHEN** questions 1 to 3 are followed by "1. Ibu kota Bali adalah …" and "2. Ibu kota Aceh adalah …", and by "Kunci: 1. B 2. A 3. A"
+- **THEN** B, A, and A are right in the questions
+
+#### Scenario: Heading that may be of two parts
+- **WHEN** a pasted text has "A. Pilihan Ganda" and "B. PG", each with questions 1 and 2, and then "KUNCI JAWABAN", "PG", and "1. A 2. B"
+- **THEN** the page says of the four questions that they have no answer, and names these keys as not read
+
+#### Scenario: Heading of a part that lacks a key
+- **WHEN** a pasted text has "A. PG" with questions 1 and 2, "B. PG KOMPLEKS" with questions 1 to 3, and then "KUNCI JAWABAN", "A. PG", and "1. B 2. A 3. A"
+- **THEN** the page says of the five questions that they have no answer, and names these keys as not read
+
+### Requirement: Parts of a pasted text that ask to match
+A part of a pasted text whose heading asks to match, such as "B. Menjodohkan" or "Matching", SHALL be named as not read, with its items, and SHALL be no question. Keys beneath a heading that asks to match SHALL be of no question.
+
+#### Scenario: Keys of a matching part alone
+- **WHEN** a pasted text has "A. PILIHAN GANDA" with questions 1 to 3, "B. MENJODOHKAN" with items 1 to 3 and what they match under a, b, and c, and then "KUNCI JAWABAN" and "1. B 2. A 3. B", with or without "B. JODOH" above them
+- **THEN** the page says of the three questions that they have no answer, and names the matching part and these keys as not read
+
+#### Scenario: Matching part before the questions
+- **WHEN** a pasted text has "A. MENJODOHKAN" with three items and "B. PILIHAN GANDA" with questions 1 to 3, and then "KUNCI JAWABAN", "A. JODOH", "1. B 2. A 3. A", "B. PG", and "1. A 2. B 3. A"
+- **THEN** A, B, and A are right in the questions, and the keys beneath "A. JODOH" are named as not read
+
+#### Scenario: Numbers that run on through a matching part
+- **WHEN** questions 1 to 3 are followed by "B. MENJODOHKAN" with items 4 and 5, and by "KUNCI JAWABAN" and "1. B 2. A 3. B 4. b 5. a"
+- **THEN** B, A, and B are right in the questions, and "4. b 5. a" is named as not read
+
+#### Scenario: Matching part without a heading
+- **WHEN** a pasted text without headings has questions 1 to 3 with options, "1. Capital of Bali" and "2. Capital of Aceh" without any, and then "KUNCI JAWABAN" and "1. B 2. A"
+- **THEN** the page says of the three questions that they have no answer, and names these keys as not read
+
+#### Scenario: Matching part behind the model answers
+- **WHEN** a pasted text has questions with options, essays, "Kunci jawaban:" with the model answers of these, and then "III. MENJODOHKAN" with items 1 and 2 and "Kunci jawaban:" with "1. B" and "2. A"
+- **THEN** these keys are the answers of no question, and are named as not read
+
+#### Scenario: Question about a list of pairs
+- **WHEN** a pasted text without a number reads "Look at the matching pairs:", counts two pairs, and asks "Which is right?" above its options, or has "Answer: B" beneath them, or a numbered one asks to match and has the options "1-a, 2-b" and "1-b, 2-a"
+- **THEN** it is a question
 
 ### Requirement: Answers of pasted statements
 The answer of each statement SHALL be the column of the tick in its row, or what the line of the answer or the key of the question names, for the statements in their order or by their numbers: a heading, its first letter, or the first letters of its words, where no other heading has the same. A statement whose answer is missing, or stated in two ways, SHALL be named beside the question, which SHALL be saved once the author has chosen its column on the page.
@@ -964,12 +1230,27 @@ The interface SHALL show each question it read of a pasted text before anything 
 - **WHEN** the network fails after 40 of 100 pasted questions are saved, and the author saves again once it is back
 - **THEN** the item bank holds the 100 questions once each
 
+### Requirement: Right answers of pasted questions beside a key
+Above the button that saves pasted questions, the interface SHALL state their right answers in one sentence, as a key has them, and SHALL ask the author to compare them with their own key. Each SHALL stand behind the number of its question in the text, or behind its place where not each question has a number, and one that is missing or not clear SHALL be said to be. The columns of statements SHALL be named one by one where they are short, and else counted.
+
+#### Scenario: Right answers in one sentence
+- **WHEN** an author pastes questions 1 to 4 with the options A to C, of which the first is answered B, the second "A, C", the third by no line, and the fourth "A or B", and question 5 with a table of two statements, answered "True, False"
+- **THEN** above "Save 5 questions" stands "Compare the right answers with your own key: 1 B, 2 A and C, 3 none, 4 not clear, 5 (True, False).", and "3 C" once the author has chosen C in question 3
+
+#### Scenario: Right answers of parts that each count from 1
+- **WHEN** the pasted questions 1 and 2 of a part are answered B, and question 1 of the next is answered A
+- **THEN** the page states "1 B, 2 B; 1 A"
+
 ### Requirement: Pasted questions changed after they were saved
-A question that an author changes on the page of pasted questions after it was saved from there SHALL count as not saved, and saving it SHALL give the same item its next version.
+A question that an author changes on the page of pasted questions after it was saved from there SHALL count as not saved, and saving it SHALL give the same item its next version. Where only the topic was changed, saving SHALL file the item under that, or under none, without another version.
 
 #### Scenario: Key corrected after a part was saved
 - **WHEN** the network fails after 40 of 100 pasted questions are saved, and the author corrects the answer of the twelfth in the text and saves the others
 - **THEN** 61 questions are sent, the item bank holds the 100 once each, and the twelfth has the corrected answer in version 2
+
+#### Scenario: Topic changed after a part was saved
+- **WHEN** the network fails after 11 of 30 pasted questions are saved, and the author enters another topic and saves again
+- **THEN** the item bank holds the 30 under that topic, each in version 1
 
 ### Requirement: Pasted questions that stand twice
 The interface SHALL show and save once a question that a pasted text holds more than once, and say so beside it, with the answer, the points, the guide for markers, and the explanation that any of its copies states. An answer, or the points of an option, that two copies state otherwise SHALL count as not stated, and the interface SHALL name both answers.
@@ -1001,8 +1282,12 @@ The page of pasted questions SHALL read as the explanation of a question the lin
 - **THEN** its last option reads as it was written, B is right, and its explanation holds both lines
 
 #### Scenario: Explanation with steps and letters of its own
-- **WHEN** the explanation of question 2 holds lines that begin with "A.", "B.", "1.", and "2.", and question 3 follows it
+- **WHEN** the explanation of question 2 holds lines that begin with "A.", "B.", "1.", and "2." in this order, and question 3 follows it
 - **THEN** the interface shows two questions, the first with each of these lines in its explanation
+
+#### Scenario: Exercises behind a worked question
+- **WHEN** behind a pasted question with its answer and its explanation stand "LATIHAN" and the questions 1 and 2 with their options and without answers
+- **THEN** the page shows three questions, and neither exercise in the explanation of the first
 
 #### Scenario: Column of explanations under a heading
 - **WHEN** an author pastes two rows of the cells question, two options, letter, and explanation, under a row that names these columns

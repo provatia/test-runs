@@ -157,14 +157,14 @@ async fn answer_and_end(attempt: &CandidateAttempt, answers: &[&str]) {
 }
 
 /// The review's items.
-fn items(review: &Value) -> &[Value] {
+pub(crate) fn items(review: &Value) -> &[Value] {
     review["items"]
         .as_array()
         .expect("a review lists its items")
 }
 
 /// The markup of a reviewed item.
-fn markup(item: &Value) -> &str {
+pub(crate) fn markup(item: &Value) -> &str {
     item["markup"].as_str().expect("a reviewed item has markup")
 }
 
@@ -260,6 +260,7 @@ async fn a_review_says_whether_the_answer_is_right_where_it_shows_the_right_one(
 }
 
 /// kernel/review#Annulled question
+/// kernel/review#Wrong answer beside its greatest score
 #[tokio::test]
 async fn a_review_names_an_annulled_item_without_its_correct_response_or_feedback() {
     let planets = planets(false)
@@ -286,6 +287,10 @@ async fn a_review_names_an_annulled_item_without_its_correct_response_or_feedbac
     let review = attempt.review().await;
     let item = &items(&review)[0];
     assert_eq!(item["annulled"], false, "{item}");
+    assert_eq!(
+        (&item["outcomes"]["SCORE"], &item["maximum_score"]),
+        (&float(0.0), &json!(1.0))
+    );
     assert!(markup(item).contains(WRONG), "{item}");
     let reader = reader(&attempt).await;
     let item = item_at(&attempt, &reader, "I1").await;
@@ -295,14 +300,19 @@ async fn a_review_names_an_annulled_item_without_its_correct_response_or_feedbac
     let item = &items(&review)[0];
     assert_eq!(item["annulled"], true, "{item}");
     assert_eq!(
-        (&item["responses"], &item["outcomes"]["SCORE"]),
-        (&choice("ChoiceA"), &float(1.0))
+        (
+            &item["responses"],
+            &item["outcomes"]["SCORE"],
+            &item["maximum_score"]
+        ),
+        (&choice("ChoiceA"), &float(1.0), &json!(1.0))
     );
     assert_eq!(item.get("correct_responses"), None, "{item}");
     assert!(!markup(item).contains(WRONG), "{item}");
     attempt.set_review_policy("responses").await;
     let review = attempt.review().await;
-    assert_eq!(items(&review)[0].get("annulled"), None, "{review}");
+    let item = &items(&review)[0];
+    assert_eq!(item.get("annulled").or(item.get("maximum_score")), None);
 }
 
 /// kernel/review#Review of responses only
@@ -761,12 +771,12 @@ async fn a_credential_without_deliveries_write_gives_no_attempt_a_review_policy(
 }
 
 /// The text of the explanation of each question of [`explained`].
-const EXPLANATION: &str = "Mars has two moons.";
+pub(crate) const EXPLANATION: &str = "Mars has two moons.";
 
 /// A choice item of Venus and Mars whose response processing sets `FEEDBACK`
 /// to `EXPLANATION` whatever the response, which shows the feedback block of
 /// [`EXPLANATION`].
-fn explained() -> String {
+pub(crate) fn explained() -> String {
     processed_item_of(
         "explained",
         r#"<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/>
@@ -816,7 +826,11 @@ fn explained_test(parts: usize, submission: &str, control: &str) -> String {
 
 /// An attempt of [`explained_test`] of `parts`, `submission`, and
 /// `control`.
-async fn explained_attempt(parts: usize, submission: &str, control: &str) -> CandidateAttempt {
+pub(crate) async fn explained_attempt(
+    parts: usize,
+    submission: &str,
+    control: &str,
+) -> CandidateAttempt {
     CandidateAttempt::start_of_package(&package(&[
         (
             TEST_TYPE,
@@ -840,7 +854,7 @@ fn without_explanation(answered: &[Checked]) {
 /// showing feedback where `show_feedback`, in which the candidate answers
 /// `P1I1`, opens `P1I2`, and ends the attempt, no answer to them carrying
 /// the explanation, in a delivery whose review policy is then `policy`.
-async fn explained_and_ended(show_feedback: bool, policy: &str) -> CandidateAttempt {
+pub(crate) async fn explained_and_ended(show_feedback: bool, policy: &str) -> CandidateAttempt {
     let attempt = explained_attempt(
         1,
         "simultaneous",

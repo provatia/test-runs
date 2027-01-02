@@ -1,7 +1,8 @@
 //! An item of a result as a role sees it, such as a scorer reading an essay,
 //! or as the candidate saw it: the item version the candidate was delivered,
 //! as the attempt presented it, in the QTI view of that role, with the
-//! candidate's responses and the outcomes of the version that scored it.
+//! candidate's responses, and with what the version that scored it explains
+//! to the role, and its outcomes.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -63,8 +64,11 @@ pub(crate) struct ResultItemView {
     /// The item version the candidate was delivered, as QTI XML, as the
     /// attempt presented it, its choices in their order and the values drawn
     /// for it in their places, with path-absolute asset URLs. It holds the
-    /// rubric blocks of the view and, but in the view `candidate`, its
-    /// declarations, processing, and feedback.
+    /// rubric blocks of the view and, but in the view `candidate`, the
+    /// declarations, the processing, the feedback, and the rubric blocks that
+    /// no candidate sees of the version that scored it. Where a rescoring put
+    /// that version in place and it asks otherwise, of its body only the blocks
+    /// directly in it are given, each after the answer it follows there.
     markup: String,
     /// The shared stimuli the item presents, as in the item view.
     stimuli: Vec<PresentedStimulus>,
@@ -112,8 +116,9 @@ pub(crate) struct ViewQuery {
     summary = "Retrieve an item of a result in a role's view",
     description = "An item the completed attempt presented, in the version the candidate was delivered and as the \
                    attempt presented it, in the QTI view the query names: with the rubric blocks of that view and, but \
-                   in the view `candidate`, the item's declarations, processing, and feedback; and the candidate's \
-                   responses, the item's outcomes, and those awaiting an external score.",
+                   in the view `candidate`, the declarations, processing, feedback, and rubric blocks for others than \
+                   candidates of the version that scored it; and the candidate's responses, the item's outcomes, and \
+                   those awaiting an external score.",
     params(
         ("attempt" = AttemptId, Path, description = "The attempt"),
         ("item_key" = String, Path, description = "The item's key, as the result names it"),
@@ -174,11 +179,14 @@ pub(crate) async fn get_item(
     )
     .await?;
     transaction.commit().await?;
-    let mut shown = match view {
-        RoleView::Candidate => session.presented(&delivered.content, Feedback::Withheld),
-        role => session.presented_to(&delivered.content, role.view()),
+    let scored = match view {
+        RoleView::Candidate => None,
+        _ => attempt.rescored_by(planned)?,
     };
-    shown.rewrite_asset_references(grant.urls_in(&delivered.location));
+    let shown = presentation::explained_item((delivered, scored), &grant, |version| match view {
+        RoleView::Candidate => session.presented(version, Feedback::Withheld),
+        role => session.presented_to(version, role.view()),
+    });
     Ok(Json(ResultItemView {
         key: key.to_string(),
         view,

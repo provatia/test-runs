@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use provatia_kernel_client::{
     AttemptId, AttemptQuery, AttemptState, CandidateId, Client, CreateDelivery, EventQuery,
-    ItemVersion, Rescoring, StartAttempt,
+    ImportQuery, ItemVersion, Rescoring, StartAttempt,
 };
 use provatia_kernel_testing::IssuedCredential;
 use provatia_kernel_testing::recording::{Held, Recorded, RecordingProxy};
@@ -709,8 +709,16 @@ async fn the_rescoring_of_a_delivery_that_is_gone_is_passed_over() {
                 }
             })
             .collect();
+        let newer = ImportQuery {
+            new_versions: true,
+            ..ImportQuery::default()
+        };
         client
-            .import_package(provatia_service_testing::content::archive(&files), key)
+            .import_package(
+                provatia_service_testing::content::archive(&files),
+                &newer,
+                key,
+            )
             .await
             .expect("an import")
     };

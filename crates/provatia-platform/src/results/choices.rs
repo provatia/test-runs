@@ -138,7 +138,9 @@ async fn offered(
         identifiers.contains(outcome)
             && (result.unsettled.iter()).all(|unsettled| unsettled.as_str() != outcome)
     });
-    let read = candidate_results(examination, (&versions, results), (vec![attempt], None)).pop();
+    // The scale of the cohort scores was computed without it.
+    let of = (vec![attempt], None);
+    let read = candidate_results(examination, (&versions, results), of, &[]).pop();
     Ok((read.ok_or_else(gone)?, scores))
 }
 
@@ -162,7 +164,7 @@ async fn offered(
     responses(
         (status = 200, description = "The choice made", body = ChosenResult),
         (status = 404, description = "No completed attempt of the entry has the identifier: `not_found`"),
-        (status = 409, description = "The candidate made the other choice already: `result_chosen`; the examination offers no choice, or is closed: `choice_closed`; or no result of it counts while it is rescored: `rescoring_in_progress`"),
+        (status = 409, description = "The candidate made the other choice already: `result_chosen`; the examination offers no choice, or is closed: `choice_closed`; no result of it counts while it is rescored: `rescoring_in_progress`; or while its cohort scores are computed: `cohort_scoring_in_progress`"),
         (status = 422, description = "`choice` is missing or invalid: `invalid_request`"),
         KernelProblems,
     ),
@@ -188,6 +190,7 @@ pub(crate) async fn choose(
     loop {
         let (examination, attempts) = attempts_of(&mut transaction, entry).await?;
         let of = (examination.id, entry, &attempt);
+        let is_closed = examination.state == ExaminationState::Closed;
         let mut prepared = None;
         // Any other is refused, or was made before.
         let open = (attempts.iter()).find(|made| made.id == attempt && is_open(&examination, made));
@@ -219,7 +222,9 @@ pub(crate) async fn choose(
             transaction,
             organization,
             Actor::Candidate,
-            async |transaction| record_choice(transaction, organization, of, asked, prepared).await,
+            async |transaction| {
+                record_choice(transaction, organization, of, is_closed, asked, prepared).await
+            },
         )
         .await?;
         if let Some(choice) = made {
@@ -253,7 +258,8 @@ pub(super) fn is_open(examination: &Examination, attempt: &AdmittedAttempt) -> b
 }
 
 /// Whether the candidate of `attempt`, of `examination`, has still to keep or
-/// cancel its result, now or once a rescoring has ended.
+/// cancel its result, now or once a rescoring or a computation of cohort scores
+/// has ended.
 pub(super) fn awaits_choice(examination: &Examination, attempt: &AdmittedAttempt) -> bool {
     attempt.completed
         && (is_reopened(examination, attempt) || attempt.chosen.is_none() && examination.choosing())
@@ -267,21 +273,26 @@ fn is_reopened(examination: &Examination, attempt: &AdmittedAttempt) -> bool {
 }
 
 /// Records the choice `asked` of the result of `attempt`, of `entry` of
-/// `examination` of `organization`, and returns the choice made; `None`, and
-/// changes nothing, where it could be made and what was `prepared` for it does
-/// not stand.
+/// `examination` of `organization`, which `is_closed`, and returns the choice
+/// made; `None`, and changes nothing, where it could be made and what was
+/// `prepared` for it does not stand.
 async fn record_choice(
     transaction: &mut PgConnection,
     organization: OrganizationId,
     (examination, entry, attempt): (ExaminationId, EntryId, &AttemptId),
+    is_closed: bool,
     asked: Choice,
     prepared: Option<Prepared>,
 ) -> Result<Changed<Option<Choice>>, ApiError> {
     // Locked against the close, which keeps every result not chosen, and
     // against a change of what its candidates read.
-    let examination = examinations::lock_shared(transaction, examination)
-        .await?
-        .ok_or_else(|| unknown(attempt))?;
+    let locked = if is_closed {
+        // Its release changes the examination too.
+        examinations::lock(transaction, examination).await?
+    } else {
+        examinations::lock_shared(transaction, examination).await?
+    };
+    let examination = locked.ok_or_else(|| unknown(attempt))?;
     entries::lock_each(transaction, &[entry]).await?;
     let attempts = entries::list_attempts_of(transaction, entry).await?;
     let made = attempts

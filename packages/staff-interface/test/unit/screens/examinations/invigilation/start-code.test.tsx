@@ -181,6 +181,7 @@ test.each<{
           id: "exm_1",
           title: "Mars",
           state: "published",
+          closes_at: "2047-01-17T08:30:00Z",
           rooms: [],
           start_code_minutes: 15,
         }

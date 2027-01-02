@@ -160,13 +160,14 @@ export function modalFeedbackParts(
  * before, serves again where this one shows the same with the same cards, with
  * its new asset URLs for what it has still to load, so that its media goes on;
  * what of it did not load is asked for again. Each part that is new joins
- * `shared`.
+ * `shared`. `keepMedia` is given the body before anything of it is read.
  * Throws an `InvalidItemMarkupError` for markup it cannot show.
  */
 export function renderItem(
   { markup, stimuli, rubricBlocks, catalogCards }: ItemContent,
   setting: ContentSetting,
   shared: Set<SharedPart>,
+  keepMedia?: (drawn: ShadowRoot | undefined) => void,
 ): ItemRendering {
   const item = qtiElement(markup, "qti-assessment-item", "the markup");
   const [body] = childrenNamed(item, "qti-item-body");
@@ -217,6 +218,7 @@ export function renderItem(
     taken.add(part);
     return part;
   };
+  keepMedia?.(shown?.root);
   const interactions = [
     ...(shown?.root.querySelectorAll<InteractionComponent>(
       "[data-response-identifier]",

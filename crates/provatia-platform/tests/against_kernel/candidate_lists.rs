@@ -3,7 +3,7 @@
 //! the test needs.
 
 use provatia_platform::access::Role;
-use reqwest::StatusCode;
+use reqwest::{Method, StatusCode};
 use serde_json::{Map, Value, json};
 
 use crate::context::{invalid_fields, subjects_package};
@@ -50,7 +50,8 @@ async fn held(instance: &Instance, session: &str, examination: &str, query: &str
 async fn recorded(instance: &Instance) -> Vec<(String, i64)> {
     sqlx::query_as(
         "SELECT action, count(*) FROM audit_records
-         WHERE action IN ('candidate.create', 'entry.add', 'entry.update', 'outcome.supply')
+         WHERE action IN ('candidate.create', 'entry.add', 'outcome.supply')
+            OR action LIKE 'entry.set_%'
          GROUP BY action ORDER BY action",
     )
     .fetch_all(&instance.database.pool)
@@ -106,6 +107,12 @@ async fn a_list_enters_and_registers_who_is_missing_and_changes_nothing_the_seco
         expected.map(|(action, count)| (action.to_owned(), count))
     );
     assert_eq!(recorded(&instance).await, after_first);
+
+    let moved = json!({ "candidates": [{ "reference": "P002", "room": "Sunday" }] });
+    let moved = give(&instance, &administrator, &draft, &moved).await;
+    assert_eq!(moved.status(), StatusCode::OK, "{}", moved.text());
+    let of_room = ("entry.set_room".to_owned(), 1);
+    assert!(recorded(&instance).await.contains(&of_room));
 }
 
 /// platform/entries#Two corrected scores among three
@@ -330,19 +337,88 @@ async fn a_list_changes_no_part_of_a_candidate_who_has_started() {
     assert_eq!(invalid_fields(&other), ["/candidates/0/context_values"]);
 }
 
-/// platform/access#Who lacks a score, and who chose no part
-/// platform/entries#Who still lacks the score of the earlier stage
-#[tokio::test]
-async fn an_examination_counts_who_lacks_a_score_and_who_takes_how_many_parts() {
-    let scored = with_test(&subjects_package(), |test| {
+/// The files of [`subjects_package`], whose test needs the score `SKD` too.
+fn scored_subjects_package() -> Vec<(String, Vec<u8>)> {
+    with_test(&subjects_package(), |test| {
         test.replacen(
             "<qti-test-part",
             r#"<qti-outcome-declaration identifier="SKD" cardinality="single" base-type="float" external-scored="externalMachine"/>
   <qti-test-part"#,
             1,
         )
-    });
-    let published = Published::by_administrator((&scored, 4), &open_window()).await;
+    })
+}
+
+/// platform/entries#Score corrected since a list was looked at
+/// platform/entries#List sent again after a lost answer
+#[tokio::test]
+async fn a_list_is_taken_as_it_was_looked_at_or_not_at_all() {
+    let (instance, administrator, draft) = empty_draft(&scored_subjects_package()).await;
+    let choosing = |subject: &str| json!({ "SUBJECTS": { "list": { "identifier": [subject] } } });
+    let earlier = json!({ "candidates": [
+        { "reference": "P001", "name": "Ani", "room": "Lab 1", "context_values": choosing("physics"),
+          "outcomes": { "SKD": 350 } },
+        { "reference": "P002", "name": "Budi" },
+    ] });
+    let entered = give(&instance, &administrator, &draft, &earlier).await;
+    assert_eq!(entered.status(), StatusCode::OK, "{}", entered.text());
+    let entries = format!("/v1/examinations/{draft}/entries");
+    let import = format!("{entries}/import");
+    let send = async |list: Value, tag: Option<&str>| {
+        let request = (Method::POST, import.as_str());
+        (instance.replace(request, &administrator, tag, &list)).await
+    };
+
+    for (place, (listed, by_colleague)) in [
+        (
+            json!({ "reference": "P001", "outcomes": { "SKD": 350 } }),
+            json!({ "reference": "P001", "outcomes": { "SKD": 450 } }),
+        ),
+        (
+            json!({ "reference": "P001", "room": "Lab 1" }),
+            json!({ "reference": "P001", "room": "Lab 2" }),
+        ),
+        (
+            json!({ "reference": "P001", "context_values": choosing("physics") }),
+            json!({ "reference": "P001", "context_values": choosing("biology") }),
+        ),
+        (
+            json!({ "reference": "P003", "name": "Citra" }),
+            json!({ "reference": "P003", "name": "Citra", "outcomes": { "SKD": 400 } }),
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let list = |preview: bool| {
+            let other = json!({ "reference": "P002", "outcomes": { "SKD": place } });
+            json!({ "preview": preview, "candidates": [listed, other] })
+        };
+        let look = async || send(list(true), None).await.tag().map(str::to_owned);
+        let looked = look().await;
+        let changed = send(json!({ "candidates": [by_colleague] }), None).await;
+        assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
+        let held = instance.read(&entries, &administrator).await;
+
+        let refused = send(list(false), looked.as_deref()).await;
+
+        let refused = refused.json_with(StatusCode::PRECONDITION_FAILED);
+        assert_eq!(refused["code"], "precondition_failed");
+        assert_eq!(instance.read(&entries, &administrator).await, held);
+        let looked = look().await;
+        let taken = send(list(false), looked.as_deref()).await;
+        assert_eq!(taken.status(), StatusCode::OK, "{}", taken.text());
+        let again = send(list(false), looked.as_deref()).await;
+        assert_eq!(again.json_with(StatusCode::OK)["unchanged"], 2);
+    }
+}
+
+/// platform/access#Who lacks a score, and who chose no part
+/// platform/entries#Who still lacks the score of the earlier stage
+#[tokio::test]
+async fn an_examination_counts_who_lacks_a_score_and_who_takes_how_many_parts() {
+    let files = scored_subjects_package();
+    let published = Published::by_administrator((&files, 4), &open_window()).await;
     let entries = published.entries().await;
     let candidate = |place: usize, score: Value, subjects: &[&str]| {
         json!({

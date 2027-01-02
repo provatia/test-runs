@@ -53,7 +53,7 @@ pub(crate) async fn imported_items(
 
 /// The planets package, each of whose three items declares the maximum 1 of
 /// its `SCORE`.
-fn planets_of_three_points() -> Vec<(String, Vec<u8>)> {
+pub(crate) fn planets_of_three_points() -> Vec<(String, Vec<u8>)> {
     let declared = r#"identifier="SCORE" cardinality="single" base-type="float"/>"#;
     let with_maximum =
         r#"identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/>"#;
@@ -943,7 +943,9 @@ async fn an_author_reads_the_test_at_the_path_its_creation_names() {
         (&test["title"], &test["version"]),
         (&json!("Algebra 1"), &json!(1))
     );
-    let listed = instance.read("/v1/tests?title=algebra", &session).await;
+    let listed = instance
+        .read("/v1/tests?title=alge%C2%ADbra", &session)
+        .await;
     assert_eq!(listed["data"], json!([test]));
 }
 

@@ -4,6 +4,7 @@
 //! attempt, termination. The kernel carries each out.
 
 use std::sync::OnceLock;
+use std::time::Duration;
 
 use axum::Json;
 use axum::extract::State;
@@ -11,9 +12,12 @@ use futures_util::{StreamExt, stream};
 use provatia_api::{Members, fingerprint, member};
 use provatia_kernel_client::{Attempt, Client, ProblemCode, RequestError};
 use serde::Serialize;
+use sqlx::PgConnection;
+use time::OffsetDateTime;
+use tokio::time::{Instant, sleep};
 use utoipa::ToSchema;
 
-use super::Act;
+use super::{Act, Extent, Intervention};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, act_once, authorize};
@@ -29,12 +33,50 @@ use crate::examinations::offered_test::described;
 use crate::examinations::{self, Examination, withdrawals};
 use crate::id::{EntryId, ExaminationId, OrganizationId};
 use crate::kernel::{REQUESTS_AT_ONCE, open_attempts};
-use crate::records::{self, Actor, AuditRecord};
+use crate::records::Actor;
 use crate::staff::assignments::{self, InRoom, Room};
 use crate::state::ApiState;
 
 /// The most seconds one request grants: a day, the kernel's limit.
 const MAX_SECONDS_GRANTED: i32 = 86_400;
+
+/// How long a suspension waits for a resumption of the same attempt that is
+/// under way, which would otherwise undo it.
+const RESUMPTION_AWAITED: Duration = Duration::from_secs(5);
+
+/// How often it asks the kernel again meanwhile.
+const ASKED_AGAIN_AFTER: Duration = Duration::from_millis(100);
+
+/// A request to resume every attempt of an examination.
+#[derive(Debug, Default, ToSchema)]
+pub(crate) struct ResumeEach {
+    /// The room alone to act on, of 1 to 100 characters; every room when
+    /// omitted.
+    #[schema(value_type = Option<String>, required = false, nullable = false, min_length = 1, max_length = 100)]
+    room: Option<Room>,
+    /// Whether to leave each attempt suspended that was suspended by itself,
+    /// or with its room where the request resumes every room, also where none
+    /// is suspended so widely any more, as a client asks that has read that
+    /// some were, and that a colleague may have resumed since; false when
+    /// omitted.
+    #[schema(required = false, nullable = false)]
+    leave_narrower: Option<bool>,
+}
+
+impl ResumeEach {
+    /// The request `members` hold, if the request has a body.
+    fn read(members: Option<Members<ApiError>>) -> Result<Self, ApiError> {
+        let Some(mut members) = members else {
+            return Ok(Self::default());
+        };
+        let room = members.optional("room", member::parsed);
+        let leave_narrower = members.optional("leave_narrower", member::boolean);
+        members.finish(Some(Self {
+            room,
+            leave_narrower,
+        }))
+    }
+}
 
 /// A request to grant time.
 #[derive(Debug, ToSchema)]
@@ -119,6 +161,11 @@ impl Termination {
 #[derive(Debug)]
 enum Requested {
     Act(Act),
+    /// The resumption of each attempt, which leaves those suspended with fewer
+    /// also where none is suspended so widely any more, if asked for.
+    ResumeEach {
+        leave_narrower: bool,
+    },
     GrantTime(GrantTime),
     Terminate(Termination),
 }
@@ -130,6 +177,12 @@ impl Requested {
         match self {
             Self::Act(act) => {
                 fingerprint("intervene", &[target, &[act.kind().as_bytes()]].concat())
+            }
+            Self::ResumeEach { leave_narrower } => {
+                let kind = Act::ResumeKeepingBreak.kind().as_bytes();
+                let asked: &[&[u8]] = &[kind, b"leave narrower"];
+                let asked = if *leave_narrower { asked } else { &asked[..1] };
+                fingerprint("intervene", &[target, asked].concat())
             }
             Self::GrantTime(grant) => fingerprint(
                 "grant time",
@@ -160,6 +213,7 @@ impl Requested {
     ) -> Result<Act, ApiError> {
         let GrantTime { seconds, unit } = match self {
             Self::Act(act) => return Ok(act.clone()),
+            Self::ResumeEach { .. } => return Ok(Act::ResumeKeepingBreak),
             Self::Terminate(_) => return Ok(Act::Terminate),
             Self::GrantTime(grant) => grant,
         };
@@ -182,11 +236,17 @@ impl Requested {
 /// What an intervention in every attempt of an examination did: a repeat
 /// with the idempotency key of a request that completed changes none, and
 /// answers with none changed and none refused.
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Default, Serialize, ToSchema)]
 pub(crate) struct Intervened {
     /// The attempts the request changed. One that stood so already, or has
     /// ended meanwhile, is neither among them nor in `not_changed`.
     changed: usize,
+    /// Of these, those whose candidate is on a break: after a resumption, on
+    /// the one that the suspension had taken over, which it gave back.
+    on_break: usize,
+    /// The attempts that a resumption left suspended, since each was suspended
+    /// by itself, or with its room alone where the request resumes every room.
+    still_suspended: usize,
     /// Each entry whose attempt the request could not change, with its
     /// reason: `kernel_unavailable` for each not yet asked for once the
     /// kernel does not answer. A suspension or a resumption with another
@@ -195,6 +255,14 @@ pub(crate) struct Intervened {
     /// without it, since a grant to the examination adds it again to the
     /// others.
     not_changed: Vec<EntryRefusal>,
+    /// Of the resumption of a whole examination, its `closes_at` from then on,
+    /// until when its candidates start attempts; left out once that has passed.
+    #[serde(
+        with = "time::serde::rfc3339::option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schema(required = false, nullable = false)]
+    closes_at: Option<OffsetDateTime>,
 }
 
 /// The refusal of an intervention in an entry without an open attempt.
@@ -202,6 +270,24 @@ fn no_open_attempt(entry: EntryId) -> ApiError {
     ApiError::new(
         Code::NoOpenAttempt,
         format!("the entry {entry} has no open attempt"),
+    )
+}
+
+/// The refusal of an intervention in an attempt that is suspended already.
+fn suspended_already(entry: EntryId) -> ApiError {
+    ApiError::new(
+        Code::AttemptSuspended,
+        format!("the attempt of the entry {entry} is suspended already"),
+    )
+}
+
+/// The refusal of a suspension that a resumption under way would undo.
+fn still_resuming(entry: EntryId) -> ApiError {
+    ApiError::new(
+        Code::TemporarilyUnavailable,
+        format!(
+            "the attempt of the entry {entry} is still being resumed, so it is not suspended yet"
+        ),
     )
 }
 
@@ -222,10 +308,7 @@ fn refusal(act: &Act, entry: EntryId, error: &RequestError) -> ApiError {
     match problem.code {
         // Completed, or erased, since the entry was read.
         ProblemCode::AttemptNotInProgress | ProblemCode::NotFound => no_open_attempt(entry),
-        ProblemCode::AttemptSuspended => ApiError::new(
-            Code::AttemptSuspended,
-            format!("the attempt of the entry {entry} is suspended already"),
-        ),
+        ProblemCode::AttemptSuspended => suspended_already(entry),
         ProblemCode::AttemptNotSuspended => ApiError::new(
             Code::AttemptNotSuspended,
             format!("the attempt of the entry {entry} is not suspended"),
@@ -255,21 +338,75 @@ struct Intervening<'a> {
     actor: Actor,
     /// The examination, whose delivery the attempts are of.
     examination: Examination,
+    /// Whom a resumption resumes the attempts with, where it leaves each that
+    /// is suspended with fewer.
+    leaves_narrower_than: Option<Extent>,
     /// The request, whose idempotency key those to the kernel follow.
     once: Once,
 }
 
+/// What the kernel answered an intervention.
+enum Asked {
+    /// The attempt as it changed it.
+    Changed(Attempt),
+    /// That the attempt is suspended already, which it is with more than the
+    /// intervention suspends it with.
+    Narrowed,
+    /// That it is suspended, by a suspension whose resumption is still under
+    /// way after [`RESUMPTION_AWAITED`].
+    Resuming,
+    /// Anything else, or nothing.
+    Refused(RequestError),
+}
+
 impl Intervening<'_> {
+    /// Asks the kernel for `intervention`. A suspension that the kernel refuses
+    /// while a resumption of the attempt is under way is asked for again until
+    /// that is settled, since the attempt would go on after it.
+    async fn ask(&self, intervention: &Intervention) -> Result<Asked, ApiError> {
+        let until = Instant::now() + RESUMPTION_AWAITED;
+        loop {
+            let error = match intervention.ask(&self.client).await {
+                Ok(changed) => return Ok(Asked::Changed(changed)),
+                Err(error) => error,
+            };
+            if !error.is_refused_with(&ProblemCode::AttemptSuspended) {
+                return Ok(Asked::Refused(error));
+            }
+            let pool = self.state.pool();
+            let mut transaction = organization_transaction(pool, self.organization).await?;
+            let of = (intervention.entry, &intervention.attempt);
+            let besides = Some(intervention.id);
+            let standing = super::load_standing(&mut transaction, of, besides).await?;
+            transaction.commit().await?;
+            match standing {
+                Some(by) if intervention.act.extent() < by.act.extent() => {
+                    return Ok(Asked::Narrowed);
+                }
+                Some(by) if by.act.extent().is_none() && by.is_under_way_since(intervention) => {
+                    if Instant::now() >= until {
+                        return Ok(Asked::Resuming);
+                    }
+                    sleep(ASKED_AGAIN_AFTER).await;
+                }
+                _ => return Ok(Asked::Refused(error)),
+            }
+        }
+    }
+
     /// Has the kernel carry out `act` on the open attempt of `entry`, and
     /// records it, with `reason` where it has one, once for the request
     /// `recorded_once`. Who asks is stored before the kernel is asked, so that
-    /// an act whose answer is lost is recorded by the queue's worker.
+    /// an act whose answer is lost is recorded by the queue's worker. Returns
+    /// the attempt as the kernel changed it, or `None` where it was suspended
+    /// already, with more than it is from now on. A resumption of more is
+    /// refused where the attempt is suspended with fewer by now.
     async fn act(
         &self,
         entry: &Entry,
         (act, reason): (&Act, Option<&str>),
         recorded_once: &Once,
-    ) -> Result<Attempt, ApiError> {
+    ) -> Result<Option<Attempt>, ApiError> {
         let Some(attempt) = entry.attempt.as_ref().filter(|_| entry.open_attempt) else {
             return Err(no_open_attempt(entry.id));
         };
@@ -278,9 +415,20 @@ impl Intervening<'_> {
             .once
             .kernel_key(self.organization, &act.purpose(attempt));
         let mut transaction = organization_transaction(pool, self.organization).await?;
-        // Erased since it was read, or not until the intervention is stored.
-        if (entries::lock_existing(&mut transaction, &[entry.id]).await?).is_empty() {
+        // Erased since it was read, or not until the intervention is stored,
+        // as no other is either.
+        if !entries::lock_present(&mut transaction, entry.id).await? {
             return Err(no_entry(self.examination.id, entry.id));
+        }
+        if let (Act::ResumeKeepingBreak, Some(extent)) = (act, self.leaves_narrower_than) {
+            let of = (entry.id, attempt);
+            let standing = super::load_standing(&mut transaction, of, None).await?;
+            if standing
+                .and_then(|by| by.act.extent())
+                .is_some_and(|by| by < extent)
+            {
+                return Err(suspended_already(entry.id));
+            }
         }
         let (intervention, first) = super::insert(
             &mut transaction,
@@ -292,16 +440,24 @@ impl Intervening<'_> {
         )
         .await?;
         transaction.commit().await?;
-        let changed = match intervention.ask(&self.client).await {
-            Ok(changed) => changed,
-            Err(error) => {
+        let changed = match self.ask(&intervention).await? {
+            Asked::Changed(changed) => Some(changed),
+            Asked::Narrowed if first => None,
+            Asked::Narrowed => return Err(suspended_already(entry.id)),
+            refused => {
+                let (is_not_carried_out, refusal) = match refused {
+                    Asked::Refused(error) => {
+                        (error.is_not_carried_out(), refusal(act, entry.id, &error))
+                    }
+                    _ => (true, still_resuming(entry.id)),
+                };
                 // An earlier request for it may have been carried out.
-                if first && error.is_not_carried_out() {
+                if first && is_not_carried_out {
                     let mut transaction = organization_transaction(pool, self.organization).await?;
                     super::delete(&mut transaction, &intervention).await?;
                     transaction.commit().await?;
                 }
-                return Err(refusal(act, entry.id, &error));
+                return Err(refusal);
             }
         };
         if let Some(delivery) = &self.examination.delivery {
@@ -320,7 +476,10 @@ impl Intervening<'_> {
                 if !super::update_recorded_at(transaction, intervention.id).await? {
                     return Ok(Changed::unchanged(()));
                 }
-                let (record, events) = intervention.records(self.examination.id);
+                let (record, mut events) = intervention.records(self.examination.id);
+                if changed.is_none() {
+                    events.clear();
+                }
                 Ok(Changed::new((), record, events))
             },
             async |_| Ok(()),
@@ -372,11 +531,12 @@ async fn intervene(
             organization,
             actor,
             examination: held_in,
+            leaves_narrower_than: None,
             once,
         };
         let reason = match &requested {
             Requested::Terminate(Termination { reason }) => Some(reason.as_str()),
-            Requested::Act(_) | Requested::GrantTime(_) => None,
+            Requested::Act(_) | Requested::ResumeEach { .. } | Requested::GrantTime(_) => None,
         };
         intervening
             .act(&entry, (&act, reason), &intervening.once)
@@ -398,16 +558,12 @@ async fn intervene_in_each(
     let actor = authenticated.actor();
     let pool = state.pool();
     authorize(pool, organization, actor, Scope::InvigilationWrite).await?;
-    let repeated = Intervened {
-        changed: 0,
-        not_changed: Vec::new(),
-    };
     let once = key.of(requested.fingerprint(&[
         examination.uuid().as_bytes(),
         room.as_ref().map_or("", Room::as_str).as_bytes(),
     ]));
     if once.earlier(pool, organization).await?.is_some() {
-        return Ok(Json(repeated));
+        return Ok(Json(Intervened::default()));
     }
     let mut transaction = organization_transaction(pool, organization).await?;
     let held_in = published(&mut transaction, examination).await?;
@@ -415,20 +571,24 @@ async fn intervene_in_each(
     let rooms = assignments::coverage(&mut transaction, actor, examination)
         .await?
         .limited_to(room.map(|room| room.as_str().to_owned()));
+    let extent = match rooms {
+        Some(_) => Extent::Room,
+        None => Extent::Examination,
+    };
     // Recorded before the attempts are listed, so that an attempt started
     // after the list is suspended by its start (`admission::candidate`);
     // the suspension of some rooms holds no start.
-    let of_everyone = match (&requested, &rooms) {
-        (Requested::Act(Act::Suspend), None) => Some((true, "examination.suspend")),
-        (Requested::Act(Act::Resume), None) => Some((false, "examination.resume")),
+    let by = (organization, actor);
+    let closes_at = match (&requested, &rooms) {
+        (Requested::Act(Act::Suspend(_)), None) => {
+            examinations::suspend(&mut transaction, by, examination).await?;
+            None
+        }
+        (Requested::ResumeEach { .. }, None) => {
+            examinations::resume(&mut transaction, by, examination).await?
+        }
         _ => None,
     };
-    if let Some((suspended, action)) = of_everyone
-        && examinations::update_suspended(&mut transaction, examination, suspended).await?
-    {
-        let record = AuditRecord::new(action, &examination);
-        records::write(&mut transaction, organization, actor, &[record], &[]).await?;
-    }
     let mut entered = entries::list(
         &mut transaction,
         &EntryQuery {
@@ -440,12 +600,19 @@ async fn intervene_in_each(
     let client = kernel::client_in(state, &mut transaction, organization).await?;
     transaction.commit().await?;
     entered.retain(|entry| entry.open_attempt);
-    let act = requested
+    let act = match requested
         .act(state, &client, organization, &held_in)
-        .await?;
-    if let (Act::Resume, Some(delivery)) = (&act, &held_in.delivery) {
-        // Those in progress are not asked for: a break that starts
-        // meanwhile would end.
+        .await?
+    {
+        Act::Suspend(_) => Act::Suspend(extent),
+        act => act,
+    };
+    let mut still_suspended = 0;
+    let mut leaves_narrower = false;
+    if let (Requested::ResumeEach { leave_narrower }, Some(delivery)) =
+        (&requested, &held_in.delivery)
+    {
+        // The kernel would refuse each of the others.
         let suspended = open_attempts::list_to_resume(&client, delivery)
             .await
             .map_err(|error| kernel::failure(&error))?;
@@ -453,6 +620,13 @@ async fn intervene_in_each(
             let attempt = entry.attempt.as_ref();
             attempt.is_some_and(|attempt| suspended.contains(attempt))
         });
+        let was_whole = extent == Extent::Examination && held_in.suspended_at.is_some();
+        let of = entered.len();
+        let mut transaction = organization_transaction(pool, organization).await?;
+        let asked = (extent, was_whole || *leave_narrower);
+        leaves_narrower = drop_narrower(&mut transaction, asked, &mut entered).await?;
+        transaction.commit().await?;
+        still_suspended = of - entered.len();
     }
     let intervening = Intervening {
         state,
@@ -460,9 +634,12 @@ async fn intervene_in_each(
         organization,
         actor,
         examination: held_in,
+        leaves_narrower_than: leaves_narrower.then_some(extent),
         once,
     };
-    let report = act_on_each(&intervening, &act, entered).await?;
+    let mut report = act_on_each(&intervening, &act, entered).await?;
+    report.still_suspended += still_suspended;
+    report.closes_at = closes_at;
     // The key is kept once each act is recorded in its own transaction, so
     // that a repeat acts on no attempt twice.
     act_once(
@@ -473,14 +650,37 @@ async fn intervene_in_each(
         &intervening.once,
         examination.to_string(),
         async |_| Ok(Changed::unchanged(Json(report))),
-        async |_| Ok(Json(repeated)),
+        async |_| Ok(Json(Intervened::default())),
     )
     .await
 }
 
+/// Leaves out of `entered`, whose attempts are suspended, each that a
+/// suspension of fewer than `extent` holds, and returns whether it did: only
+/// where that is `asked`, or a suspension so wide holds one of them
+/// (`specs/platform/invigilation` "Suspension that a wider one took over").
+async fn drop_narrower(
+    transaction: &mut PgConnection,
+    (extent, asked): (Extent, bool),
+    entered: &mut Vec<Entry>,
+) -> Result<bool, sqlx::Error> {
+    let of: Vec<EntryId> = entered.iter().map(|entry| entry.id).collect();
+    let suspending = super::list_suspending(transaction, &of).await?;
+    let extent_of = |entry: &Entry| {
+        let by = suspending.get(entry.attempt.as_ref()?)?;
+        by.act.extent()
+    };
+    let drops = asked || (entered.iter()).any(|entry| extent_of(entry) >= Some(extent));
+    if drops {
+        // Another client of the kernel suspended one that has none.
+        entered.retain(|entry| extent_of(entry).is_none_or(|of| of >= extent));
+    }
+    Ok(drops)
+}
+
 /// Carries out `act` on the open attempt of each of `entered`. One that is
 /// as the act leaves it already, or was completed or erased meanwhile, is
-/// neither changed nor refused.
+/// neither changed nor refused; one that a resumption leaves is counted so.
 async fn act_on_each(
     intervening: &Intervening<'_>,
     act: &Act,
@@ -490,7 +690,7 @@ async fn act_on_each(
     // Why no other attempt is asked for: the kernel answers none of them, or
     // the test they share has no such unit.
     let stopped: OnceLock<(Code, String)> = OnceLock::new();
-    let outcomes: Vec<(EntryId, Result<Attempt, ApiError>)> = stream::iter(entered)
+    let outcomes: Vec<(EntryId, Result<Option<Attempt>, ApiError>)> = stream::iter(entered)
         .map(async |entry| {
             if let Some((code, detail)) = stopped.get() {
                 return (entry.id, Err(ApiError::new(*code, detail.clone())));
@@ -510,13 +710,20 @@ async fn act_on_each(
     if let Some((Code::NoTimeLimit, _)) = stopped.get() {
         return Err(no_time_limit());
     }
-    let mut report = Intervened {
-        changed: 0,
-        not_changed: Vec::new(),
-    };
+    let mut report = Intervened::default();
     for (entry, outcome) in outcomes {
         match outcome {
-            Ok(_) => report.changed += 1,
+            Ok(attempt) => {
+                report.changed += 1;
+                if attempt.is_some_and(|attempt| attempt.current_break.is_some()) {
+                    report.on_break += 1;
+                }
+            }
+            Err(error)
+                if *act == Act::ResumeKeepingBreak && error.code() == Code::AttemptSuspended =>
+            {
+                report.still_suspended += 1;
+            }
             Err(error)
                 if matches!(
                     error.code(),
@@ -538,8 +745,11 @@ async fn act_on_each(
     tag = "invigilation",
     summary = "Suspend an attempt",
     description = "Suspends the entry's open attempt in the kernel: its time stops, and its candidate's \
-                   requests are refused until it is resumed. It ends a break of the candidate, who then cannot \
-                   return by themselves, and the time from then on counts as no break.",
+                   requests are refused until it is resumed. It takes over a break of the candidate, who then cannot \
+                   return by themselves, and the time from then on counts as no break. An attempt that is \
+                   suspended with its room, or with the whole examination, is suspended by itself from then on, \
+                   and stays so as these are resumed. While such a resumption of it is under way, the suspension \
+                   waits for it, for 5 seconds at most, and is then refused with `temporarily_unavailable`.",
     params(
         ("examination" = ExaminationId, Path, description = "The examination"),
         ("entry" = EntryId, Path, description = "The entry"),
@@ -548,7 +758,7 @@ async fn act_on_each(
     responses(
         (status = 200, description = "The entry, whose attempt is suspended", body = EntryView),
         (status = 403, description = ENTRY_NOT_ASSIGNED),
-        (status = 409, description = "The entry has no open attempt: `no_open_attempt`; or it is suspended already, but for a break: `attempt_suspended`; or the examination is a draft: `examination_not_published`; or closed: `examination_closed`"),
+        (status = 409, description = "The entry has no open attempt: `no_open_attempt`; or it is suspended by itself already, but for a break: `attempt_suspended`; or the examination is a draft: `examination_not_published`; or closed: `examination_closed`"),
         KernelProblems,
     ),
     security(("staff_session" = ["invigilation:write"]), ("platform_credential" = ["invigilation:write"])),
@@ -565,7 +775,7 @@ pub(crate) async fn suspend(
         &authenticated,
         key,
         target,
-        Requested::Act(Act::Suspend),
+        Requested::Act(Act::Suspend(Extent::Entry)),
     )
     .await
 }
@@ -577,7 +787,7 @@ pub(crate) async fn suspend(
     tag = "invigilation",
     summary = "Resume an attempt",
     description = "Resumes the entry's suspended attempt, whose time runs again from where it stopped, also \
-                   one whose candidate is on a break, which ends.",
+                   one whose candidate is on a break, or was as it was suspended: the break ends.",
     params(
         ("examination" = ExaminationId, Path, description = "The examination"),
         ("entry" = EntryId, Path, description = "The entry"),
@@ -659,9 +869,9 @@ pub(crate) async fn grant_time(
     description = "Completes the entry's open attempt with the responses saved so far. The entry is \
                    `completed` once the assessment platform has followed the kernel's event of it. This is the \
                    measure for misconduct: the attempt has no score report, and the entry no rank and no further \
-                   attempt. The report of the examination and the record of the entry hold the reason. An entry \
-                   whose candidate cannot go on for another cause, as one taken ill, is moved to another \
-                   examination instead.",
+                   attempt, until whoever may release results lifts it. The report of the examination and the \
+                   record of the entry hold the reason. An entry whose candidate cannot go on for another cause, as \
+                   one taken ill, is moved to another examination instead.",
     params(
         ("examination" = ExaminationId, Path, description = "The examination"),
         ("entry" = EntryId, Path, description = "The entry"),
@@ -706,7 +916,8 @@ pub(crate) async fn terminate(
                    does, and answers with the number suspended and each entry whose attempt could not be. \
                    A request that names a room acts on the attempts of that room alone. In an examination with rooms, \
                    an invigilator or a coordinator who is not an administrator acts on the attempts their assignments \
-                   cover alone. A suspension of every room holds each start until the resumption of every room. A \
+                   cover alone. A suspension of every room holds each start until the resumption of every room, and \
+                   the end of admission with it, for 24 hours at most. A \
                    repeat with the idempotency key of a request that completed changes none, and answers so. A \
                    request may send no body.",
     params(
@@ -733,7 +944,7 @@ pub(crate) async fn suspend_each(
         &authenticated,
         key,
         (examination, room),
-        Requested::Act(Act::Suspend),
+        Requested::Act(Act::Suspend(Extent::Examination)),
     )
     .await
 }
@@ -744,17 +955,24 @@ pub(crate) async fn suspend_each(
     operation_id = "resume_examination",
     tag = "invigilation",
     summary = "Resume an examination",
-    description = "Resumes every suspended attempt of the examination, one suspended before the \
-                   examination was included, but leaves one whose candidate is on a break, and answers with the number resumed and each entry whose attempt could not be. \
-                   A request that names a room acts on the attempts of that room alone. In an examination with rooms, \
+    description = "Resumes every attempt that was suspended with the examination, and leaves one that was \
+                   suspended by itself or with its room, before or since; where none was suspended with the \
+                   examination, it resumes each of these, unless `leave_narrower` asks for them to be left. It leaves one whose candidate is on a break, and gives \
+                   back a break that the suspension took over: the candidate is on it again, with the time of \
+                   breaks that was left then. It answers with the number resumed, how many of these are on a break \
+                   again, how many it left suspended, and each entry whose attempt could not be. \
+                   A request that names a room acts on the attempts of that room alone, those suspended with it or \
+                   with the examination. In an examination with rooms, \
                    an invigilator or a coordinator who is not an administrator acts on the attempts their assignments \
-                   cover alone. A repeat with the idempotency key of a request that completed changes none, and \
+                   cover alone. The resumption of every room moves the `closes_at` of the examination and of each \
+                   room later by as long as they were suspended, where it is near and by its `ends_at` at the \
+                   latest. A repeat with the idempotency key of a request that completed changes none, and \
                    answers so. A request may send no body.",
     params(
         ("examination" = ExaminationId, Path, description = "The examination"),
         IdempotencyKey,
     ),
-    request_body(content = Option<InRoom>, content_type = "application/json"),
+    request_body(content = Option<ResumeEach>, content_type = "application/json"),
     responses(
         (status = 200, description = "What the resumption did", body = Intervened),
         (status = 409, description = "The examination is a draft: `examination_not_published`; or closed: `examination_closed`"),
@@ -769,13 +987,17 @@ pub(crate) async fn resume_each(
     PathId(examination): PathId<ExaminationId>,
     members: Result<Option<Members<ApiError>>, ApiError>,
 ) -> Result<Json<Intervened>, ApiError> {
-    let InRoom { room } = InRoom::read(members?)?;
+    let ResumeEach {
+        room,
+        leave_narrower,
+    } = ResumeEach::read(members?)?;
+    let leave_narrower = leave_narrower == Some(true);
     intervene_in_each(
         &state,
         &authenticated,
         key,
         (examination, room),
-        Requested::Act(Act::Resume),
+        Requested::ResumeEach { leave_narrower },
     )
     .await
 }

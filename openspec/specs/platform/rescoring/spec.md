@@ -7,11 +7,15 @@ Defines how an examination is scored again with a corrected question, the correc
 ## Requirements
 
 ### Requirement: Rescoring an examination
-A request with `results:write` SHALL rescore a published or closed examination, through the kernel, with a version of an item of the item bank in the place of the one its test presents, or with a version of its test whose scoring, or items, were corrected, and SHALL return the kernel's refusal.
+A request with `results:write` SHALL rescore a published or closed examination, through the kernel, with a version of an item of the item bank in the place of the one its test presents, or with a version of its test whose scoring, or items, were corrected, for a reason of 1 to 500 characters, and SHALL return the kernel's refusal. It SHALL refuse one as `specs/platform/cohort-scoring` "New scale while a counted result lacks a score" says.
 
 #### Scenario: Wrong answer key
 - **WHEN** an administrator rescores a closed examination of 30 completed attempts with version 2 of the item `q7`, whose correct response differs from version 1's, and the rescoring ends
 - **THEN** each attempt whose score for `q7` changed is returned with its new `SCORE`, and the candidate of a released entry reads the new score
+
+#### Scenario: Rescoring without a reason
+- **WHEN** an administrator asks to rescore an examination with a version of a question, and then with one of its test, without a reason
+- **THEN** the assessment platform refuses both, naming the reason, and no result changes
 
 #### Scenario: Wrong conversion table
 - **WHEN** an administrator rescores a closed examination whose results are released with version 2 of its test, whose conversion table is corrected
@@ -24,6 +28,10 @@ A request with `results:write` SHALL rescore a published or closed examination, 
 #### Scenario: Replacement the kernel refuses
 - **WHEN** an administrator rescores an examination with a version of `q7` that declares another response
 - **THEN** the assessment platform refuses with the kernel's reason, and no result changes
+
+#### Scenario: Rescored while a released result lacks a score
+- **WHEN** an administrator rescores an examination in which a released candidate's interview, which the cohort score counts, was set to none
+- **THEN** the assessment platform refuses with 409 and the code `source_missing`, naming the attempt, and no result changes
 
 #### Scenario: Answer of the kernel lost
 - **WHEN** the kernel accepts a rescoring with version 2 of the item `q7`, the assessment platform fails before it records it, and a second administrator rescores the examination with version 3 within 2 minutes
@@ -139,7 +147,7 @@ An examination SHALL list the item versions its rescorings put in the place of t
 - **THEN** the log holds no `examination.rescored` event while attempts remain to be re-evaluated, and one once the rescoring has ended
 
 ### Requirement: Last rescoring named
-Once a rescoring that a request asked for has ended, an examination SHALL name it to a request with `results:read`, with who asked for it, of an annulment the reason, when it ended, and how many scores and ranks it changed, until another has ended. Where its results then await cohort scores, it SHALL name it once they do no more (`specs/platform/cohort-scoring` "Cohort scores that count no more"). Rescorings of which one is asked for before another is named SHALL be named and compared as one.
+Once a rescoring that a request asked for has ended, an examination SHALL name it to a request with `results:read`, with who asked for it, why, when it ended, and how many scores and ranks it changed, until another has ended. Where its results then await cohort scores, it SHALL name it once they do no more (`specs/platform/cohort-scoring` "Cohort scores that count no more"). Rescorings of which one is asked for before another is named SHALL be named, in the kernel's order, and compared as one.
 
 #### Scenario: Annulment named
 - **WHEN** Rina Halim annuls the question "Oxide", worth 5 points, for the reason "B and C are both right", in an examination of two candidates of whom one answered it wrong and the other never opened it, and the rescoring ends
@@ -152,6 +160,10 @@ Once a rescoring that a request asked for has ended, an examination SHALL name i
 #### Scenario: Second rescoring before the first has ended
 - **WHEN** an administrator rescores an examination with version 2 of the item `q7`, another rescores it with version 2 of `q9` before the first rescoring has ended, and both end
 - **THEN** the examination names both, each with who asked for it, and the list compares with what stood before the first
+
+#### Scenario: Two versions of a question at the same moment
+- **WHEN** two administrators each rescore an examination with another version of a question at the same moment, and the kernel accepts first what was asked for last
+- **THEN** the examination names last the version that the kernel accepted last, which scores every result
 
 #### Scenario: Refused rescoring after one that ended
 - **WHEN** an examination was rescored with version 2 of `q7`, and the kernel refuses the next rescoring
@@ -174,7 +186,7 @@ Once a rescoring that a request asked for has ended, an examination SHALL name i
 - **THEN** the examination names the first once the cohort scores are computed
 
 ### Requirement: What a rescoring changed
-A request with `results:read` SHALL list each result whose score, or by which the rank of its entry, was another at the end than when the rescoring was asked for, with both, and whether it is cancelled: first those that got or lost a score or a rank, then from the greatest rise in rank to the greatest fall. The scores are the numbers and truth values a result holds for `SCORE` and the outcomes its candidates read. An entry's rows SHALL go when it is withdrawn or its candidate erased.
+A request with `results:read` SHALL list each result whose score, or by which the rank of its entry, was another at the end than when the rescoring was asked for, with both, and whether it is cancelled: first those without a rank before or after, then from the greatest rise in rank to the greatest fall. The scores are the numbers and truth values a result holds for `SCORE` and the outcomes its candidates read. An entry's rows SHALL go when it is withdrawn or its candidate erased.
 
 #### Scenario: Scores and ranks before and after
 - **WHEN** an examination ranks Ana with 4 points, and Budi, Citra, and Dedi with 3 each, and an administrator rescores it with a corrected answer key that gives Budi a point and takes one from Dedi
@@ -183,6 +195,10 @@ A request with `results:read` SHALL list each result whose score, or by which th
 #### Scenario: Score taken by a rescoring
 - **WHEN** the response processing of the version that the four are rescored with stops for Citra
 - **THEN** the list starts with Citra, with 3 and the rank 2 before and neither after
+
+#### Scenario: Cohort score at work as a rescoring is asked for
+- **WHEN** a released candidate is given another score for the interview, and an administrator asks for a rescoring that takes a point from them before their cohort score is computed from it
+- **THEN** the list holds them without a cohort score before the rescoring and with the one after it, and gives the point they had and that it is gone
 
 #### Scenario: Mark given while a rescoring runs
 - **WHEN** the result of an entry awaits a mark as the rescoring is asked for, and is final at its end
@@ -196,8 +212,30 @@ A request with `results:read` SHALL list each result whose score, or by which th
 - **WHEN** Budi's candidate record is erased, and Citra's entry is withdrawn
 - **THEN** the list holds Dedi alone, and no row of the assessment platform tells what the scores or the ranks of the other two were
 
+### Requirement: Results that a rescoring has pass or not
+Ahead of all others, the list of "What a rescoring changed" SHALL have the results that passed the test before the rescoring, as its outcome `PASS` has it, and do not any more, and then those that pass and did not, both in the order stated there. The examination SHALL give how many there are of each, as the comparison counted them.
+
+#### Scenario: Key corrected at the pass mark
+- **WHEN** a corrected answer key takes a point from Dedi, who passed and does not any more, and gives one to Budi, who passes before and after, and one to Citra, who did not and now does
+- **THEN** the examination gives 1 result that passed and does not any more and 1 that did not and now does, and the list holds Dedi, Citra, and then Budi and whoever Budi overtook
+
+### Requirement: Rows of a rescoring's changes
+Each score in "What a rescoring changed" SHALL have the label that candidates read it by, if they do. Of each row, the list SHALL say whether a score or a rank in it has changed since the rescoring, as by a mark, a withdrawal, or a computation of the cohort scores; of a score that the next rescoring changes, as soon as the assessment platform has taken it in. The examination SHALL give, beside how many scores and ranks the rescoring changed, how many rows have gone since.
+
+#### Scenario: Changed again after a rescoring
+- **WHEN** a rescoring changed the cohort scores of all three entries of an examination and moved Budi from the third rank to the second, and the first ranked is then withdrawn
+- **THEN** the examination gives one result as no longer listed, and the list says that Budi's row has changed since, and says it of the other one left only once the cohort scores are computed again
+
+#### Scenario: Ability that is due since a rescoring
+- **WHEN** a rescoring lets the mark of a result go whose ability is to be written again once it is marked, and staff read what changed before that
+- **THEN** the row gives the ability before and none after, and does not say that it has changed since
+
+#### Scenario: Total that candidates read by a name
+- **WHEN** candidates read the `SCORE` of the test as "Points"
+- **THEN** each row gives that score the label "Points"
+
 ### Requirement: Score that a rescoring lets go
-Where a result awaits a score or a run of processing that ends, before a rescoring or after it, the list of "What a rescoring changed" SHALL give each score that does not rest on it as it stands then, and no value of the others. Of a result that awaited a mark before, it SHALL compare the scores that it held then, and no rank.
+Where a result awaits a score or a run of processing that ends, before a rescoring or after it, the list of "What a rescoring changed" SHALL give each score that does not rest on it as it stands then, and no value of the others. Of a result that awaited a mark before, it SHALL compare the scores that it held then, and no rank. One whose settled mark is being changed at either time SHALL be compared by the mark it has, and one whose cohort score is due at the end without it, both by no rank.
 
 #### Scenario: Mark outside the range of the new version
 - **WHEN** a result holds 5 for an essay and, for the candidate to read, `SCORE` and the points of the question on moons, and the examination is rescored with a version of the essay worth 4 at most
@@ -210,6 +248,22 @@ Where a result awaits a score or a run of processing that ends, before a rescori
 #### Scenario: Processing of another question stopped
 - **WHEN** Dedi's `SCORE` is 1, and the examination is rescored twice with a version of a question outside `SCORE` whose response processing stops
 - **THEN** the first list gives Dedi's `SCORE` as 1 before and after, and a rank before alone, and the second list does not hold them
+
+#### Scenario: Mark on its way as a rescoring is asked for
+- **WHEN** a changed mark of Ana, whose `SCORE` is 4, awaits an adjudication as an administrator asks for a rescoring that gives everyone the point of the question on moons
+- **THEN** the list gives Ana's `SCORE` as 4 before and after, the points of that question as 0 and then 1, and no rank
+
+#### Scenario: Adjudication that lasts through a rescoring
+- **WHEN** a settled mark of Budi is changed while the rescoring runs, and nobody has adjudicated it at its end
+- **THEN** the list says neither that Budi's `SCORE` has gone nor that the rank has
+
+#### Scenario: Point taken from a candidate without an interview
+- **WHEN** a cohort score is computed from a total that adds an interview, a candidate reinstated after the release has one answer right and no interview, and a rescoring with a corrected answer key takes the point
+- **THEN** the list gives their `SCORE` before and after, no cohort score, and no rank
+
+#### Scenario: One of two marks let go
+- **WHEN** an essay has 4 for `SCORE` and 5 for `STYLE`, on which the `SCORE` of the test does not rest, and the examination is rescored with a version in which `STYLE` is worth 4 at most
+- **THEN** the list gives `SCORE` as 4 before and after
 
 ### Requirement: What was corrected since an examination
 A request with `results:write` SHALL list what was corrected since a published or closed examination, as the kernel lists the corrected content of its delivery (`specs/kernel/results` "Corrected content of a delivery"), each with the name of the staff member who stored it. Where a credential or the operator stored it, or the staff member is removed, it SHALL name nobody.
@@ -225,6 +279,62 @@ A request with `results:write` SHALL list what was corrected since a published o
 #### Scenario: Corrections of a draft
 - **WHEN** an administrator asks for what was corrected since a draft
 - **THEN** the assessment platform refuses with `examination_not_published`, as it refuses to rescore a draft
+
+### Requirement: What a later version changes
+Each question that "What was corrected since an examination" lists, and each that its test there holds, SHALL say what of it is another than in the version that scores the examination, as the kernel compares them (`specs/kernel/results` "Corrected content of a delivery"): its right answer, another rule of its scoring, what a candidate reads, a file, its explanation, or its guide for markers.
+
+#### Scenario: Option reworded and made the right answer
+- **WHEN** the option "Saturn" of a question is reworded to "Mars" and made its right answer, and of another question the title alone is changed
+- **THEN** the list says of the first that its right answer and its text changed, and of the second that nothing did, and the release names the first alone
+
+#### Scenario: Right answer that candidates did not have
+- **WHEN** a question is given a fourth option, which is made its right answer
+- **THEN** the list says that a rescoring would be refused for an option that candidates did not have, and it is refused
+
+### Requirement: Later version that is an earlier one again
+Each question and test that "What was corrected since an examination" lists, and each question that the test there holds, SHALL say which earlier version it is again, if it is one, and whether a rescoring of the examination replaced a version like it. Of each question and test listed it SHALL name who asked for the last such rescoring, when, and why, or nobody where another client of the kernel did.
+
+#### Scenario: Wrong key put back by an older package
+- **WHEN** an examination is rescored with version 2 of a question, whose key is corrected, and the package that holds version 1 is then imported again
+- **THEN** the list says that the question is version 1 again, which a rescoring replaced, with who asked for it and why, the release names it as put back and not as corrected, and the key of version 2 can be said to be right
+
+#### Scenario: Correction that was the mistake
+- **WHEN** an author changes the right key of a question, an administrator rescores the examination with it, and the author then puts the first key back
+- **THEN** the release names the question as put back to a version that a rescoring replaced, and once the examination is rescored with it names nothing, and everyone has the points of before
+
+#### Scenario: Version that a colleague took back
+- **WHEN** an examination is rescored with version 2 of a question, and Rina Halim then rescores it with version 1 for the reason "B stays"
+- **THEN** the list has version 2 as one that Rina Halim had replaced, with the time and that reason
+
+#### Scenario: Question put back that the test holds
+- **WHEN** the latest version of the test has a corrected conversion table, and holds a question that is an earlier version again
+- **THEN** the test names the question, and that it is version 1 again
+
+### Requirement: Passages and question sets changed since an examination
+Of a published examination, "What was corrected since an examination" SHALL also hold each passage and each question set that whoever starts next is presented as it was (`specs/kernel/results` "Changed stimuli and sections of a delivery"), and the test SHALL name each corrected passage that it holds, and say whether it shows another file itself. A rescoring with that version of the test SHALL present them to whoever starts afterwards, and no result SHALL say that it was corrected by them.
+
+#### Scenario: Passage corrected while a practice examination is open
+- **WHEN** one candidate has read their result and another is in the middle as an author corrects the passage of a question, an administrator stores the test's next version and rescores the examination with it, and a third candidate then starts
+- **THEN** the list holds the passage, which goes with a version of the test, then the test, which names the passage and no scoring, and then nothing; the third reads the corrected passage and the second the one they began with; no score and no rank has changed, and the result of the first says nothing of a correction
+
+#### Scenario: Picture of the instructions while an examination is open
+- **WHEN** the package of the test of a published examination is imported again in which nothing is another but a picture that the instructions of a section show
+- **THEN** the list holds the test alone, which says that it shows another file, names no scoring, no item, and no passage, and goes with a rescoring
+
+#### Scenario: Question about another passage
+- **WHEN** the package of the test of a published examination is imported again with its passage under another identifier, and the examination is then closed
+- **THEN** the list holds the question, which goes with a version of the test, and the test, which holds it and names the passage; once the examination is closed the test names no passage, and the release names the question alone
+
+#### Scenario: Question taken out of a set while an examination is open
+- **WHEN** an author takes one of two questions out of a question set of the test of a published examination, and the examination is then closed
+- **THEN** the list holds the set, which a rescoring would be refused for its questions, and nothing once it is closed
+
+### Requirement: Question annulled here that was corrected
+Each question that "What was corrected since an examination" lists SHALL say whether it is annulled in the examination, where everyone has its points until a rescoring with the later version takes them back.
+
+#### Scenario: Question mended after everyone got its points
+- **WHEN** a question is annulled in an examination, and an author then stores a version with another key
+- **THEN** the list says that the question is annulled there, and of a still later version no more once the examination is rescored with the first
 
 ### Requirement: Questions annulled in another examination
 What was corrected since an examination SHALL hold before its versions each item of its test that is annulled in another examination and not in it, once, by the last annulment: with the version that scores it, when, by whom as for a version, in which examination, and with the reason. An item that the examination presents in a later version than the one annulled SHALL NOT be listed. Nothing SHALL be annulled by itself.

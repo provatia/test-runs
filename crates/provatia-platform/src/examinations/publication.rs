@@ -1,41 +1,45 @@
-//! The publication of an examination, which has the kernel create its
-//! delivery and gives each entry an access code. Each request for a delivery
-//! is stored from before it is made until the examination names the delivery.
-//! One whose answer was lost, or whose draft was changed meanwhile, leaves a
-//! delivery no examination names, which has no attempt; it bears the
-//! examination's identifier as its title, by which the queue's worker, as
-//! work of the kind [`Kind::Publications`], finds and deletes it. The module
-//! owns the table `publications`.
+//! The publication of an examination, which has the kernel create its delivery
+//! and gives each entry an access code and a number. Each request for a
+//! delivery is stored from before it is made until the examination names the
+//! delivery. One whose answer was lost, or whose draft was changed meanwhile,
+//! leaves a delivery no examination names, which has no attempt; it bears the
+//! examination's identifier as its title, by which the queue's worker, as work
+//! of the kind [`Kind::Publications`], finds and deletes it. The module owns
+//! the table `publications`.
 
 use std::collections::HashMap;
 
 use axum::Json;
 use axum::extract::State;
-use provatia_api::{InvalidField, Members, RequestError, fingerprint};
+use provatia_api::{IfMatch, InvalidField, Members, RequestError, fingerprint};
 use provatia_kernel_client::{
     CatEngineCredentials, Client, ContentDescription, CreateDelivery, DeliveryId, DescribedItem,
     ProblemCode, ReviewPolicy, SafeExamBrowser,
 };
 use provatia_service::sealing::SealingKeys;
+use serde::Serialize;
 use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
+use super::changes::entity_tag;
 use super::endpoints::{
     ExaminationView, current, current_in, found, refuse_closed, unknown, viewed,
 };
 use super::entries::{self, EntryQuery, EntrySettings};
+use super::offered_test::{soon, unread_version};
 use super::part_schedule::ScheduledPart;
 use super::{
     Examination, ExaminationState, access_codes, entry_numbers, held, needs, shared_items,
 };
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
-use crate::api::change::{Access, Changed, act_once};
+use crate::api::change::{Access, Changed, act_once, authorized};
 use crate::api::idempotency::IdempotencyKey;
 use crate::api::kernel;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, Code, KernelProblems, ROOMS_NOT_ASSIGNED};
+use crate::cohort_scoring::ability_items::list_unfit;
 use crate::cohort_scoring::settings as cohort_settings;
 use crate::content::cat_engines::EngineCredentials;
 use crate::database::organization_transaction;
@@ -45,6 +49,7 @@ use crate::marking::outcome_values::is_markable;
 use crate::queue::{self, Kind};
 use crate::records::AuditRecord;
 use crate::records::event_type::EventType;
+use crate::results::corrected_content::{NotTakenOver, list_not_taken_over};
 use crate::safe_exam_browser::{self, configuration::Configuration, quit_passwords};
 use crate::staff::assignments;
 use crate::state::ApiState;
@@ -304,6 +309,21 @@ fn changed_meanwhile(examination: ExaminationId) -> ApiError {
     )
 }
 
+/// A published examination, and what it does not present as it was corrected.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct PublishedExamination {
+    /// The examination.
+    #[serde(flatten)]
+    examination: ExaminationView,
+    /// What was corrected, or annulled in another examination, and is not in
+    /// force in this one, as `GET /v1/examinations/{examination}/release` names
+    /// it before a release: its candidates are presented and scored by the
+    /// version before. Absent where the kernel does not say so within 1 second.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    corrected_content: Option<Vec<NotTakenOver>>,
+}
+
 #[utoipa::path(
     post,
     path = "/examinations/{examination}/publication",
@@ -314,15 +334,22 @@ fn changed_meanwhile(examination: ExaminationId) -> ApiError {
                    examination's `ends_at`, and gives each entry an access code. For a test with adaptive sections, \
                    the request carries the credentials of its CAT engines; for any other it may send no body. A \
                    published examination is answered as it is; a request repeated after a failure creates the \
-                   delivery once. In an examination with rooms, an invigilator or a coordinator who is not an \
-                   administrator publishes it only with an assignment to the whole of it.",
-    params(("examination" = ExaminationId, Path, description = "The examination"), IdempotencyKey),
+                   delivery once. It is published also where a question of it was corrected, or annulled in \
+                   another examination, which the answer then names. With `If-Match`, it is published only as its \
+                   client read it. In an examination with rooms, an \
+                   invigilator or a coordinator who is not an administrator publishes it only with an \
+                   assignment to the whole of it.",
+    params(
+        ("examination" = ExaminationId, Path, description = "The examination"),
+        IdempotencyKey,
+        ("If-Match" = Option<String>, Header, nullable = false, description = "The `ETag` of the examination as the client read it; without it, the examination is published as it is"),
+    ),
     request_body(content = Option<PublishExamination>, content_type = "application/json"),
     responses(
-        (status = 200, description = "The examination, published", body = ExaminationView),
+        (status = 200, description = "The examination, published", body = PublishedExamination),
         (status = 403, description = ROOMS_NOT_ASSIGNED),
         (status = 409, description = "The examination is closed: `examination_closed`; its `closes_at` has passed: `admission_closed`; or it was changed while the kernel was asked for its delivery: `examination_changed`"),
-        (status = 422, description = "The examination has more than 999,999 entries: `too_many_entries`; it is taken in Safe Exam Browser and lists no Browser Exam Key, or lists those of another configuration than its own, named as `/browser_exam_keys`: `invalid_request`; its test uses a feature the kernel does not deliver: `content_not_deliverable`; the item bank lacks its test version, an item of it declares an outcome that no mark can score, named as `/test`, the body is invalid or lacks the credentials of a CAT engine, or the examination's context values or an entry's context values or additional seconds name what its test does not hold, as `/entries/{entry}/additional_seconds/P3`: `invalid_request`; a CAT engine is at an address the kernel does not call: `cat_engine_refused`; its item pool differs from the section's: `item_pool_mismatch`"),
+        (status = 422, description = "The examination has more than 999,999 entries: `too_many_entries`; it is taken in Safe Exam Browser and lists no Browser Exam Key, or lists those of another configuration than its own, named as `/browser_exam_keys`: `invalid_request`; its test uses a feature the kernel does not deliver: `content_not_deliverable`; the item bank lacks its test version, named as `/test_version`, an item of it declares an outcome that no mark can score, named as `/test`, an outcome of the test is scored outside it and by no cohort score, named as `/cohort_scores`, a question does not fit an ability the examination states, named as `/cohort_scores/0`, the body is invalid or lacks the credentials of a CAT engine, or the examination's context values or an entry's context values or additional seconds name what its test does not hold, as `/entries/{entry}/additional_seconds/P3`: `invalid_request`; a CAT engine is at an address the kernel does not call: `cat_engine_refused`; its item pool differs from the section's: `item_pool_mismatch`"),
         (status = 502, description = "A CAT engine could not be reached, or did not accept a call; the request may be repeated: `cat_engine_failed`"),
         KernelProblems,
     ),
@@ -333,9 +360,50 @@ pub(crate) async fn publish(
     authenticated: Authenticated,
     key: IdempotencyKey,
     named: Result<PathId<ExaminationId>, ApiError>,
+    if_match: IfMatch,
+    members: Option<Members<ApiError>>,
+) -> Result<Json<PublishedExamination>, ApiError> {
+    let of = (named?.0, if_match.given());
+    let examination = of.0;
+    let organization = authenticated.organization();
+    let actor = authenticated.actor();
+    let Json(published) = carry_out(&state, &authenticated, key, of, members).await?;
+    let scope = Scope::ExaminationsWrite;
+    let (mut transaction, held) = authorized(state.pool(), organization, actor, scope).await?;
+    let found = found(&mut transaction, examination).await?;
+    transaction.commit().await?;
+    let reading = state.clone();
+    let read = Box::pin(async move { list_not_taken_over(&reading, organization, &found).await });
+    let mut corrected_content = soon(&state, read).await;
+    if !held.contains(&Scope::ContentRead) {
+        corrected_content = corrected_content.map(|listed| {
+            let untitled = listed.into_iter().map(|one| one.without_content(false));
+            untitled.collect()
+        });
+    }
+    Ok(Json(PublishedExamination {
+        examination: published,
+        corrected_content,
+    }))
+}
+
+/// Refuses `examination` where it is not, or was not as a draft, as the `read`
+/// of its client names it.
+fn refuse_changed(examination: &Examination, read: Option<&IfMatch>) -> Result<(), RequestError> {
+    let mut draft = examination.clone();
+    draft.state = ExaminationState::Draft;
+    read.map_or(Ok(()), |read| read.check(&entity_tag(&draft)))
+}
+
+/// Publishes `examination`, as `read` names it if given, as `authenticated`
+/// asks with `key` and `members`, and returns it as it is then.
+async fn carry_out(
+    state: &ApiState,
+    authenticated: &Authenticated,
+    key: IdempotencyKey,
+    (examination, read): (ExaminationId, Option<IfMatch>),
     members: Option<Members<ApiError>>,
 ) -> Result<Json<ExaminationView>, ApiError> {
-    let PathId(examination) = named?;
     let organization = authenticated.organization();
     let actor = authenticated.actor();
     let named = examination.uuid();
@@ -363,16 +431,17 @@ pub(crate) async fn publish(
     }
     let mut transaction = organization_transaction(state.pool(), organization).await?;
     let draft = found(&mut transaction, examination).await?;
+    refuse_changed(&draft, read.as_ref())?;
     if draft.state == ExaminationState::Published {
         return Ok(Json(viewed(&mut transaction, draft).await?));
     }
     refuse_unpublishable(&draft)?;
     let settings = entries::list_settings(&mut transaction, examination).await?;
-    let client = kernel::client_in(&state, &mut transaction, organization).await?;
-    let password = quit_password(&mut transaction, &state, organization, &draft).await?;
+    let client = kernel::client_in(state, &mut transaction, organization).await?;
+    let password = quit_password(&mut transaction, state, organization, &draft).await?;
     transaction.commit().await?;
     let described = refuse_unfit(&client, &draft, &settings).await?;
-    let configuration = configuration_of_keys(&state, &draft, &described, password.as_deref())?;
+    let configuration = configuration_of_keys(state, &draft, &described, password.as_deref())?;
     let mut transaction = organization_transaction(state.pool(), organization).await?;
     let test = draft.settings.test;
     let publication = insert(&mut transaction, organization, examination, test).await?;
@@ -380,7 +449,7 @@ pub(crate) async fn publish(
     let request = draft.delivery_request(configuration.as_ref(), &credentials);
     let key_asked = delivery_key(&state.secret_keys, examination, &request);
     let created = (&client, organization, publication);
-    let delivery = create_delivery(&state, created, &request, &key_asked).await?;
+    let delivery = create_delivery(state, created, &request, &key_asked).await?;
     act_once(
         &state.database,
         organization,
@@ -392,14 +461,15 @@ pub(crate) async fn publish(
             let examination = super::lock(transaction, examination)
                 .await?
                 .ok_or_else(|| unknown(examination))?;
+            refuse_changed(&examination, read.as_ref())?;
             if examination.state == ExaminationState::Published {
                 let published = viewed(transaction, examination).await?;
                 return Ok(Changed::unchanged(Json(published)));
             }
             refuse_unpublishable(&examination)?;
-            let password = quit_password(transaction, &state, organization, &examination).await?;
+            let password = quit_password(transaction, state, organization, &examination).await?;
             let configuration =
-                configuration_of_keys(&state, &examination, &described, password.as_deref())?;
+                configuration_of_keys(state, &examination, &described, password.as_deref())?;
             let request = examination.delivery_request(configuration.as_ref(), &credentials);
             if delivery_key(&state.secret_keys, examination.id, &request) != key_asked {
                 return Err(changed_meanwhile(examination.id));
@@ -409,7 +479,7 @@ pub(crate) async fn publish(
                 .into_iter()
                 .map(|entry| entry.id)
                 .collect();
-            issue_codes(transaction, &state, organization, examination.id, &entered).await?;
+            issue_codes(transaction, state, organization, examination.id, &entered).await?;
             // The test version is the one described, which the delivery key
             // that held above covers, and which a published examination
             // keeps.
@@ -432,14 +502,16 @@ pub(crate) async fn publish(
     .await
 }
 
-/// Refuses to publish `draft`, whose organisation's tenant `client` asks,
-/// while an outcome of its test, or of an item of it, is scored outside the
-/// kernel and nothing would score it; or while its settings, or the
-/// additional seconds, context values, or scores `settings` of one of its
-/// entries, name what its test does not hold, as when its test changed after
-/// they were given, each named as `/entries/{entry}/context_values/X`. A
-/// change of the settings or of the test meanwhile is checked as it is made.
-/// Returns the description of the test version.
+/// Refuses to publish `draft`, whose organisation's tenant `client` asks, while
+/// the item bank lacks the version of its test, as [`unread_version`] says;
+/// while an outcome of the test, or of an item of it, is scored outside the
+/// kernel and nothing would score it; while an item does not fit an ability
+/// among its cohort scores; or while its settings, or the additional seconds,
+/// context values, or scores `settings` of one of its entries, name what its
+/// test does not hold, as when its test changed after they were given, each
+/// named as `/entries/{entry}/context_values/X`. A change of the settings or of
+/// the test meanwhile is checked as it is made. Returns the description of the
+/// test version.
 async fn refuse_unfit(
     client: &Client,
     draft: &Examination,
@@ -451,13 +523,17 @@ async fn refuse_unfit(
     let described = client
         .describe_content_version(&test, version)
         .await
-        .map_err(|error| kernel::failure(&error))?;
+        .map_err(|error| unread_version((&test, version), &error))?;
     let mut faults: Vec<InvalidField> = described.items.iter().flat_map(unmarkable).collect();
     faults.extend(cohort_settings::untargeted(
         &described,
         &draft.settings.cohort_scores,
     ));
     faults.extend(held::unfit(&described, &draft.settings));
+    let unfit = list_unfit(client, &draft.settings.cohort_scores, (&test, version), &[]).await;
+    faults.extend(cohort_settings::faults(
+        unfit.map_err(|error| unread_version((&test, version), &error))?,
+    ));
     for settings in settings {
         let at = ["entries", &settings.entry.to_string()];
         faults.extend(held::untimed(&described, &settings.additional_seconds, &at));
@@ -619,12 +695,13 @@ mod tests {
             rescorings_ended: None,
             scored_test_version: None,
             held_back: None,
-            suspended: false,
+            suspended_at: None,
             config_key: None,
             downloaded_config_key: None,
             keys_config_key: None,
             created_at: OPENS_AT,
             closed_at: None,
+            last_released_at: None,
             read_at: OPENS_AT,
             outages: Vec::new(),
         }

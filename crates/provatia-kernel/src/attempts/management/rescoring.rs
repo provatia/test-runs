@@ -35,7 +35,7 @@ use crate::content::test_content;
 use crate::database::Transaction;
 use crate::deliveries::rescorings::{self, Replaced, Replacement};
 use crate::deliveries::{self, Delivery, Rescoring};
-use crate::id::{DeliveryId, ItemId, TenantId, TestId};
+use crate::id::{DeliveryId, ItemId, TenantId};
 use crate::jobs::{self, Job};
 use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
@@ -54,15 +54,17 @@ use crate::tenancy::scope::Scope;
                    outcomes of the version that scores the item, and no others; at least that version's other outcome \
                    variables, each with the same cardinality and base type; and every other variable that the test \
                    reads of it; when it binds a portable custom interaction to each response that version binds one \
-                   to; and when it refers only to stimuli that the delivery's test version pins. One with another \
-                   highest score needs a version of the test that pins it, unless the test declares no highest score \
-                   of its own, which may sum it.\n\n\
+                   to; and when it refers only to stimuli that the delivery's test version pins, or one that a \
+                   rescoring put in place. One with another highest score needs a version of the test that pins it, \
+                   unless the test declares no highest score of its own, which may sum it.\n\n\
                    A version of the test is accepted when it differs from the version delivered, its title and tool \
                    name apart, in its scoring alone: its outcome declarations, its outcome processing, and the \
                    weights, variable mappings, and categories of its item references. It declares each outcome of \
                    that version, with its cardinality, base type, and `external-scored` value, and an externally \
                    scored one with its range too, and no further externally scored one. Each later version of an item \
-                   that it pins is put in place with it, under the conditions above but that of the highest score.\n\n\
+                   that it pins is put in place with it, under the conditions above but that of the highest score. \
+                   Whoever starts afterwards is presented each stimulus in the version that it pins, and the test's own \
+                   instructions and feedback with the files that it names.\n\n\
                    An item is annulled unless an outcome of it is externally scored or it says no highest score, \
                    which `GET /v1/deliveries/{delivery}/annulments/{item}` tells before. A rescoring with a version \
                    of the item takes the place of its annulment; one with a version of the test leaves it annulled, with \
@@ -248,7 +250,14 @@ async fn replacements(
     };
     let items = match replaced {
         Replaced::Item(item) => {
-            require_item(transaction, cache, (test, &current), (item, version)).await?;
+            require_item(
+                transaction,
+                cache,
+                (id, delivery),
+                &current,
+                (item, version),
+            )
+            .await?;
             BTreeMap::new()
         }
         Replaced::Scoring => {
@@ -257,12 +266,13 @@ async fn replacements(
         Replaced::Annulled(_) => BTreeMap::new(),
     };
     let mut next = latest;
-    let mut replacement = |replaced, version| {
+    let mut replacement = |replaced, version, with_test| {
         next += 1;
         Replacement {
             rescoring: next,
             replaced,
             version,
+            with_test,
         }
     };
     let items: Vec<Replacement> = items
@@ -274,9 +284,9 @@ async fn replacements(
                 .chain(annulled)
                 .map(move |replaced| (replaced, version))
         })
-        .map(|(replaced, version)| replacement(replaced, version))
+        .map(|(replaced, version)| replacement(replaced, version, true))
         .collect();
-    let asked = replacement(replaced, version);
+    let asked = replacement(replaced, version, false);
     if replaced == Replaced::Scoring {
         // The kernel runs the scoring with the items it brings.
         made.extend(items.iter().chain([&asked]));
@@ -287,7 +297,7 @@ async fn replacements(
 }
 
 /// Requires that version `version` of `item` can replace the one in
-/// `current`, what scores a delivery of the test version `test`, alone.
+/// `current`, what scores `delivery`, alone.
 ///
 /// # Errors
 ///
@@ -300,7 +310,8 @@ async fn replacements(
 async fn require_item(
     transaction: &mut Transaction,
     cache: &ContentCache,
-    (test, current): ((TestId, i32), &CachedTest),
+    (id, delivery): (DeliveryId, &Delivery),
+    current: &Arc<CachedTest>,
     (item, version): (ItemId, i32),
 ) -> Result<(), ApiError> {
     let pins = current.pins().values().filter(|pinned| pinned.item == item);
@@ -313,8 +324,10 @@ async fn require_item(
         return Err(invalid("version", [detail.to_owned()]));
     }
     let requested = BTreeSet::from([(item, version)]);
+    let corrected = delivery.corrected_tests();
+    let (scored, in_force) = ((id, delivery), (&*corrected, current));
     let compared =
-        corrected_content::compare_items(transaction, cache, (test, current), &requested).await?;
+        corrected_content::compare_items(transaction, cache, scored, in_force, &requested).await?;
     let compared = compared.into_values().next().ok_or_else(|| {
         invalid(
             "version",
@@ -325,7 +338,7 @@ async fn require_item(
 }
 
 /// Whether `item` is annulled in `current`, what scores a delivery.
-fn is_annulled(current: &CachedTest, item: ItemId) -> bool {
+pub(super) fn is_annulled(current: &CachedTest, item: ItemId) -> bool {
     let mut pins = current.pins().values().filter(|pinned| pinned.item == item);
     pins.any(|pinned| {
         let content = current.item(&pinned.reference);
@@ -345,7 +358,7 @@ async fn require_scoring(
     transaction: &mut Transaction,
     cache: &ContentCache,
     (id, delivery): (DeliveryId, &Delivery),
-    current: &CachedTest,
+    current: &Arc<CachedTest>,
     version: i32,
 ) -> Result<BTreeMap<ItemId, i32>, ApiError> {
     let (test, scored) = (delivery.test, delivery.scored_test_version);
@@ -363,7 +376,10 @@ async fn require_scoring(
                 )
             })?;
     refuse("test_version", compared.differences)?;
-    Ok(compared.items)
+    let items = compared.items.into_iter();
+    Ok(items
+        .map(|(item, corrected)| (item, corrected.pinned))
+        .collect())
 }
 
 /// Refuses a request whose member `member` names a version with

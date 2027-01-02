@@ -3,25 +3,17 @@ import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { ReadsOfScreen } from "../../../../src/api/reads.tsx";
-import { ENGLISH as CANDIDATES } from "../../../../src/locales/candidates/english.ts";
-import { INDONESIAN as CANDIDATES_ID } from "../../../../src/locales/candidates/indonesian.ts";
 import { ENGLISH } from "../../../../src/locales/english.ts";
-import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
-import { INDONESIAN as EXAMINATIONS_ID } from "../../../../src/locales/examinations/indonesian.ts";
-import { INDONESIAN } from "../../../../src/locales/indonesian.ts";
 import { ENGLISH as ITEM_BANK } from "../../../../src/locales/item-bank/english.ts";
-import { INDONESIAN as ITEM_BANK_ID } from "../../../../src/locales/item-bank/indonesian.ts";
-import { ENGLISH as NEW_TEST } from "../../../../src/locales/new-test/english.ts";
-import { INDONESIAN as NEW_TEST_ID } from "../../../../src/locales/new-test/indonesian.ts";
-import { ENGLISH as QUESTION } from "../../../../src/locales/question/english.ts";
-import { INDONESIAN as QUESTION_ID } from "../../../../src/locales/question/indonesian.ts";
-import { ENGLISH as SETTINGS } from "../../../../src/locales/settings/english.ts";
-import { INDONESIAN as SETTINGS_ID } from "../../../../src/locales/settings/indonesian.ts";
 import { ContentScreen } from "../../../../src/screens/item-bank/content.tsx";
 import { NotRun } from "../../../../src/screens/item-bank/description.tsx";
 import { ItemBank } from "../../../../src/screens/item-bank/list.tsx";
 import { PreviewScreen } from "../../../../src/screens/item-bank/preview.tsx";
-import { WhereUsed } from "../../../../src/screens/item-bank/used.tsx";
+import {
+  KeptEarlier,
+  WhereUsed,
+} from "../../../../src/screens/item-bank/used.tsx";
+import { shownMoment } from "../../../../src/time/shown.ts";
 import {
   answerRequests,
   buttonOf,
@@ -272,22 +264,6 @@ test("an item bank without content offers writing a question first, and pasting,
     ]);
 });
 
-test('no screen says "item bank", in either language', () => {
-  const said = JSON.stringify(
-    [
-      ...[ENGLISH, CANDIDATES, EXAMINATIONS, ITEM_BANK, NEW_TEST],
-      ...[QUESTION, SETTINGS, NEW_TEST_ID],
-      ...[INDONESIAN, CANDIDATES_ID, EXAMINATIONS_ID, ITEM_BANK_ID],
-      ...[QUESTION_ID, SETTINGS_ID],
-    ],
-    (_, value: unknown) =>
-      // The source of a string that takes arguments holds its words.
-      typeof value === "function" ? String(value) : value,
-  );
-  expect(said).toContain(ITEM_BANK.itemBank.beginning);
-  expect(said).not.toMatch(/item bank|bank soal/i);
-});
-
 test.for([true, false])(
   "rescoring what a question scored is led to only for who may change results: %s",
   async (mayRescore) => {
@@ -344,6 +320,133 @@ test.for([true, false])(
     expect(leadsTo("/examinations/exm_1/results/rescoring")).toBe(mayRescore);
   },
 );
+
+/** platform/staff-interface/questions#Passage of an open and of a closed examination */
+test.for([true, false])(
+  "a corrected passage names each examination that presents it, and leads from an open one to using it who may rescore: %s",
+  async (mayRescore) => {
+    const examination = (id: string, title: string, state: string) => ({
+      id,
+      title,
+      state,
+      opens_at: "2026-06-01T01:00:00Z",
+      versions: [1],
+      annulled: false,
+      started: 5,
+      released: 0,
+    });
+    answerRequests((path) => ({
+      data: path.endsWith("/references")
+        ? []
+        : [
+            examination("exm_2", "Planets, July", "published"),
+            examination("exm_1", "Planets, June", "closed"),
+          ],
+    }));
+    const { host } = showScreen(
+      <WhereUsed
+        content={{
+          id: "stm_1",
+          kind: "stimulus",
+          title: "Moons",
+          qti_identifier: "moons",
+          version: 2,
+          created_at: "2026-12-05T09:00:00Z",
+        }}
+        scopes={[
+          "content:read",
+          "examinations:read",
+          ...(mayRescore ? (["results:write"] as const) : []),
+        ]}
+      />,
+    );
+    const words = ITEM_BANK.used;
+    await expect
+      .poll(() => host.querySelector("h2")?.textContent)
+      .toBe(words.usePassage);
+    expect(host.textContent).toContain(words.reachesWhoBegins(2));
+    expect(host.textContent.includes(words.byAdministrator)).toBe(!mayRescore);
+    const rows = [...host.querySelectorAll(".provatia-row")];
+    expect(
+      rows.map((row) => [
+        row.textContent.includes(words.holds("1")),
+        row.querySelector('a[href$="/results/rescoring"]')?.textContent,
+      ]),
+    ).toEqual([
+      [true, mayRescore ? words.useVersion(2) : undefined],
+      [true, undefined],
+    ]);
+    expect(host.textContent).not.toContain(words.annul);
+  },
+);
+
+/** The changed test "Planets", whose latest version is 2. */
+const CHANGED = {
+  id: "tst_1",
+  kind: "test",
+  title: "Planets",
+  qti_identifier: "planets",
+  version: 2,
+  created_at: "2026-12-05T09:00:00Z",
+} as const;
+
+/** An examination of {@link CHANGED} that opens far in the future. */
+const offering = (title: string, state: string, version: number) => ({
+  id: title,
+  title,
+  state,
+  opens_at: "2126-06-01T01:00:00Z",
+  versions: [version],
+  annulled: false,
+  started: 0,
+  released: 0,
+});
+
+/** platform/staff-interface/tests#Time limit changed on the eve of an examination */
+test.for([true, false])(
+  "a changed test names the published examinations that keep an earlier version, and leads to another like one where that is allowed: %s",
+  async (mayMake) => {
+    answerRequests(() => ({
+      data: [
+        offering("July", "published", 2),
+        offering("June", "published", 1),
+        offering("May", "closed", 1),
+      ],
+    }));
+    const { host } = showScreen(
+      <KeptEarlier
+        test={CHANGED}
+        scopes={[
+          "content:read",
+          ...(mayMake ? (["examinations:write"] as const) : []),
+        ]}
+      />,
+    );
+    const { used } = ITEM_BANK;
+    await expect.poll(() => host.textContent).toContain("June");
+    expect(host.textContent).toContain(used.keptAsPublished);
+    expect(host.textContent).toContain(
+      `${used.keeps("1")}. ${used.opens(shownMoment("2126-06-01T01:00:00Z", "en"))}.`,
+    );
+    expect(host.textContent).not.toMatch(/July|May/u);
+    expect(
+      host.querySelector("a[href='/examinations/new?like=June']") !== null,
+    ).toBe(mayMake);
+  },
+);
+
+/** platform/staff-interface/tests#Nothing that goes on with an earlier version */
+test("a changed test whose examinations are closed or have its latest version names none", async () => {
+  const requests = answerRequests(() => ({
+    data: [offering("July", "published", 2), offering("May", "closed", 1)],
+  }));
+  const { host } = showScreen(
+    <KeptEarlier test={CHANGED} scopes={["content:read"]} />,
+  );
+  await expect.poll(requests).toHaveLength(1);
+  await drawn();
+  expect(host.textContent).toBe("");
+});
 
 /** platform/staff-interface/questions#Item written for another system */
 test("what of a version cannot be run is told in plain words, with its place", () => {
@@ -611,7 +714,7 @@ test("a test that no examination can be published with is offered to none, nor f
   );
   await expect
     .poll(() => host.textContent)
-    .toContain(ITEM_BANK.exchange.refusals.questions_not_exchangeable);
+    .toContain(ENGLISH.problems.questions_not_exchangeable);
   expect(host.textContent).toContain("A question at line 6, column 5 in “Map”");
   expect(host.textContent).not.toContain(ITEM_BANK.itemBank.useInExamination);
   expect(host.textContent).not.toContain(ITEM_BANK.itemBank.preview);

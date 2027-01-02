@@ -96,6 +96,27 @@ impl From<provatia_kernel_client::UnmatchedKeyDescription> for UnmatchedKey {
     }
 }
 
+/// The entries that no answer reaches in the mapping of a response variable of
+/// an item.
+#[derive(Debug, Serialize, ToSchema)]
+pub(super) struct HiddenEntries {
+    /// The response variable.
+    #[schema(value_type = String)]
+    variable: QtiIdentifier,
+    /// The answer that each is for, in document order: an entry before it takes
+    /// every such answer, and gives other points.
+    keys: Vec<String>,
+}
+
+impl From<provatia_kernel_client::HiddenEntriesDescription> for HiddenEntries {
+    fn from(hidden: provatia_kernel_client::HiddenEntriesDescription) -> Self {
+        Self {
+            variable: hidden.variable,
+            keys: hidden.keys,
+        }
+    }
+}
+
 /// A material that an item declares for its candidates.
 #[derive(Debug, Serialize, ToSchema)]
 pub(super) struct CompanionMaterial {

@@ -1,9 +1,9 @@
 //! External scoring: a client with `results:score` supplies the values of
 //! outcomes that items of a result, or its test, declare externally scored,
 //! by a person (`human`) or another program (`externalMachine`), with the
-//! opaque identifier of who scored them; the responses of each item scored
-//! and the test's outcomes are processed again, and the result gains one
-//! revision, or none when a score is refused.
+//! opaque identifier of who scored them; the responses of each item scored,
+//! unless it is adaptive, and the test's outcomes are processed again, and the
+//! result gains one revision, or none when a score is refused.
 
 use std::borrow::Cow;
 use std::collections::BTreeSet;
@@ -122,7 +122,7 @@ impl SupplyScores {
     params(
         ("attempt" = AttemptId, Path, description = "The attempt"),
         ("Idempotency-Key" = Option<String>, Header, nullable = false, description = "Makes a repeated request act on nothing; see the API conventions"),
-        ("If-Match" = Option<String>, Header, nullable = false, description = "The `ETag` of the result as the client read it, from its `GET` or the answer to its last scores; without it, the scores are taken on any revision"),
+        ("If-Match" = Option<String>, Header, nullable = false, description = "The `etag` of the result as the client read it, alone, in a list, or in the answer to its last scores; without it, the scores are taken on any revision"),
     ),
     request_body(content = SupplyScores, content_type = "application/json"),
     responses(

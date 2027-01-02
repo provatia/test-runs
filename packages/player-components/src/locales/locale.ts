@@ -26,9 +26,17 @@ export interface QuestionNumbers {
  * card, as a noun: that of the toggle, and of the note in which the item
  * renderer presents the content of the card.
  */
-export type SupportStrings = Readonly<
+export interface SupportStrings extends Readonly<
   Record<ToggledSupport | "high-contrast", string>
->;
+> {
+  /** What a card says beside its content. */
+  readonly cards: {
+    readonly download: (file: string) => string;
+    readonly downloadFailed: (file: string) => string;
+    /** The label of a term, which the content marks with its own language. */
+    readonly glossary: (term: Node) => (string | Node)[];
+  };
+}
 
 /** The words of "Display", in which a candidate chooses size and colours. */
 export type DisplayStrings = typeof ENGLISH_DISPLAY;

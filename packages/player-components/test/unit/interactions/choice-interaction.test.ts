@@ -252,7 +252,8 @@ test("a third choice of an interaction of max-choices 2 stays unselected, and th
   expect(messages?.textContent).toBe("");
 });
 
-test("read-only, checkboxes refuse the pointer, touch, and the keyboard, keep the response, and are marked aria-readonly", async () => {
+/** player/accessibility#Options of a closed question */
+test("read-only, checkboxes refuse the pointer, touch, and the keyboard, keep the response, and are marked aria-readonly and aria-disabled", async () => {
   const responses = { RESPONSE: { list: { identifier: ["Mars"] } } };
   const { component, reported } = await placeInteraction(
     itemMarkup(PLANETS, MULTIPLE),
@@ -268,13 +269,17 @@ test("read-only, checkboxes refuse the pointer, touch, and the keyboard, keep th
   expect(inputs.map((input) => input.checked)).toEqual([true, false]);
   expect(component.response).toEqual(responses.RESPONSE);
   expect(reported).toEqual(new Map());
-  expect(inputs.map((input) => input.getAttribute("aria-readonly"))).toEqual([
-    "true",
-    "true",
-  ]);
+  for (const state of ["aria-readonly", "aria-disabled"]) {
+    expect(inputs.map((input) => input.getAttribute(state))).toEqual([
+      "true",
+      "true",
+    ]);
+  }
+  expect(inputs.some((input) => input.matches("[data-refused]"))).toBe(false);
 });
 
-test("read-only, radio buttons refuse the pointer, touch, and the keyboard, whose arrow keys move only the focus, and their group is read-only", async () => {
+/** player/accessibility#Options of a closed question */
+test("read-only, radio buttons refuse the pointer, touch, and the keyboard, whose arrow keys move only the focus, are marked aria-disabled, and their group is read-only", async () => {
   const responses = { RESPONSE: { base: { identifier: "Mars" } } };
   const { component, reported } = await placeInteraction(
     itemMarkup(PLANETS, RESPONSE_DECLARATION),
@@ -296,6 +301,9 @@ test("read-only, radio buttons refuse the pointer, touch, and the keyboard, whos
     description: "",
   });
   expect(hostReadOnly(component)).toBe("true");
+  expect(
+    [mars, venus].map((input) => input.getAttribute("aria-disabled")),
+  ).toEqual(["true", "true"]);
 });
 
 /**

@@ -11,6 +11,8 @@ import { NOTICE } from "@provatia/tokens/parts/notice";
 import { ignorePresses, ignoreSecondPress } from "@provatia/tokens/presses";
 import { css, html, nothing, type PropertyValues } from "lit";
 
+import { holdsRecordings } from "../accessibility/active-supports.js";
+import { ItemMedia } from "../content/item-media.js";
 import { childText, numberOf } from "../accessibility/pnp-document.js";
 import { valuesOf } from "../content/response-values.js";
 import { ResponseDelayedEvent, ResponseKeptEvent } from "../events.js";
@@ -32,14 +34,19 @@ import type {
 type Phase =
   /** It asks the browser for the microphone, and says what for. */
   | "asking"
-  /** The page gives it no microphone, or the content no time to speak. */
+  /**
+   * The page gives it no microphone, the browser records none, or the content
+   * gives no time to speak.
+   */
   | "impossible"
   /** The candidate or the browser refused the microphone. */
   | "refused"
-  /** The browser finds no microphone. */
+  /** The browser finds no microphone, or it went before the recording. */
   | "missing"
   /** It waits for the media of its item that starts by itself. */
   | "listening"
+  /** As `listening`, where the candidate plays that media. */
+  | "playFirst"
   | "preparing"
   | "recording"
   /** The recorder did not start, or nothing came from it or the microphone. */
@@ -93,6 +100,13 @@ const SLICE_MILLISECONDS = 1000;
  */
 const STOP_MILLISECONDS = 5000;
 
+/**
+ * How long the status that tells of a lost recording is in the page before it
+ * does: a screen reader says what changes in a status, and not what it holds
+ * as it comes. Chosen: too short to be noticed.
+ */
+const STATUS_MILLISECONDS = 100;
+
 /** How often a phase looks at its time or at the media, in milliseconds. */
 const TICK_MILLISECONDS = 250;
 
@@ -141,8 +155,8 @@ function fileName(type: string): string {
 
 /**
  * The recording interaction. Once the browser grants the microphone, and
- * the media interactions of its item that start by themselves have been
- * heard, or have stood still for `MAX_STILL_SECONDS`, it counts down the
+ * the media of its item that starts by itself has been heard, or has stood
+ * still for `MAX_STILL_SECONDS`, it counts down the
  * seconds of its `data-preparation-seconds`, then records for those of its
  * `data-response-seconds`, each multiplied by the time multiplier of the
  * candidate's PNP document, and reports the recording as its response, a
@@ -202,6 +216,10 @@ class ProvatiaRecordingInteraction
       .phase {
         margin: 0;
       }
+      .waiting {
+        /* Takes no room, and stays in the page for assistive technology. */
+        position: absolute;
+      }
       .phase[data-phase="recording"]::before {
         content: "";
         display: inline-block;
@@ -258,9 +276,13 @@ class ProvatiaRecordingInteraction
     id: async () =>
       (await import("../locales/recording-indonesian.js")).INDONESIAN_RECORDING,
   });
+  /** The media of the question. */
+  #around: ItemMedia | undefined;
   #phase: Phase = "asking";
-  /** Whether an earlier recording was lost, with its page or as it began. */
+  /** Whether an earlier recording was lost with its page, or held nothing. */
   #isLost = false;
+  /** Whether the status that tells so has been in the page before. */
+  #tellsLoss = false;
   /** The seconds of the phase counted down, as it began and as are left. */
   #counted = 0;
   #left = 0;
@@ -300,7 +322,8 @@ class ProvatiaRecordingInteraction
     this.secondsLeft = () => Infinity;
     this.state = undefined;
     this.status = "interacting";
-    this.#audio.addEventListener("ended", () => this.#silence());
+    // At its end, and as the attempt is to stand still.
+    this.#audio.addEventListener("pause", () => this.#silence());
   }
 
   get isRecording(): boolean {
@@ -320,20 +343,29 @@ class ProvatiaRecordingInteraction
     await this.#given;
   }
 
-  /** Stops recording, reports what was recorded, and frees the microphone. */
+  /**
+   * Stops recording, reports what was recorded, and frees the microphone; not
+   * where the question is only drawn anew, which keeps the component.
+   */
   async complete(): Promise<void> {
-    this.#stop("empty");
+    if (this.#around?.isRedrawn !== true) {
+      this.#stop("empty");
+    }
     await this.#given;
   }
 
   override connectedCallback(): void {
     super.connectedCallback();
-    // As after a break, which kept the component and took its frame.
+    this.#around = ItemMedia.around(this);
+    // As after a break, which took the component out of the page and kept it.
     this.requestUpdate();
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    if (this.#around?.isMoving === true) {
+      return;
+    }
     this.#asking = undefined;
     this.#stop();
     this.#silence();
@@ -348,10 +380,6 @@ class ProvatiaRecordingInteraction
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
-    if (changed.has("readOnly") && this.readOnly) {
-      // As the test is paused.
-      this.#silence();
-    }
     if (!this.hasUpdated) {
       if (valuesOf(this.response, "file").length > 0) {
         this.#phase = "recorded";
@@ -436,8 +464,16 @@ class ProvatiaRecordingInteraction
 
   /** What {@link #ask} does, while `isAsking` says that its answer counts. */
   async #askOnce(isAsking: () => boolean): Promise<void> {
-    // What the microphone is for is said before the browser asks.
+    // What the microphone is for is said before the browser asks, and that a
+    // recording was lost.
     await this.updateComplete;
+    if (this.#isLost && !this.#tellsLoss) {
+      await new Promise((resolve) => setTimeout(resolve, STATUS_MILLISECONDS));
+      this.#tellsLoss = true;
+      this.requestUpdate();
+      await this.updateComplete;
+    }
+    this.#tellsLoss = true;
     if (!isAsking()) {
       return;
     }
@@ -486,36 +522,21 @@ class ProvatiaRecordingInteraction
   }
 
   /**
-   * Where the media of the item that is still to be heard of itself stands,
-   * or `undefined` where none is.
-   */
-  get #awaited(): string | undefined {
-    const root = this.getRootNode() as Document | ShadowRoot;
-    const places = Array.from(
-      root.querySelectorAll("provatia-media-interaction"),
-      // One whose module still loads has not started its media.
-      (media) => (media.matches(":defined") ? media.awaitedAt : 0),
-    );
-    return places.some((place) => place !== undefined)
-      ? places.join()
-      : undefined;
-  }
-
-  /**
    * Starts the preparation, for a recording of `stream`, once the media of the
-   * item has been heard.
+   * item has been heard, or has stood still for {@link MAX_STILL_SECONDS}
+   * without waiting for the candidate to play it.
    */
   #listen(stream: MediaStream): void {
-    let heardTo = this.#awaited;
+    let heardTo = this.#around?.awaited;
     let stoodSince = performance.now();
     if (heardTo === undefined) {
       this.#prepare(stream);
       return;
     }
-    this.#show("listening");
+    this.#show(holdsRecordings(this.supports) ? "playFirst" : "listening");
     this.#tick(() => {
-      const reached = this.#awaited;
-      if (reached !== heardTo) {
+      const reached = this.#around?.awaited;
+      if (reached !== heardTo || this.#around?.isHeld === true) {
         heardTo = reached;
         stoodSince = performance.now();
       }
@@ -534,7 +555,7 @@ class ProvatiaRecordingInteraction
    * says so; a recorder whose microphone is gone stops by itself.
    */
   #lose(): void {
-    if (this.#phase === "listening" || this.#phase === "preparing") {
+    if (["listening", "playFirst", "preparing"].includes(this.#phase)) {
       this.#end("missing");
     }
   }
@@ -800,6 +821,7 @@ class ProvatiaRecordingInteraction
         return strings[phase](this.#counted);
       case "asking":
       case "listening":
+      case "playFirst":
         return strings[
           this.#seconds("data-preparation-seconds") === 0
             ? (`${phase}Unprepared` as const)
@@ -824,15 +846,22 @@ class ProvatiaRecordingInteraction
       phase === "refused" || phase === "missing" || phase === "empty";
     const isError = mayAskAgain || phase === "impossible" || this.#isUnplayed;
     const isCounted = phase === "preparing" || phase === "recording";
+    const isLossTold =
+      this.#isLost &&
+      this.#tellsLoss &&
+      phase !== "recorded" &&
+      phase !== "unrecorded";
     return html`${this.promptTemplate()}
       <div part="recording" class="recording" lang=${locale.language}>
-        ${
-          this.#isLost && phase !== "recorded" && phase !== "unrecorded"
-            ? html`<p class="notice provatia-notice">
-                <bdi>${strings.lost}</bdi>
-              </p>`
-            : nothing
-        }
+        <div class=${isLossTold ? nothing : "waiting"} role="status">
+          ${
+            isLossTold
+              ? html`<p class="notice provatia-notice">
+                  <bdi>${strings.lost}</bdi>
+                </p>`
+              : nothing
+          }
+        </div>
         <p
           class=${`phase ${isError ? "provatia-notice" : ""}`}
           data-tone=${isError ? "error" : nothing}

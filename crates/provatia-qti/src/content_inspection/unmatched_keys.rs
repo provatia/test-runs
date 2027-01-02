@@ -90,6 +90,34 @@ impl AssessmentItem {
             .collect()
     }
 
+    /// The options and pairs that a correct response of the item names, or an
+    /// entry of a mapping that gives points, and that a candidate who was given
+    /// `given`, another version of it, cannot choose, unless the scoring of
+    /// that one names them too. What only a rule of response processing names
+    /// is not found.
+    #[must_use]
+    pub fn options_missing_in(&self, given: &AssessmentItem) -> BTreeSet<String> {
+        let scored = AssessmentItem {
+            response_declarations: self.response_declarations.clone(),
+            template_processing: self.template_processing.clone(),
+            ..given.clone()
+        };
+        let unmatched = |item: &AssessmentItem| {
+            let keys = item.unmatched_keys().into_iter();
+            let named = keys.flat_map(|key| {
+                let UnmatchedKey {
+                    variable, values, ..
+                } = key;
+                values
+                    .into_iter()
+                    .map(move |value| (variable.clone(), value))
+            });
+            named.collect::<BTreeSet<_>>()
+        };
+        let missing = &unmatched(&scored) - &unmatched(given);
+        missing.into_iter().map(|(_, value)| value).collect()
+    }
+
     /// Whether the item can be seen to give every response no points: a
     /// standard response processing template scores it, and compares its
     /// response with one that no candidate can give, or gives the right one
@@ -184,6 +212,12 @@ impl<'i> Offer<'i> {
             Some(pairs) => pair(value).is_some_and(|pair| pairs.made_of(pair).is_some()),
             None => ends(value).all(|end| self.names.contains(end)),
         }
+    }
+
+    /// Whether an answer may hold more than one option. Of pairs, it does not
+    /// say, since not every two go together.
+    pub(super) fn takes_several_options(&self) -> bool {
+        self.pairs.is_none() && self.most > 1
     }
 
     /// Whether each value that a candidate can give is one of `values`. Pairs

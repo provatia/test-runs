@@ -52,11 +52,14 @@ COPY scripts/generate-api-types.ts scripts/
 COPY scripts/bundles scripts/bundles
 COPY packages packages
 # In one command, since pnpm leaves the Node.js that package.json names in the
-# cache and links it from there. The root brings that and TypeScript.
+# cache and links it from there. The root brings that and TypeScript. A file
+# that a bundle takes as it is keeps its mode, by which the images' user could
+# not read it from a checkout made with a umask of 077.
 RUN --mount=type=cache,target=/var/cache/pnpm \
     pnpm install --frozen-lockfile --store-dir /var/cache/pnpm \
       --filter provatia --filter './packages/*' \
-    && pnpm build
+    && pnpm build \
+    && chmod -R go+rX packages/*/dist
 
 FROM scratch AS kernel
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt

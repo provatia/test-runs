@@ -19,6 +19,7 @@ use uuid::Uuid;
 use crate::cohort_scores::standardised;
 use crate::instance::{Answer, sealing_key, wait_for_locks};
 use crate::release_at_completion::started;
+use crate::rescoring::{rescored_events, wrong_by_the_key};
 use crate::score_reports::{issued, taken_and_ended, with_reports};
 use crate::support::{
     Published, end, essay_package, essays_written, hold_next_page, open_window, within,
@@ -164,6 +165,39 @@ async fn an_attempt_ends_as_its_entry_is_moved() {
     .await;
 
     moving.commit().await.expect("the move commits");
+}
+
+/// Two candidates of a closed examination keep a result after all at once,
+/// each of which releases it, and so changes the examination.
+#[tokio::test]
+async fn a_result_is_kept_after_all_as_another_of_its_examination_is() {
+    let kernel_url = provatia_kernel_testing::kernel_url();
+    let (rescored, entry_token, attempt) = wrong_by_the_key(kernel_url.as_str()).await;
+    let published = &rescored.published;
+    published.final_results(1).await;
+    let cancelled = published.choose(&entry_token, &attempt, "cancelled").await;
+    assert_eq!(cancelled.status(), StatusCode::OK, "{}", cancelled.text());
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    rescored.correct_in_the_kernel().await;
+    within(QUEUE_DEADLINE, async || {
+        !rescored_events(published).await.is_empty()
+    })
+    .await;
+    let (_, entry_token) = published.entered(published.codes[0].0).await;
+    let mut other = impatient(published).await;
+    run(&mut other, "SELECT FROM examinations FOR SHARE").await;
+
+    let (kept, ()) = tokio::join!(published.choose(&entry_token, &attempt, "kept"), async {
+        wait_for_locks(&published.instance.database.pool, 1).await;
+        run(
+            &mut other,
+            "UPDATE examinations SET last_released_at = now()",
+        )
+        .await;
+        other.commit().await.expect("the other is kept");
+    });
+
+    assert_eq!(kept.status(), StatusCode::OK, "{}", kept.text());
 }
 
 /// The candidate keeps the result of an earlier attempt as a staff member

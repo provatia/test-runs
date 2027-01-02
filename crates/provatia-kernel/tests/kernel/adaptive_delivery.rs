@@ -16,7 +16,9 @@ use crate::support::adaptive::{
     awaiting_second_stage_of, presented, queued_end_sessions, stages_received, two_stages,
 };
 use crate::support::documents::item_ref;
-use crate::support::{SCOPES, Tenant, WAIT_SECONDS, end_now, intervene, poll, reads_attempt_state};
+use crate::support::{
+    SCOPES, Tenant, WAIT_SECONDS, choice, end_now, intervene, poll, reads_attempt_state,
+};
 
 /// kernel/adaptive-delivery#Next stage from the engine
 /// kernel/candidate-session#Adaptive section in a linear part
@@ -344,6 +346,10 @@ async fn an_attempt_suspended_while_it_awaits_a_stage_continues_at_the_stage_onc
         (&waiting["state"], &waiting["awaiting_stage"]),
         (&json!("suspended"), &json!(true))
     );
+    let late = attempt
+        .save_responses("Q1", "late", 2, &choice("ChoiceB"))
+        .await;
+    assert_eq!(late.code(), "attempt_suspended", "{}", late.text());
     let version = waiting["version"].as_i64().expect("a version");
     engine.release(Operation::SubmitResults);
     let arrived = attempt.follow(Some(version), WAIT_SECONDS).await;

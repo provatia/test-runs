@@ -18,6 +18,7 @@ use super::documents::Measure;
 use super::item_summary::ItemSummary;
 #[cfg(doc)]
 use super::objects::Hold;
+use super::presented::{Presented, corrects};
 use super::roots::{self, PathHolder};
 use super::{Location, modules, referrers, topics};
 use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Invalid};
@@ -30,7 +31,7 @@ use crate::tenancy::scope::Scope;
 /// number.
 #[derive(Debug, Deserialize)]
 pub(crate) struct VersionPath {
-    content: String,
+    pub(super) content: String,
     version: String,
 }
 
@@ -42,7 +43,7 @@ pub(crate) struct VersionPath {
     summary = "Retrieve a version of a content object",
     description = "The version's QTI document, byte for byte as it was submitted, through the API or in a package, \
                    but for the rules of a response processing template of the package, which stand in the \
-                   place of the reference to it.",
+                   place of the reference to it, and for the prefix an import puts before the identifier.",
     params(
         ("content" = ContentId, Path, description = "The content object"),
         ("version" = u32, Path, minimum = 1, description = "The version's number, counted from 1")
@@ -211,6 +212,8 @@ pub(super) struct NewVersion<'d> {
     /// The document as submitted, but for the rules of a template of its
     /// package, which stand in the place of the reference to it.
     pub(super) document: &'d str,
+    /// What the document presents ([`super::presented`]).
+    pub(super) presented: Presented,
     /// What the document takes.
     pub(super) measure: Measure,
     /// The paths within its root that it refers to other content by, unless
@@ -375,6 +378,7 @@ pub(super) async fn insert_versions(
     let mut paths = Vec::with_capacity(versions.len());
     let mut titles = Vec::with_capacity(versions.len());
     let mut documents = Vec::with_capacity(versions.len());
+    let mut presented = Vec::with_capacity(versions.len());
     let mut memory = Vec::with_capacity(versions.len());
     let mut text_bytes = Vec::with_capacity(versions.len());
     let mut scorers = Vec::with_capacity(versions.len());
@@ -388,6 +392,7 @@ pub(super) async fn insert_versions(
         titles.push(version.new.title);
         let item = version.new.item.as_ref();
         documents.push(version.new.document);
+        presented.push(Jsonb(&version.new.presented));
         let measure = version.new.measure;
         memory.push(i64::try_from(measure.memory).unwrap_or(i64::MAX));
         text_bytes.push(i64::try_from(measure.text_bytes).unwrap_or(i64::MAX));
@@ -399,14 +404,15 @@ pub(super) async fn insert_versions(
     sqlx::query(
         "INSERT INTO content_versions
              (tenant_id, root_id, content_id, version, path, title, document, memory, external_scored,
-              key_fault, companion_materials, imported, text_bytes)
+              key_fault, companion_materials, imported, text_bytes, presented)
          SELECT $1, $2, version.content_id, version.version, version.path, version.title, version.document,
                 version.memory, string_to_array(version.scorers, E'\\x1f'), version.key_fault,
-                string_to_array(version.materials, E'\\x1f'), version.imported, version.text_bytes
+                string_to_array(version.materials, E'\\x1f'), version.imported, version.text_bytes,
+                version.presented
          FROM unnest($3::uuid[], $4::integer[], $5::text[], $6::text[], $7::text[], $8::bigint[], $9::text[],
-                     $10::text[], $11::text[], $12::boolean[], $13::bigint[])
+                     $10::text[], $11::text[], $12::boolean[], $13::bigint[], $14::jsonb[])
               AS version (content_id, version, path, title, document, memory, scorers, key_fault, materials,
-                          imported, text_bytes)",
+                          imported, text_bytes, presented)",
     )
     .bind(tenant.uuid())
     .bind(root.uuid())
@@ -421,6 +427,7 @@ pub(super) async fn insert_versions(
     .bind(&materials)
     .bind(&imported)
     .bind(&text_bytes)
+    .bind(&presented)
     .execute(&mut **transaction)
     .await?;
     referrers::replace(transaction, tenant, root, versions).await
@@ -500,61 +507,100 @@ pub(super) async fn load_located(
     .await
 }
 
-/// Where each of `versions`, a content object and the number of its version,
-/// was stored, with that number, in their order, if its document's bytes have
-/// the SHA-256 digest beside it, and `None` for any other.
+/// A content object and the number of its version, with the SHA-256 digest of
+/// the bytes that its document may have, and what it may present.
+pub(super) type SupposedVersion<'p> = ((Uuid, i32), Vec<u8>, &'p Presented);
+
+/// Where each of `versions` that is as supposed was stored, with its number, and
+/// `None` for any other, in their order.
 pub(super) async fn list_of_text(
     transaction: &mut Transaction,
-    versions: &[((Uuid, i32), Vec<u8>)],
+    versions: &[SupposedVersion<'_>],
 ) -> Result<Vec<Option<(i32, Location)>>, sqlx::Error> {
-    let ids: Vec<Uuid> = versions.iter().map(|((id, _), _)| *id).collect();
-    let numbers: Vec<i32> = versions.iter().map(|((_, version), _)| *version).collect();
-    let digests: Vec<&[u8]> = versions.iter().map(|(_, digest)| &**digest).collect();
+    let ids: Vec<Uuid> = versions.iter().map(|((id, _), _, _)| *id).collect();
+    let numbers: Vec<i32> = versions
+        .iter()
+        .map(|((_, version), _, _)| *version)
+        .collect();
+    let digests: Vec<&[u8]> = versions.iter().map(|(_, digest, _)| &**digest).collect();
+    let presented: Vec<Jsonb<&Presented>> = versions
+        .iter()
+        .map(|(_, _, presented)| Jsonb(*presented))
+        .collect();
     let rows: Vec<(Option<i32>, Option<Uuid>, Option<String>)> = sqlx::query_as(
         "SELECT v.version, v.root_id, v.path
-         FROM unnest($1::uuid[], $2::integer[], $3::bytea[])
-              WITH ORDINALITY AS wanted (id, version, digest, position)
+         FROM unnest($1::uuid[], $2::integer[], $3::bytea[], $4::jsonb[])
+              WITH ORDINALITY AS wanted (id, version, digest, presented, position)
          LEFT JOIN content_versions v ON v.content_id = wanted.id AND v.version = wanted.version
+              AND v.presented = wanted.presented
               AND sha256(convert_to(v.document, 'UTF8')) = wanted.digest
          ORDER BY wanted.position",
     )
     .bind(&ids)
     .bind(&numbers)
     .bind(&digests)
+    .bind(&presented)
     .fetch_all(&mut **transaction)
     .await?;
     Ok(rows.into_iter().map(located).collect())
 }
 
 /// Each content object of which the import that created `root` stored a
-/// version with the document of an earlier one that another had replaced, by
-/// path, with the number of the latest such.
+/// version that brings an earlier one back ([`restored`]), by path, with the
+/// number of that one.
 pub(super) async fn list_restored(
     transaction: &mut Transaction,
     root: RootId,
 ) -> Result<Vec<(ContentId, i32)>, sqlx::Error> {
-    let restored: Vec<(ContentKind, Uuid, i32)> = sqlx::query_as(
-        "SELECT o.kind, v.content_id, earlier.version
-         FROM content_versions v
-         JOIN content_objects o USING (tenant_id, content_id)
-         JOIN content_versions replaced ON replaced.tenant_id = v.tenant_id
-              AND replaced.content_id = v.content_id AND replaced.version = v.version - 1
-              AND replaced.document <> v.document
-         JOIN LATERAL (
-             SELECT version FROM content_versions
-             WHERE tenant_id = v.tenant_id AND content_id = v.content_id
-               AND version < v.version AND document = v.document
-             ORDER BY version DESC LIMIT 1
-         ) earlier ON true
+    let stored: Vec<(ContentKind, Uuid, i32)> = sqlx::query_as(
+        "SELECT o.kind, v.content_id, v.version
+         FROM content_versions v JOIN content_objects o USING (tenant_id, content_id)
          WHERE v.root_id = $1 AND v.imported ORDER BY v.path",
     )
     .bind(root.uuid())
     .fetch_all(&mut **transaction)
     .await?;
-    let restored = restored.into_iter();
-    Ok(restored
-        .map(|(kind, uuid, version)| (ContentId { kind, uuid }, version))
-        .collect())
+    let versions: Vec<(Uuid, i32)> = stored.iter().map(|it| (it.1, it.2)).collect();
+    let alike = list_alike(transaction, &versions).await?;
+    let restored = stored.into_iter().filter_map(|(kind, uuid, version)| {
+        let restored = restored(alike.get(&(uuid, version))?, version - 1)?;
+        Some((ContentId { kind, uuid }, restored))
+    });
+    Ok(restored.collect())
+}
+
+/// By each of `versions`, content objects each with a number, every version
+/// of the object that it does not correct: itself, and those that have its
+/// document and present the same.
+pub(crate) async fn list_alike(
+    transaction: &mut Transaction,
+    versions: &[(Uuid, i32)],
+) -> Result<BTreeMap<(Uuid, i32), BTreeSet<i32>>, sqlx::Error> {
+    let (ids, numbers): (Vec<Uuid>, Vec<i32>) = versions.iter().copied().unzip();
+    let found: Vec<(Uuid, i32, i32)> = sqlx::query_as(concat!(
+        "SELECT later.content_id, later.version, alike.version
+         FROM unnest($1::uuid[], $2::integer[]) AS wanted (content_id, version)
+         JOIN content_versions later USING (content_id, version)
+         JOIN content_versions alike ON alike.content_id = later.content_id AND NOT ",
+        corrects!("later", "alike")
+    ))
+    .bind(&ids)
+    .bind(&numbers)
+    .fetch_all(&mut **transaction)
+    .await?;
+    let mut alike: BTreeMap<_, BTreeSet<i32>> = BTreeMap::new();
+    for (id, version, of) in found {
+        alike.entry((id, version)).or_default().insert(of);
+    }
+    Ok(alike)
+}
+
+/// The latest version before `in_force` that a later one brings back, given in
+/// `alike` those that [`list_alike`] finds for it; none where `in_force` itself
+/// is among these.
+pub(crate) fn restored(alike: &BTreeSet<i32>, in_force: i32) -> Option<i32> {
+    let earlier = alike.range(..in_force).next_back().copied();
+    earlier.filter(|_| !alike.contains(&in_force))
 }
 
 /// The numbers of the versions of the content object `id`, in order.
@@ -612,14 +658,58 @@ pub(super) async fn list_by_paths(
          FROM unnest($1::uuid[], $2::text[]) AS named (root_id, path)
          JOIN root_paths p USING (root_id, path)
          JOIN content_objects o ON o.tenant_id = p.tenant_id AND o.content_id = p.content_id
+         -- Found once for each path: the row-level security has a comparison
+         -- with the expression itself find it for each version of the object.
+         CROSS JOIN LATERAL (SELECT ",
+        held_version!(),
+        " AS version OFFSET 0) held
          JOIN content_versions v ON v.tenant_id = p.tenant_id AND v.content_id = p.content_id
-              AND v.version = ",
-        held_version!()
+              AND v.version = held.version"
     ))
     .bind(&roots)
     .bind(&paths)
     .fetch_all(&mut **transaction)
     .await
+}
+
+/// Those of `versions`, versions of content objects each named by the object
+/// and the number of its version, that the tenant has, each with its title, in
+/// order of it.
+pub(crate) async fn list_titles(
+    transaction: &mut Transaction,
+    versions: &[(Uuid, i32)],
+) -> Result<Vec<(Uuid, i32, String)>, sqlx::Error> {
+    let (ids, numbers): (Vec<Uuid>, Vec<i32>) = versions.iter().copied().unzip();
+    sqlx::query_as(
+        "SELECT v.content_id, v.version, v.title FROM content_versions v
+         JOIN unnest($1::uuid[], $2::integer[]) AS wanted (content_id, version) USING (content_id, version)
+         ORDER BY v.title, v.content_id",
+    )
+    .bind(&ids)
+    .bind(&numbers)
+    .fetch_all(&mut **transaction)
+    .await
+}
+
+/// What each of `versions`, versions of content objects each named by the
+/// object and the number of its version, presents, those the tenant has.
+pub(crate) async fn list_presented(
+    transaction: &mut Transaction,
+    versions: &[(Uuid, i32)],
+) -> Result<BTreeMap<(Uuid, i32), Presented>, sqlx::Error> {
+    let (ids, numbers): (Vec<Uuid>, Vec<i32>) = versions.iter().copied().unzip();
+    let presented: Vec<(Uuid, i32, Jsonb<Presented>)> = sqlx::query_as(
+        "SELECT v.content_id, v.version, v.presented FROM content_versions v
+         JOIN unnest($1::uuid[], $2::integer[]) AS wanted (content_id, version) USING (content_id, version)",
+    )
+    .bind(&ids)
+    .bind(&numbers)
+    .fetch_all(&mut **transaction)
+    .await?;
+    let presented = presented.into_iter();
+    Ok(presented
+        .map(|(id, version, Jsonb(presented))| ((id, version), presented))
+        .collect())
 }
 
 /// The document of each of `versions`, versions of content objects each

@@ -1,14 +1,16 @@
 //! Changes made on the resource as it was read: the `ETag` of a `GET` and
-//! of a `PATCH`, and the `If-Match` every `PATCH` needs.
+//! of a `PATCH`, the `If-Match` every `PATCH` needs, and that of a deletion.
 
 use provatia_platform::access::Role;
-use reqwest::StatusCode;
-use reqwest::header::ETAG;
+use provatia_platform::examinations::entries;
+use reqwest::header::{ETAG, IF_MATCH};
+use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
+use crate::entries::records;
 use crate::examinations::draft;
-use crate::instance::{Answer, Instance};
-use crate::support::{KERNEL, published_entries};
+use crate::instance::{Answer, Instance, SendChecked, wait_for_locks};
+use crate::support::{KERNEL, published_entries, signed_in, transaction_of_the_organization};
 
 /// The code of the problem `answer` holds.
 fn code(answer: &Answer) -> Value {
@@ -141,4 +143,119 @@ async fn the_tag_of_a_change_is_that_of_the_resource_read_after_it() {
     );
     assert_eq!(again.status(), StatusCode::OK, "{}", again.text());
     assert_ne!(after, tag(&again));
+}
+
+/// The answer to the deletion of `path` on what a `GET` of it was tagged
+/// `read` with.
+async fn delete_on(instance: &Instance, path: &str, session: &str, read: &str) -> Answer {
+    let request = instance.with_session(Method::DELETE, path, session);
+    request.header(IF_MATCH, read).send_checked().await
+}
+
+/// platform/examinations#Examination published and closed since it was read
+/// platform/examinations#Draft changed as it is deleted
+#[tokio::test]
+async fn an_examination_is_deleted_as_its_client_read_it_or_not_at_all() {
+    let (instance, session) = signed_in(&[Role::Administrator]).await;
+    let pool = &instance.database.pool;
+    let path = format!("/v1/examinations/{}", draft(&instance, &session).await);
+    let read = async || instance.tag_of(&path, &session).await.expect("a tag");
+    let deleted_as_changed = async |title: &str| {
+        let as_read = read().await;
+        let mut held = pool.begin().await.expect("a transaction");
+        sqlx::query("UPDATE examinations SET title = $1")
+            .bind(title)
+            .execute(&mut *held)
+            .await
+            .expect("a colleague's change");
+        let deletion = delete_on(&instance, &path, &session, &as_read);
+        let (deleted, ()) = tokio::join!(deletion, async {
+            wait_for_locks(pool, 1).await;
+            held.commit().await.expect("the change is made");
+        });
+        deleted
+    };
+
+    let changed = deleted_as_changed("Algebra 2").await;
+    let changed_draft = read().await;
+    // A close asks a kernel, which this suite runs without.
+    sqlx::query(
+        "UPDATE examinations SET state = 'closed', closed_at = now(), delivery_id = 'dlv_1'",
+    )
+    .execute(pool)
+    .await
+    .expect("the examination closed");
+    let closed = delete_on(&instance, &path, &session, &changed_draft).await;
+    let changed_since = deleted_as_changed("Algebra 3").await;
+
+    for refused in [changed, closed, changed_since] {
+        assert_eq!(refused.status(), StatusCode::PRECONDITION_FAILED);
+        assert_eq!(code(&refused), "precondition_failed");
+    }
+    let kept: Value = instance.get(&path, &session).await.json();
+    assert_eq!(kept["title"], "Algebra 3");
+}
+
+/// platform/examinations#Result released since it was read
+#[tokio::test]
+async fn an_examination_is_not_deleted_once_a_result_was_released_since_it_was_read() {
+    let (instance, organization, examination, entered) = published_entries(KERNEL, 2).await;
+    let session = instance
+        .staff_session(organization, "dewi@example.org", &[Role::Administrator])
+        .await;
+    let path = format!("/v1/examinations/{examination}");
+    // A close asks a kernel, which this suite runs without.
+    sqlx::query("UPDATE examinations SET state = 'closed', closed_at = now()")
+        .execute(&instance.database.pool)
+        .await
+        .expect("the examination closed");
+    let read = async || instance.tag_of(&path, &session).await.expect("a tag");
+    let unreleased = read().await;
+    let mut tags = vec![unreleased.clone(), read().await];
+    for (entry, _) in &entered {
+        let (mut transaction, _) = transaction_of_the_organization(&instance).await;
+        entries::update_released(&mut transaction, &[*entry], None)
+            .await
+            .expect("a colleague's release");
+        transaction.commit().await.expect("the release is made");
+        tags.push(read().await);
+    }
+
+    let refused = delete_on(&instance, &path, &session, &unreleased).await;
+
+    assert_eq!(refused.status(), StatusCode::PRECONDITION_FAILED);
+    assert_eq!(code(&refused), "precondition_failed");
+    assert_eq!(tags[0], tags[1]);
+    assert_ne!(tags[1], tags[2]);
+    assert_ne!(tags[2], tags[3]);
+    let title = json!({ "title": "Algebra 2" });
+    let changed = instance
+        .patch_tagged(&path, &session, Some(&tags[3]), &title)
+        .await;
+    assert_eq!(tag(&changed), read().await);
+}
+
+/// platform/entries#Entry changed since it was read
+#[tokio::test]
+async fn an_entry_is_deleted_as_its_client_read_it_or_not_at_all() {
+    let (instance, session) = signed_in(&[Role::Invigilator]).await;
+    let examination = draft(&instance, &session).await;
+    let entries = format!("/v1/examinations/{examination}/entries");
+    let entered = json!({ "candidate_records": records(&instance, &session, 1).await });
+    let entered = instance.post(&entries, &session, &entered).await;
+    let entry = &entered.json::<Value>()["added"][0]["id"];
+    let path = format!("{entries}/{}", entry.as_str().expect("an entry"));
+    let read = async || instance.tag_of(&path, &session).await.expect("a tag");
+    let before = read().await;
+    let given = json!({ "room": "Lab 2" });
+    instance.patch(&path, &session, &given).await;
+
+    let refused = delete_on(&instance, &path, &session, &before).await;
+    let kept = instance.read(&path, &session).await;
+    let deleted = delete_on(&instance, &path, &session, &read().await).await;
+
+    assert_eq!(refused.status(), StatusCode::PRECONDITION_FAILED);
+    assert_eq!(code(&refused), "precondition_failed");
+    assert_eq!(kept["room"], "Lab 2");
+    assert_eq!(deleted.status(), StatusCode::NO_CONTENT);
 }

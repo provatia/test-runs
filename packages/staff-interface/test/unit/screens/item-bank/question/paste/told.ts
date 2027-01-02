@@ -42,7 +42,9 @@ function answersOf({ question, unclear = "" }: Asking): readonly string[] {
  */
 export function told(block: Block): string {
   if (block.kind === "unread") {
-    return `unread: ${block.start}`;
+    return block.lacksHeadings === true
+      ? "without headings"
+      : `unread: ${block.start}`;
   }
   const { text, guide, explanation } = block.question;
   return [
@@ -64,6 +66,8 @@ const MARKS = {
   picture: "[picture]",
   formula: "[formula]",
   table: "[table]",
+  strike: "strike",
+  color: "colour",
 };
 
 /** What a program puts on the clipboard beside its HTML. */

@@ -70,7 +70,7 @@ In a delivery that states `break_seconds`, the kernel SHALL resume an attempt on
 - **THEN** the kernel returns the file, as of an attempt in progress
 
 ### Requirement: Break and a client's intervention
-A client's resumption SHALL end a break. A client's suspension of an attempt on a break SHALL end the break and leave the attempt suspended by the client, the time from then on counting as no break. A termination SHALL complete the attempt with the responses recorded.
+A client's resumption SHALL end a break. A client's suspension of an attempt on a break SHALL take the break over and leave the attempt suspended by the client, the time from then on counting as no break; the attempt SHALL say so until a resumption, which ends that break too, except as "Break given back after a suspension" states. A termination SHALL complete the attempt with the responses recorded.
 
 #### Scenario: Suspended during a break
 - **WHEN** a client suspends an attempt 2 minutes into a break, resumes it 10 minutes later, and the delivery states `break_seconds` 600
@@ -79,6 +79,21 @@ A client's resumption SHALL end a break. A client's suspension of an attempt on 
 #### Scenario: Break ended by a client
 - **WHEN** a client resumes an attempt on a break
 - **THEN** the attempt is in progress, and its time runs
+
+### Requirement: Break given back after a suspension
+A client's resumption MAY say that the break goes on. It SHALL then give back a break that a suspension took over, with the time of breaks that was left at the suspension, until the candidate returns or the limit ends it; SHALL be refused with 409 and the code `attempt_not_suspended` for an attempt on a break; and SHALL resume any other.
+
+#### Scenario: Break given back after a suspension
+- **WHEN** a client suspends an attempt 2 minutes into a break, says 10 minutes later that the break goes on, and another request says so again, the delivery stating `break_seconds` 600
+- **THEN** the candidate is on that break, with 480 seconds of breaks left and the time of the test they had when it started, and the second request is refused
+
+#### Scenario: Break given back that reaches its limit
+- **WHEN** the candidate does not return from a break given back with 480 seconds left
+- **THEN** the attempt is in progress 480 seconds later, and its time runs from then on
+
+#### Scenario: End of the delivery while a client holds a break
+- **WHEN** a client suspends an attempt on a break, and the delivery ends before it resumes the attempt
+- **THEN** the attempt is completed at that end
 
 ### Requirement: Break and the clocks
 A break SHALL stop the time of every timed unit and move the close of a scheduled test part as any suspension does (`specs/kernel/candidate-session` "Kernel-enforced time" and "Test part closed later for lost or granted time"), and SHALL NOT move the delivery's `ends_at`, at which the attempt is completed.
@@ -92,7 +107,7 @@ A break SHALL stop the time of every timed unit and move the close of a schedule
 - **THEN** the attempt is completed at 12:30:00 with the 12 responses, and the state read at 12:25:00 said that 300 seconds were left until the end
 
 ### Requirement: Break repeated or at once with another request
-A request for a break SHALL carry an identifier. One repeated with it, one sent during a break, a return that names an earlier break, and a return to an attempt in progress SHALL change nothing and answer with the attempt's state. A save sent at the moment of a break SHALL be recorded or refused as at any suspension (`specs/kernel/attempts` "Concurrent interventions").
+A request for a break SHALL carry an identifier. One repeated with it, one sent during a break, a return that names an earlier break, and a return to an attempt in progress SHALL change nothing and answer with the attempt's state. A save sent at the moment of a break SHALL be recorded, or refused with the code `attempt_suspended`.
 
 #### Scenario: Break asked for twice
 - **WHEN** a candidate's request for a break is sent again because its answer was lost
@@ -111,7 +126,7 @@ A request for a break SHALL carry an identifier. One repeated with it, one sent 
 - **THEN** the attempt is in progress, and the trail holds one resumption
 
 ### Requirement: Breaks recorded
-The kernel SHALL record the start and the end of a break in the activity trail, and in the events `attempt.suspended` and `attempt.resumed`, with the reason `break` and what started or ended it as the actor: the candidate, a client, or the kernel at the limit. The result of an attempt SHALL NOT say that its candidate was granted or took a break, except by the PNP document it returns to a client.
+The kernel SHALL record the start and the end of a break in the activity trail, and in the events `attempt.suspended` and `attempt.resumed`, with the reason `break` and what started or ended it as the actor: the candidate, a client, or the kernel at the limit. It SHALL record a break given back as another, which the client started. The result of an attempt SHALL NOT say that its candidate was granted or took a break, except by the PNP document it returns to a client.
 
 #### Scenario: Break that reached its limit
 - **WHEN** a candidate starts a break that the limit ends

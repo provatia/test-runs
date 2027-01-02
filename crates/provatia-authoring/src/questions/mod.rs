@@ -32,7 +32,7 @@ mod reading;
 mod scoring;
 mod tree;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use provatia_qti::{AssessmentItem, Identifier, Language};
 use serde::Serialize;
@@ -257,6 +257,22 @@ impl Question {
         tree::written(&self.item(identifier), |document| {
             AssessmentItem::read(document).map(|item| item.to_xml())
         })
+    }
+
+    /// The question with each file that it names as a key of `renamed` named as
+    /// the value beside it.
+    ///
+    /// # Errors
+    ///
+    /// As [`Question::read`], of a question that it could not read before.
+    pub fn with_files(self, renamed: &BTreeMap<String, String>) -> Result<Self, Vec<Obstacle>> {
+        if renamed.is_empty() {
+            return Ok(self);
+        }
+        let document = self.document(&Identifier::from_static("question"));
+        let mut item = AssessmentItem::read(&document).map_err(|error| vec![error.into()])?;
+        item.rewrite_asset_references(tree::renamed(renamed));
+        Self::read(&item.to_xml())
     }
 
     /// The help that its texts name.

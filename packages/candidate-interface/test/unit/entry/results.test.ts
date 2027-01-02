@@ -160,7 +160,13 @@ test("the access code of an entry whose result was released as its last attempt 
 test("a rank still to be computed is asked for again until it comes, four times at most, also after a review, and never while a mark is awaited", async () => {
   const readable = { ...CLOSED, results_readable: true };
   const read = { ...RESULTS, rank_to_come: true };
-  const rank = { rank: 3, ranked: 812, attempt: "att_1" };
+  const rank = {
+    rank: 3,
+    ranked: 812,
+    attempt: "att_1",
+    final: false,
+    to_rank: 4,
+  };
   const ranked = { ...read, rank, rank_to_come: false };
   const shown = async (...answers: readonly CandidateResults[]) => {
     const { flow, endpoints, views } = tab();
