@@ -83,6 +83,10 @@ CREATE TABLE content_versions (
     path       text    NOT NULL,
     title      text    NOT NULL,
     document   text    NOT NULL,
+    -- What the document presents beside its text, as the root held it when the
+    -- version was stored: the digest of each file that it names, with those
+    -- that the file loads, and the stimuli that it refers to.
+    presented  jsonb   NOT NULL,
     -- The memory that the document takes once read, in bytes: a test takes
     -- that of each version it pins with its own.
     memory     bigint  NOT NULL CHECK (memory > 0),
@@ -153,9 +157,9 @@ CREATE INDEX assets_object ON assets (tenant_id, digest, object_id);
 -- What each path of a root holds: one content object or one asset, so a
 -- reference by relative path within the root resolves to one thing. A path
 -- holds the versions of a content object stored at it, or the one version of
--- an item or a section placed at it, which another root stores, or the version
--- that an import found its document to be already, which another root stores
--- too, until one is stored at the path.
+-- an item or a section placed at it, which another root stores, or, until one
+-- is stored at the path, the versions stored where another root stores the one
+-- that an import found its document to be already.
 CREATE TABLE root_paths (
     tenant_id      uuid    NOT NULL,
     root_id        uuid    NOT NULL,

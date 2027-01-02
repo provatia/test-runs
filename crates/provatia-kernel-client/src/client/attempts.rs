@@ -10,8 +10,8 @@ use crate::lists::Page;
 use crate::messages::{
     Attempt, AttemptId, AttemptReviewPolicy, AttemptState, CandidateSessionToken,
     ClientSuspensionReason, DeliveryId, EraseCandidate, Erasure, GrantTime,
-    IssueCandidateSessionToken, ReviewPolicy, StartAttempt, StartedAttempt, SuspendAttempt,
-    TrailEntry,
+    IssueCandidateSessionToken, ResumeAttempt, ReviewPolicy, StartAttempt, StartedAttempt,
+    SuspendAttempt, TrailEntry,
 };
 
 /// Whether the candidate session tokens issued earlier for an attempt stay
@@ -162,8 +162,10 @@ impl Client {
     }
 
     /// Resumes `attempt`, suspended, whose time runs again from where it
-    /// stopped. A request repeated with the same `idempotency_key` within 24
-    /// hours returns the attempt again. Needs the scope `attempts:write`.
+    /// stopped, unless `keeps_break` and its candidate was on a break as it was
+    /// suspended: they are on that break again. A request repeated with the
+    /// same `idempotency_key` within 24 hours returns the attempt again. Needs
+    /// the scope `attempts:write`.
     ///
     /// # Errors
     ///
@@ -172,12 +174,17 @@ impl Client {
     pub async fn resume_attempt(
         &self,
         attempt: &AttemptId,
+        keeps_break: bool,
         idempotency_key: &str,
     ) -> Result<Attempt, RequestError> {
-        let request = self.post_once(
-            &["attempts", attempt.as_str(), "resumption"],
-            idempotency_key,
-        );
+        let request = self
+            .post_once(
+                &["attempts", attempt.as_str(), "resumption"],
+                idempotency_key,
+            )
+            .json(&ResumeAttempt {
+                keeps_break: Some(keeps_break),
+            });
         self.send(request).await
     }
 
