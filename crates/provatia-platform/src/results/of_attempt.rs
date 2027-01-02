@@ -27,7 +27,7 @@ use super::ranks::{self, Computed, Placed};
 use super::rescorings::NotRescored;
 use super::revisions::{self, Revision};
 use super::standing::{item_counts, settle_items};
-use super::{Standing, annulments, settle};
+use super::{Standing, rescored_versions, settle};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{authorized, authorized_either};
@@ -35,9 +35,10 @@ use crate::api::kernel::{self, ShownStimulus};
 use crate::api::path_id::{PathId, PathIds};
 use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::candidates;
+use crate::cohort_scoring;
 use crate::content::outcome_labels::label_of;
 use crate::content::readings;
-use crate::examinations::entries::{self, AdmittedAttempt, Entry, EntryState};
+use crate::examinations::entries::{self, AdmittedAttempt, Entry, EntryState, Hold};
 use crate::examinations::offered_test::described;
 use crate::examinations::withdrawals::{self, Withdrawal};
 use crate::examinations::{self, Examination, ExaminationState};
@@ -69,6 +70,9 @@ pub(super) struct ItemOfResult {
     /// The version of the item that scored it, or would have.
     #[schema(minimum = 1)]
     pub(super) version: u32,
+    /// The version that the candidate was given.
+    #[serde(skip)]
+    pub(super) delivered_version: u32,
     /// Whether the candidate opened it. One they did not holds no outcome.
     pub(super) opened: bool,
     /// The greatest score the version declares that it normally gives, if it
@@ -161,6 +165,8 @@ impl ItemOfResult {
             last_number: answer.last_number,
             item: answer.item,
             version: answer.version,
+            delivered_version: (recorded.as_ref())
+                .map_or(answer.version, |recorded| recorded.delivered_version),
             opened: answer.opened,
             maximum: answer.maximum_score,
             correct: answer.correct,
@@ -257,11 +263,19 @@ pub(crate) struct ResultOfOneAttempt {
     )]
     #[schema(required = false, nullable = false)]
     released_at: Option<OffsetDateTime>,
-    /// Who released them, if they were: the identifier of a staff member or
-    /// of a platform credential.
+    /// Who released them, if they were: the identifier of a staff member or of
+    /// a platform credential; absent where the assessment platform did, as each
+    /// attempt was completed.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     released_by: Option<String>,
+    /// Who holds them back, or did until their release, if anyone.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    hold: Option<Hold>,
+    /// Whether a request terminated the attempt, the measure for misconduct,
+    /// and none has lifted that since.
+    terminated: bool,
     /// Whether the entry is withdrawn, by a request or by a move to another
     /// examination: its candidate reads no result.
     withdrawn: bool,
@@ -427,26 +441,30 @@ pub(crate) async fn get(
         BTreeMap::new()
     };
     let withdrawals = withdrawals::list(&mut transaction, &[entry.id]).await?;
-    let annulments = annulments::list(&mut transaction, examination.id).await?;
+    let asked = rescored_versions::list(&mut transaction, examination.id).await?;
+    let compared = cohort_scoring::list_compared(&mut transaction, &examination).await?;
     let marked = marking::list_by_attempt(&mut transaction, &attempt).await?;
-    let marks = if held.contains(&Scope::MarksRead) {
-        MarksOfResponse::load_of_each(&mut transaction, &marked).await?
-    } else {
-        HashMap::new()
-    };
+    let marks = load_marks(&mut transaction, &marked, &held).await?;
     let client = kernel::client_in(&state, &mut transaction, organization).await?;
     transaction.commit().await?;
-    let (result, status, answers) = read_answered(&client, (&examination, &held_attempt))
+    let (mut result, answers) = read_answered(&client, (&examination, &held_attempt))
         .await?
         .ok_or_else(unknown)?;
     let (test, test_version) = examination.settings.tested();
     let scored_by = (&test, result.scored_test_version);
-    let (offered, description, earlier) = tokio::try_join!(
+    let failed = |error| kernel::failure(&error);
+    let read = (&state, &client, organization);
+    let (offered, description, (earlier, rescorings)) = tokio::try_join!(
         described(&state, &client, organization, &examination),
         state.descriptions.of_test(&client, organization, scored_by),
-        revisions::read_earlier(&client, &attempt, &result),
+        rescored_versions::read(read, (&attempt, &test), &result, &asked),
     )
-    .map_err(|error| kernel::failure(&error))?;
+    .map_err(failed)?;
+    // What each made of the result stays true where it counts no more.
+    let revisions = revisions::list((&earlier, &result), &description, &asked, rescorings);
+    let rules = state.kernel.rules(&client, organization);
+    let status = settle(&mut result, &examination, &held_attempt, rules);
+    let status = status.await.map_err(failed)?;
     let with_answers = reads_answers(&held, &examination);
     if with_answers {
         let key = (&test, test_version);
@@ -471,22 +489,38 @@ pub(crate) async fn get(
         completed_at: result.completed_at,
         released_at: entry.released_at,
         released_by: releaser.map(|releaser| releaser.to_string()),
+        hold: entry.hold.0,
+        terminated: held_attempt.terminated,
         withdrawn: entry.state == EntryState::Withdrawn,
         withdrawals,
         status,
         cancellable,
-        candidate_outcomes: outcomes_read(&description, &result.test_outcomes, awaited),
+        candidate_outcomes: outcomes_read(&description, &result.test_outcomes, awaited, &compared),
         rank,
-        report_number: reports.remove(&attempt),
+        report_number: reports.remove(&attempt).map(|report| report.number),
         outcomes: outcomes(&result.test_outcomes, awaited, &description),
         engine_outcomes: EngineOutcome::list(&result, &description, cohort_scores),
         sections_cut_short: identifiers(&result.sections_cut_short),
-        revisions: revisions::list(&earlier, &result, &description, &annulments),
+        revisions,
         items: items(answers, result, (&marked, marks), with_answers),
     };
     label_marked(&state, (&client, organization), &marked, &mut view.items).await?;
     name_choices(&client, &mut view.items).await?;
     Ok(Tagged::new(tag, view))
+}
+
+/// What markers gave each of `marked`, for a request whose scopes are `held`
+/// and read marks, and nothing for another.
+async fn load_marks(
+    transaction: &mut PgConnection,
+    marked: &[marking::HeldResponse],
+    held: &[Scope],
+) -> Result<HashMap<ResponseToMarkId, MarksOfResponse>, sqlx::Error> {
+    if held.contains(&Scope::MarksRead) {
+        MarksOfResponse::load_of_each(transaction, marked).await
+    } else {
+        Ok(HashMap::new())
+    }
 }
 
 /// Gives each of `items` with the marks of one of `marked`, of
@@ -521,13 +555,13 @@ async fn label_marked(
     Ok(())
 }
 
-/// The result of `attempt`, of `examination`, as the kernel holds it, where it
-/// stands, and its answers, without what of them counts no more; `None` of an
-/// attempt that is not completed, or erased since.
+/// The result of `attempt`, of `examination`, as the kernel holds it, and its
+/// answers, without what counts no more of its items and of these; `None` of
+/// an attempt that is not completed, or erased since.
 async fn read_answered(
     client: &Client,
     (examination, attempt): (&Examination, &AdmittedAttempt),
-) -> Result<Option<(AttemptResult, Standing, Vec<Answer>)>, ApiError> {
+) -> Result<Option<(AttemptResult, Vec<Answer>)>, ApiError> {
     let (result, answers) = tokio::join!(
         client.get_result(&attempt.id),
         client.get_result_answers(&attempt.id),
@@ -537,14 +571,13 @@ async fn read_answered(
     else {
         return Ok(None);
     };
-    let standing = settle(&mut result, examination, attempt);
     settle_items(&mut result.items, examination, attempt);
     for answer in &mut answers {
         if !item_counts(examination, attempt, &answer.key) {
             answer.correct = None;
         }
     }
-    Ok(Some((result, standing, answers)))
+    Ok(Some((result, answers)))
 }
 
 /// The items of the result of `attempt`, of `examination`, as
@@ -557,7 +590,7 @@ pub(super) async fn answered_items(
 ) -> Result<Option<Vec<ItemOfResult>>, ApiError> {
     let read = read_answered(client, of).await?;
     let no_marks = || (&[][..], HashMap::new());
-    Ok(read.map(|(result, _, answers)| items(answers, result, no_marks(), with_answers)))
+    Ok(read.map(|(result, answers)| items(answers, result, no_marks(), with_answers)))
 }
 
 /// The items of `result`, each of `answers` with what the result recorded of
@@ -587,7 +620,8 @@ fn items(
             let given = response.and_then(|response| marks.remove(&response));
             let recorded = recorded.remove(&answer.key);
             ItemOfResult {
-                annulled: result.annulled_items.contains(&answer.item),
+                annulled: (result.annulled_items.iter())
+                    .any(|annulled| annulled.item == answer.item),
                 ..ItemOfResult::new(answer, recorded, (response, given), with_answers)
             }
         })
@@ -611,8 +645,9 @@ pub(crate) struct AnsweredItem {
     /// The kernel's base URL, against which the item's asset URLs, such as
     /// `/v1/assets/<grant>/…`, resolve.
     kernel_url: String,
-    /// The item, as QTI XML: as the candidate saw it, or, where a person
-    /// scores it, in the `scorer` view, with its scoring rubric.
+    /// The item, as QTI XML, as the candidate saw it: where a person scores
+    /// it, in the `scorer` view, with the scoring rubric of the version that
+    /// scored it.
     markup: String,
     /// The shared stimuli the item presents.
     stimuli: Vec<ShownStimulus>,
@@ -688,8 +723,12 @@ pub(crate) async fn get_item(
         .get_result_item(&attempt, &key, view)
         .await
         .map_err(|error| kernel::failure(&error))?;
-    let shown = (&recorded.item, recorded.delivered_version);
-    readings::record(&state, &authenticated, Scope::ResultsRead, shown).await?;
+    if is_marked {
+        readings::record_with_guide(&state, &authenticated, Scope::ResultsRead, &recorded).await?;
+    } else {
+        let shown = (&recorded.item, recorded.delivered_version);
+        readings::record(&state, &authenticated, Scope::ResultsRead, shown).await?;
+    }
     Ok(Json(AnsweredItem {
         title: described.title.clone(),
         kernel_url: state.kernel.url().as_url().to_string(),
