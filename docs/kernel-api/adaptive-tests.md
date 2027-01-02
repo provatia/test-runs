@@ -52,7 +52,7 @@ An attempt that leaves a section before its engine has ended it, since the candi
 | When a last report | The kernel |
 |---|---|
 | Fails | Sends it again after 1 second, then after twice the previous wait, up to 15 minutes, while the attempt goes on with what follows the section |
-| Has failed for 7 days, or for 10 minutes where the engine refuses it with 400 or 404 | Gives it up; a client can still give the score |
+| Has failed for 7 days, or been refused by the engine for 10 minutes, with 400 or 404 and no other failure between | Gives it up; a client can still give the score |
 | Holds an answer that the kernel could not read as the attempt ended | Sends none, since the engine would count that nothing was answered; a client can still give the score. One written before then is sent until a rescoring reaches the attempt |
 | Is of an attempt erased, or of a delivery deleted | Sends it no more |
 
