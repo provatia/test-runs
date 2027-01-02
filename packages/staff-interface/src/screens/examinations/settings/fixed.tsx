@@ -23,7 +23,7 @@ import { NEW_SETTINGS, type Settings, settingsOf } from "./settings.ts";
 type Said = string | false;
 
 /** `label` with its `value`, as one line of a list. */
-function line(label: string, value: string): string {
+export function line(label: string, value: string): string {
   return `${label}: ${value}`;
 }
 
@@ -83,7 +83,7 @@ function fixedByPublication(
 }
 
 /** The list of what is `said`. */
-function Values({
+export function Values({
   label,
   said,
 }: {
