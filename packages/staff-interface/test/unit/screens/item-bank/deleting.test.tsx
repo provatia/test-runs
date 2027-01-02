@@ -43,19 +43,55 @@ async function inUse(referencedBy: object): Promise<Response> {
   );
 }
 
+/** The content `id` of `version` versions, tagged with their number. */
+function contentOf(id: "itm_1" | "tst_1", version: number): Response {
+  const content = {
+    id,
+    kind: id === "itm_1" ? "item" : "test",
+    title: "Mars",
+    qti_identifier: "mars",
+    version,
+    created_at: "2026-12-05T09:00:00Z",
+  };
+  return Response.json(content, {
+    headers: { ETag: `"${String(version)}"` },
+  });
+}
+
+/**
+ * Asks for the deletion that `host` offers and confirms it, after `onAsked`,
+ * and returns what the dialog said.
+ */
+async function confirmed(
+  host: HTMLElement,
+  onAsked: () => void = () => undefined,
+): Promise<string> {
+  press(await shownButton(host, ENGLISH.more));
+  press(await shownButton(host, words.delete));
+  await expect.poll(() => document.querySelector("dialog")).not.toBeNull();
+  // The dialog leaves out a press that comes as it opens.
+  await drawn();
+  settle();
+  onAsked();
+  const dialog = document.querySelector("dialog") ?? host;
+  const said = dialog.textContent;
+  press(buttonOf(dialog, words.delete));
+  return said;
+}
+
 /**
  * The page of the content `id`, whose deletion `answer` answers, once a staff
  * member with `scopes` has asked for it and confirmed it.
  */
 async function deleting(
   id: "itm_1" | "tst_1",
-  answer: () => unknown,
+  answer: (headers: Headers) => unknown,
   scopes: readonly Scope[] = ["content:read", "content:write"],
 ) {
   let isAsked = false;
-  const requests = answerRequests((path) => {
+  const requests = answerRequests((path, _, headers) => {
     if (path === `/v1/content/${id}` && isAsked) {
-      return answer();
+      return answer(headers);
     }
     if (path.endsWith("/description")) {
       return {
@@ -70,14 +106,7 @@ async function deleting(
       return { data: [{ id: "exm_1", title: "Resit of May" }] };
     }
     if (path === `/v1/content/${id}`) {
-      return {
-        id,
-        kind: id === "itm_1" ? "item" : "test",
-        title: "Mars",
-        qti_identifier: "mars",
-        version: 1,
-        created_at: "2026-12-05T09:00:00Z",
-      };
+      return contentOf(id, 1);
     }
     return /\/(references|topics)/.test(path)
       ? { data: [] }
@@ -88,14 +117,9 @@ async function deleting(
       <ContentScreen id={id} scopes={scopes} />
     </Toasts>,
   );
-  press(await shownButton(host, ENGLISH.more));
-  press(await shownButton(host, words.delete));
-  await expect.poll(() => document.querySelector("dialog")).not.toBeNull();
-  // The dialog leaves out a press that comes as it opens.
-  await drawn();
-  settle();
-  isAsked = true;
-  press(buttonOf(document.querySelector("dialog") ?? host, words.delete));
+  await confirmed(host, () => {
+    isAsked = true;
+  });
   return { host, requests };
 }
 
@@ -145,6 +169,29 @@ test.for<[string, readonly Scope[], string]>([
     await expect.poll(() => host.querySelector("dd")?.textContent).toBe(shown);
   },
 );
+
+/** platform/staff-interface/actions#Version stored while a deletion is asked about */
+test("a question that a colleague gave another version meanwhile is kept, and its deletion asked about again", async () => {
+  let isDeleted = false;
+  const { host } = await deleting("itm_1", (headers) => {
+    const tag = headers.get("if-match");
+    if (tag === null) {
+      return contentOf("itm_1", 2);
+    }
+    if (tag !== '"2"') {
+      return refused(412, "precondition_failed");
+    }
+    isDeleted = true;
+    return new Response(null, { status: 204 });
+  });
+  await expect
+    .poll(() => host.textContent)
+    .toContain(words.changedBeforeDeletion);
+  expect(isDeleted).toBe(false);
+
+  expect(await confirmed(host)).toContain(words.deleteConsequences(2));
+  await expect.poll(() => isDeleted).toBe(true);
+});
 
 /** Lets the time of the page go on only as the test says. */
 function holdTime(): void {
