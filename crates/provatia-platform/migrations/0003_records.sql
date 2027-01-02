@@ -7,7 +7,9 @@
 -- member or a platform credential, by identifier, or the operator, and
 -- the resource is named by its identifier as the API writes it. Its time
 -- is the one its UUIDv7 identifier holds, so that the trail's order by
--- identifier is the order of its times. No role may change or delete one.
+-- identifier is the order of its times. A change to an examination, or to
+-- the additional time of an entry, names the fields it changed. No role may
+-- change or delete one.
 CREATE TABLE audit_records (
     organization_id uuid        NOT NULL REFERENCES organizations (organization_id) ON DELETE CASCADE,
     audit_record_id uuid        NOT NULL,
@@ -17,6 +19,7 @@ CREATE TABLE audit_records (
     actor_id        uuid        CHECK ((actor = 'operator') = (actor_id IS NULL)),
     action          text        NOT NULL,
     resource        text        NOT NULL,
+    changes         jsonb,
     PRIMARY KEY (organization_id, audit_record_id)
 );
 
@@ -33,12 +36,14 @@ GRANT SELECT, INSERT ON audit_records TO provatia_platform_organization;
 -- The audit record of what is asked of the kernel under kernel_key and cannot
 -- be found there again, from before the kernel is asked until what came of it
 -- is recorded or it is known not to be carried out. One whose answer was lost
--- enters the trail, with the time and the identifier it has here.
+-- enters the trail, with the time and the identifier it has here, at due_at,
+-- when no request for it is at work any more.
 CREATE TABLE unconfirmed_records (
     organization_id uuid        NOT NULL REFERENCES organizations (organization_id) ON DELETE CASCADE,
     kernel_key      text        NOT NULL,
     audit_record_id uuid        NOT NULL,
     recorded_at     timestamptz NOT NULL,
+    due_at          timestamptz NOT NULL,
     actor           text        NOT NULL CHECK (actor IN ('staff_member', 'platform_credential')),
     actor_id        uuid        NOT NULL,
     action          text        NOT NULL,
@@ -70,7 +75,8 @@ CREATE TABLE events (
                                     'result.cancelled', 'results.released',
                                     'content.versioned', 'content.deleted', 'attempt.started',
                                     'attempt.suspended', 'attempt.resumed', 'attempt.time_granted',
-                                    'attempt.terminated', 'result.finalized', 'result.revised')),
+                                    'attempt.terminated', 'attempt.termination_lifted',
+                                    'result.finalized', 'result.revised')),
     occurred_at     timestamptz NOT NULL DEFAULT now(),
     actor           text        NOT NULL CHECK (actor IN (
                                     'staff_member', 'platform_credential', 'candidate', 'operator',
