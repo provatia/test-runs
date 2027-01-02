@@ -13,15 +13,16 @@ import {
   type ActiveSupports,
   CheckAnswersEvent,
   defaultRegistry,
+  deliveryEndAhead,
   EndTestEvent,
   FlagItemEvent,
+  type Held,
   initialSupports,
   loadLaterComponents,
   loadLocale,
   type Locale,
   type LostComment,
   MediaPlayedEvent,
-  type MinimumTimeHold,
   NavigateEvent,
   NO_SUPPORTS,
   numbersOf,
@@ -71,6 +72,7 @@ import {
   isBrokenConstraint,
   isHeldBack,
   isLateInput,
+  isOvertaken,
   isRefusal,
   secondsUntilAllowed,
 } from "./refusals.js";
@@ -216,10 +218,8 @@ export class ProvatiaPlayer extends LitElement {
   #asked: "move" | "end" | "submission" | undefined;
   /** When the candidate last asked for one, by the page's clock. */
   #askedAt = -Infinity;
-  /** Whether the kernel refused to go on until the item on screen is answered. */
-  #isHeld = false;
-  /** What the kernel refused last as a minimum time had not passed, if anything. */
-  #minimumTimeHold: MinimumTimeHold | undefined;
+  /** What keeps the candidate from what they asked for last, if anything. */
+  #held: Held | undefined;
   /** What the page that takes the place of the question comes before, if one does. */
   #checking: "move" | "end" | undefined;
   /** The page asked for last that has not been shown yet, if any. */
@@ -253,7 +253,9 @@ export class ProvatiaPlayer extends LitElement {
   #position: ItemKey | undefined;
   /**
    * Whether the candidate is on a break, or has not asked for the question
-   * since one that ended without them, at its limit or by a client.
+   * since one that ended without them, at its limit or by a client, a pause
+   * that came meanwhile included: the question stays drawn, and hidden, so
+   * that a recording goes on from where it stood.
    */
   #isAway = false;
   /** Whether the candidate has asked to return from the break. */
@@ -281,10 +283,9 @@ export class ProvatiaPlayer extends LitElement {
   #submissions = 0;
   /** The interaction the item was last submitted through, if through one. */
   #submittedThrough: ResponseId | undefined;
-  /** The item whose answer as it stands the candidate has had checked. */
-  #checked: ItemKey | undefined;
-  /** The item whose answer the candidate changed while it was checked. */
-  #checkedBefore: ItemKey | undefined;
+  /** The item whose answer was checked last, and which of its answers was. */
+  #checked:
+    { item: ItemKey | undefined; answer: "standing" | "former" } | undefined;
   /** How many comments the candidate asked to save are not saved. */
   #unsavedComments = 0;
   /** What they say, for whoever opens the attempt next. */
@@ -329,7 +330,7 @@ export class ProvatiaPlayer extends LitElement {
     this.addEventListener(ResponseDelayedEvent.type, (event) => {
       this.#delaying.add(event.composedPath()[0]);
       this.#keptAt = undefined;
-      this.#forgetCheck();
+      this.#checked = undefined;
       this.#delayNoted();
     });
     this.addEventListener(ResponseKeptEvent.type, this.#noteReported);
@@ -420,17 +421,17 @@ export class ProvatiaPlayer extends LitElement {
       void this.#navigate("submission", (controller) => {
         if (isCheck && isUnanswered(controller.snapshot)) {
           // A press by mistake would use up a try, and maybe the only one.
-          this.#isHeld = true;
-          return this.#showItem();
+          return this.#showItem("answer");
         }
         return this.#submit(controller, item, async () => {
           const isUpToDate = await controller.submit(event.interaction);
           this.#submissions += 1;
           this.#submittedThrough = event.interaction;
           if (isCheck) {
-            const checked = controller.snapshot.item?.item;
-            this.#checked = isUpToDate ? checked : undefined;
-            this.#checkedBefore = isUpToDate ? undefined : checked;
+            this.#checked = {
+              item: controller.snapshot.item?.item,
+              answer: isUpToDate ? "standing" : "former",
+            };
           }
           this.requestUpdate();
           await this.#focusSubmitted();
@@ -495,6 +496,20 @@ export class ProvatiaPlayer extends LitElement {
     document.removeEventListener("visibilitychange", this.#catchUp);
     this.#narrow.removeEventListener("change", this.#rearrange);
     this.#stop();
+  }
+
+  /**
+   * Moves the focus to the question on screen once it shows all of its
+   * content, unless the candidate goes somewhere else in the player meanwhile:
+   * for a host whose page has the focus where the first question comes, which
+   * the player leaves there. Resolves once that question is on screen, which may
+   * be before it shows all of its content.
+   */
+  async focusQuestion(): Promise<void> {
+    // It is not on screen yet as the player tells of it.
+    await this.updateComplete;
+    // Not awaited, so that the candidate may go on before all of it is there.
+    void this.#arrive();
   }
 
   /**
@@ -782,8 +797,7 @@ export class ProvatiaPlayer extends LitElement {
     this.#snapshot = undefined;
     this.#checking = undefined;
     this.#checkAsked = undefined;
-    this.#isHeld = false;
-    this.#minimumTimeHold = undefined;
+    this.#held = undefined;
     this.#toldOneWay = undefined;
     this.#kept = undefined;
     this.#flagged = [];
@@ -893,8 +907,7 @@ export class ProvatiaPlayer extends LitElement {
       recorded = this.#itemRenderer()?.endRecording();
       this.#takeComment(left);
       this.#checking = undefined;
-      this.#isHeld = false;
-      this.#minimumTimeHold = undefined;
+      this.#held = undefined;
     }
     if (position !== undefined && position !== this.#position) {
       this.#position = position;
@@ -905,6 +918,7 @@ export class ProvatiaPlayer extends LitElement {
           performance.now() - this.#askedAt > DOUBLE_CLICK_MILLISECONDS)
       ) {
         ignorePresses(this, "item");
+        ignorePresses(this, "navigation");
       }
       this.dispatchEvent(new PositionChangedEvent(position));
       if (this.#asked === undefined) {
@@ -933,7 +947,11 @@ export class ProvatiaPlayer extends LitElement {
       this.#fail(snapshot.failure);
     }
     const seconds = Math.ceil(this.#secondsLeft());
-    if (seconds <= LAST_SECONDS && seconds !== this.#readAt) {
+    if (
+      (seconds <= LAST_SECONDS && seconds !== this.#readAt) ||
+      // The kernel takes what was given before a pause for 90 seconds alone.
+      (snapshot.state === "suspended" && previous.state !== "suspended")
+    ) {
       this.#readAt = seconds;
       // A report reaches the controller by its event, and so does a comment.
       void this.#itemRenderer()?.readResponses();
@@ -954,8 +972,11 @@ export class ProvatiaPlayer extends LitElement {
         event.value,
         event.state,
       );
-      this.#isHeld = false;
-      this.#forgetCheck();
+      // An answer shortens no minimum time.
+      if (typeof this.#held === "string") {
+        this.#held = undefined;
+      }
+      this.#checked = undefined;
     } catch (error) {
       this.#fail(error);
     } finally {
@@ -963,12 +984,6 @@ export class ProvatiaPlayer extends LitElement {
       // be left as it is reported is still left only once confirmed.
       this.#noteReported(event);
     }
-  }
-
-  /** Says no more that an answer was checked, as the candidate changes it. */
-  #forgetCheck(): void {
-    this.#checked = undefined;
-    this.#checkedBefore = undefined;
   }
 
   /** Counts the wait for a stage while one `isAwaited`. */
@@ -990,17 +1005,26 @@ export class ProvatiaPlayer extends LitElement {
    * ended without the candidate, until they ask for it.
    */
   #followBreak(previous: Snapshot | undefined, snapshot: Snapshot): void {
-    const isOnBreak = snapshot.breaks?.state === "running";
-    if (isOnBreak && !this.#isAway) {
-      this.#isAway = true;
-      if (previous !== undefined) {
-        // It only moves the focus, and never rejects.
-        void this.#focusBreak();
-      }
-    } else if (!isOnBreak && snapshot.state !== "in_progress") {
-      // A client has taken the break over, or the attempt has ended.
-      this.#isAway = false;
+    const wasShown = this.#isBreakShown(previous);
+    this.#isAway =
+      snapshot.state !== "completed" &&
+      (this.#isAway || snapshot.breaks?.state === "running");
+    if (previous !== undefined && !wasShown && this.#isBreakShown(snapshot)) {
+      // It only moves the focus, and never rejects.
+      void this.#focusBreak();
     }
+  }
+
+  /**
+   * Whether the screen of a break stands in the place of the question at
+   * `snapshot`: not while a client has the attempt suspended, which the notices
+   * tell.
+   */
+  #isBreakShown(snapshot: Snapshot | undefined): boolean {
+    return (
+      this.#isAway &&
+      (snapshot?.state !== "suspended" || snapshot.breaks?.state === "running")
+    );
   }
 
   /** Moves the focus to the heading of the break, once it is shown. */
@@ -1352,16 +1376,14 @@ export class ProvatiaPlayer extends LitElement {
   }
 
   /**
-   * Shows the item on screen, which takes the focus. `hold` is the minimum
-   * time that keeps the candidate there, if one does.
+   * Shows the item on screen, which takes the focus. `held` is what keeps the
+   * candidate there, if anything.
    */
-  async #showItem(hold?: MinimumTimeHold): Promise<void> {
+  async #showItem(held?: Held): Promise<void> {
     this.#checking = undefined;
-    this.#minimumTimeHold = hold;
+    this.#held = held;
     this.requestUpdate();
-    await this.updateComplete;
-    // Not awaited, so that the candidate may go on before all of it is there.
-    void this.#arrive();
+    await this.focusQuestion();
   }
 
   /**
@@ -1408,25 +1430,40 @@ export class ProvatiaPlayer extends LitElement {
 
   /**
    * Moves the focus to the item that the kernel moved the candidate to, as at
-   * the end of a section's time, where it was on what that took away.
+   * the end of a section's time, where it was on what that took away, or on
+   * the region of the item, which stays.
    */
   async #focusMoved(): Promise<void> {
     await this.#itemComplete();
-    if (document.activeElement === document.body) {
+    if (
+      document.activeElement === document.body ||
+      this.renderRoot.querySelector('[part="item"]:focus')
+    ) {
       this.#focusOn("item");
     }
   }
 
   /**
    * Moves the focus to the region `part`, or to the element `within` it, and
-   * its start into sight where it lies above the screen.
+   * its start into sight where it lies above the screen. One that has the focus
+   * already loses it for a frame: a screen reader says what is there as the
+   * focus comes, and is told of none that stays.
    */
   #focusOn(part: string, within = ""): void {
     const region = this.renderRoot.querySelector(`[part="${part}"]`);
     const target = this.renderRoot.querySelector<HTMLElement>(
       `[part="${part}"] ${within}`,
     );
-    target?.focus({ preventScroll: true });
+    if (target?.matches(":focus") === true) {
+      target.blur();
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body) {
+          target.focus({ preventScroll: true });
+        }
+      });
+    } else {
+      target?.focus({ preventScroll: true });
+    }
     if (region !== null && region.getBoundingClientRect().top < 0) {
       region.scrollIntoView();
     }
@@ -1475,8 +1512,7 @@ export class ProvatiaPlayer extends LitElement {
     const from = controller.snapshot.item?.item;
     this.#asked = asked;
     this.#askedAt = performance.now();
-    this.#isHeld = false;
-    this.#minimumTimeHold = undefined;
+    this.#held = undefined;
     this.requestUpdate();
     try {
       if (!(await this.#readAnswers())) {
@@ -1494,15 +1530,16 @@ export class ProvatiaPlayer extends LitElement {
         await this.#showItem();
       } else if (wait !== undefined && this.#checking === "end") {
         // The candidate stays on the page, and is told when to ask again.
-        this.#minimumTimeHold = {
+        this.#held = {
           holds: asked === "end" ? "test_end" : "test_part_end",
           seconds: wait,
         };
       } else if (wait !== undefined) {
         await this.#showItem({ holds: "move", seconds: wait });
+      } else if (isOvertaken(error)) {
+        this.#held = "pause";
       } else if (isHeldBack(error)) {
-        this.#isHeld = true;
-        await this.#showItem();
+        await this.#showItem("answer");
       } else if (
         !(error instanceof ControllerClosedError) &&
         controller.snapshot.state !== "completed"
@@ -1531,6 +1568,10 @@ export class ProvatiaPlayer extends LitElement {
       item?.validate_responses !== true ||
       renderer === undefined ||
       (await renderer.reportValidity());
+    if (isValid && item?.submissions_left === 1) {
+      // It closes the item, which takes no recording afterwards.
+      await renderer?.endRecording();
+    }
     if (controller.snapshot.item?.item !== item?.item) {
       await this.#focusMoved();
     } else if (isValid) {
@@ -1650,8 +1691,8 @@ export class ProvatiaPlayer extends LitElement {
         .shows=${item.submission_shows}
         .left=${item.submissions_left}
         .isClosed=${item.item_state === "closed"}
-        .isChecked=${item.item === this.#checked}
-        .isCheckedBefore=${item.item === this.#checkedBefore}
+        .checked=${item.item === this.#checked?.item ? this.#checked.answer : undefined}
+        .isOvertaken=${this.#held === "pause"}
         .busy=${isBusy}
         .locale=${locale}
       ></provatia-submission>`,
@@ -1753,7 +1794,7 @@ export class ProvatiaPlayer extends LitElement {
             ${
               breaks !== undefined
                 ? html`<provatia-break-control
-                    .breaks=${breaks}
+                    .snapshot=${snapshot}
                     .isRecording=${this.#isRecording}
                     .locale=${locale}
                   ></provatia-break-control>`
@@ -1793,7 +1834,7 @@ export class ProvatiaPlayer extends LitElement {
           <slot name="timers">
             <provatia-timers
               .timers=${snapshot?.timers ?? []}
-              .deliveryEnd=${snapshot?.untilDeliveryEnd}
+              .deliveryEnd=${snapshot && deliveryEndAhead(snapshot)}
               .place=${title ?? numbers}
               .warningMinutes=${snapshot?.timeWarningMinutes}
               .locale=${locale}
@@ -1842,7 +1883,7 @@ export class ProvatiaPlayer extends LitElement {
             : nothing
         }
         ${
-          isAway
+          this.#isBreakShown(snapshot)
             ? html`<provatia-break
                 .snapshot=${snapshot}
                 .busy=${this.#isReturning}
@@ -1871,6 +1912,7 @@ export class ProvatiaPlayer extends LitElement {
                   .states=${snapshot?.states ?? {}}
                   .brokenConstraints=${snapshot?.brokenConstraints ?? {}}
                   .readOnly=${isSuspended}
+                  .suspended=${isSuspended}
                   .highlights=${snapshot?.highlights ?? []}
                   .supports=${supports}
                   .showsModalFeedback=${false}
@@ -1895,6 +1937,7 @@ export class ProvatiaPlayer extends LitElement {
                           .feedback=${item.test_feedback}
                           .catalogCards=${item.catalog_cards ?? []}
                           .supports=${supports}
+                          .suspended=${isSuspended}
                           .registry=${this.registry}
                           .locale=${locale}
                         ></provatia-test-feedback>
@@ -1942,9 +1985,9 @@ export class ProvatiaPlayer extends LitElement {
           <slot name="notices">
             <provatia-notices
               .snapshot=${snapshot}
+              .isAway=${isAway}
               .asked=${this.#asked ?? (this.#checkAsked && "check")}
-              .held=${this.#isHeld}
-              .minimumTimeHold=${this.#minimumTimeHold}
+              .held=${this.#held}
               .oneWay=${
                 this.#checking === undefined &&
                 item !== undefined &&
@@ -1954,7 +1997,9 @@ export class ProvatiaPlayer extends LitElement {
               .lostAnswers=${this.#lostAnswers}
               .lostComments=${this.#lostComments}
               .comments=${
-                this.#unsavedComments > 0
+                this.#unsavedComments > 0 ||
+                // A pause ends the recording, and takes what was typed.
+                (isSuspended && this.#delaying.size > 0)
                   ? "saving"
                   : this.#hasLost || this.#isCommentRefused
                     ? "unsaved"
@@ -2009,6 +2054,7 @@ export class ProvatiaPlayer extends LitElement {
             .markup=${item?.markup}
             .catalogCards=${item?.catalog_cards ?? []}
             .supports=${supports}
+            .suspended=${isSuspended}
             .registry=${this.registry}
             .locale=${locale}
             @close=${() => {
