@@ -9,7 +9,7 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::finding_content::page_by_page;
-use crate::instance::SendChecked;
+use crate::instance::{Answer, SendChecked};
 use crate::release_at_completion::{answer, read_results};
 use crate::rescoring::rescore_with;
 use crate::support::{
@@ -169,7 +169,9 @@ async fn the_results_role_reads_and_releases_the_results_of_every_room_and_chang
     .await;
     refused(
         &format!("/v1/examinations/{examination}/rescoring"),
-        &json!({ "item": result["items"][0]["item"], "version": 1 }),
+        &json!({
+            "item": result["items"][0]["item"], "version": 1, "reason": "Wrong key",
+        }),
     )
     .await;
 }
@@ -200,6 +202,8 @@ async fn a_release_is_counted_before_it_is_made() {
             "releasable_entries": releasable,
             "releasable_with_incidents": [],
             "not_final": not_final,
+            "held": 0,
+            "held_entries": [],
             "released": released,
             "results": 3,
             "not_rescored": 0,
@@ -362,6 +366,140 @@ async fn named_entries_are_released_and_the_one_left_out_reads_nothing() {
     assert_eq!(refused.status(), StatusCode::CONFLICT);
     assert_eq!(refused.json::<Value>()["code"], "results_not_released");
     assert_eq!(published.entered(first).await.0["results_readable"], true);
+}
+
+/// Holds back the results of `entries` of `published` as the staff member of
+/// `session` asks, for `reason`.
+pub(crate) async fn hold(
+    published: &Published,
+    session: &str,
+    entries: &[EntryId],
+    reason: &str,
+) -> Answer {
+    let path = format!("/v1/examinations/{}/hold", published.examination);
+    let asked = json!({ "entries": entries, "reason": reason });
+    published.instance.post(&path, session, &asked).await
+}
+
+/// The code of a refusal, and the members of the request that it names.
+fn faults_of(refused: &Answer) -> (String, Vec<String>) {
+    let problem: Value = refused.json();
+    let text = |value: &Value| value.as_str().expect("a text").to_owned();
+    let errors = problem["errors"].as_array().expect("the members at fault");
+    let fields = errors.iter().map(|error| text(&error["field"]));
+    (text(&problem["code"]), fields.collect())
+}
+
+/// platform/results-release#Result that a colleague holds back
+/// platform/results-release#Result held back before a release that names it
+/// platform/results-release#Result released by name after it was held back
+/// platform/results-release#Results released already
+#[tokio::test]
+async fn a_result_held_back_is_awaited_no_more_and_released_by_name_alone() {
+    let (published, holder) = three_final("score").await;
+    let [first, second, third, absent] =
+        [0, 1, 2, 3].map(|position: usize| published.codes[position].0);
+    let colleague = published
+        .staff_session("citra@example.org", &[Role::Administrator])
+        .await;
+    let examination = format!("/v1/examinations/{}", published.examination);
+    let read = async |path: &str| published.instance.read(path, &colleague).await;
+    let counts = async || {
+        let counted = read(&format!("{examination}/release")).await;
+        [
+            "releasable_entries",
+            "not_final",
+            "held",
+            "held_entries",
+            "released",
+        ]
+        .map(|name| counted[name].clone())
+    };
+    let of_third = async || {
+        let listed = read(&format!("{examination}/results")).await;
+        let entries = listed["data"].as_array().expect("the results");
+        let held = entries.iter().find(|entry| entry["entry"] == json!(third));
+        let held = held.expect("the result of the third").clone();
+        let result = held["attempts"][0]["attempt"].as_str().expect("an attempt");
+        let alone = read(&format!("/v1/attempts/{result}/result")).await;
+        assert_eq!(alone["hold"], held["hold"]);
+        held
+    };
+    assert_eq!(counts().await[2..4], [json!(0), json!([])]);
+
+    let answer = hold(&published, &holder, &[third], "Being looked into").await;
+    assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
+    let again = hold(&published, &colleague, &[third], "Another reason").await;
+    assert_eq!(again.status(), StatusCode::OK, "{}", again.text());
+
+    let [releasable, not_final, held, held_entries, _] = counts().await;
+    let mut to_release: Vec<EntryId> = serde_json::from_value(releasable).expect("the entries");
+    to_release.sort_by_key(|entry| (*entry != first, entry.uuid()));
+    assert_eq!(to_release, [first, second]);
+    assert_eq!(
+        [not_final, held, held_entries],
+        [json!(0), json!(1), json!([third])]
+    );
+    let me = published.instance.read("/v1/me", &holder).await;
+    let stated = of_third().await["hold"].clone();
+    assert_eq!(stated["held_by"], me["id"], "{stated}");
+    assert_eq!(stated["reason"], "Being looked into");
+
+    let as_read = json!({ "entries": [first, second, third], "unless_held": true });
+    let path = format!("{examination}/release");
+    let refused = published.instance.post(&path, &colleague, &as_read).await;
+    assert_eq!(refused.status(), StatusCode::CONFLICT);
+    assert_eq!(
+        faults_of(&refused),
+        ("result_held".to_owned(), vec!["/entries/2".to_owned()])
+    );
+
+    let answer: Value = published.release(&colleague, None).await.json();
+    assert_eq!(answer["released"].as_array().map(Vec::len), Some(2));
+    let left_out = json!([{ "entry": third, "reason": "result_held" }]);
+    assert_eq!(answer["not_released"], left_out);
+    let alone = read(&examination).await;
+    assert_eq!(alone["entries_unreleased"], 0);
+    let awaiting = read("/v1/examinations?awaiting=true").await;
+    assert_eq!(awaiting["data"], json!([]));
+    assert_eq!(published.entered(third).await.0["results_readable"], false);
+
+    let named: Value = published.release(&colleague, Some(&[third])).await.json();
+    assert_eq!(named["released"], json!([third]));
+    assert_eq!(published.entered(third).await.0["results_readable"], true);
+    assert_eq!(of_third().await["hold"], stated);
+
+    let refused = hold(&published, &holder, &[absent, third], "Too late").await;
+    assert_eq!(refused.status(), StatusCode::CONFLICT);
+    assert_eq!(
+        faults_of(&refused),
+        ("results_released".to_owned(), vec!["/entries/1".to_owned()])
+    );
+    let held: i64 = sqlx::query_scalar("SELECT count(*) FROM entries WHERE held_at IS NOT NULL")
+        .fetch_one(&published.instance.database.pool)
+        .await
+        .expect("the entries");
+    assert_eq!(held, 1, "the absent entry is not held back either");
+}
+
+/// platform/results-release#Result held back before its mark
+#[tokio::test]
+async fn a_result_held_back_before_its_mark_and_the_close_is_left_out_of_the_release() {
+    let published = three_essays().await;
+    let administrator = published
+        .staff_session("ani@example.org", &[Role::Administrator])
+        .await;
+    let first = published.codes[0].0;
+    let held = hold(&published, &administrator, &[first], "Being looked into").await;
+    assert_eq!(held.status(), StatusCode::OK, "{}", held.text());
+    published.mark_essays(3).await;
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+
+    let answer: Value = published.release(&administrator, None).await.json();
+
+    assert_eq!(answer["released"].as_array().map(Vec::len), Some(2));
+    let left_out = json!([{ "entry": first, "reason": "result_held" }]);
+    assert_eq!(answer["not_released"], left_out);
 }
 
 /// platform/results-release#Named entry awaiting marking

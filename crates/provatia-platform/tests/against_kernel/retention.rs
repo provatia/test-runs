@@ -269,6 +269,9 @@ async fn no_examination_goes_once_the_retention_is_taken_away() {
     assert!(is_delivery_held(&published).await);
 }
 
+/// The queue has asked for the deletion since an hour ago, as while no kernel
+/// answered, and the record holds when it was made.
+///
 /// platform/examinations#Retention taken away after the delivery is deleted
 #[tokio::test]
 async fn a_deletion_the_kernel_made_is_completed_though_the_retention_is_taken_away() {
@@ -288,11 +291,18 @@ async fn a_deletion_the_kernel_made_is_completed_though_the_retention_is_taken_a
 
     retain(&published, &administrator, None).await;
     assert_eq!(recorded(&published).await, (0, 0));
+    sqlx::query("UPDATE kernel_requests SET asked_at = asked_at - interval '1 hour'")
+        .execute(&instance.database.pool)
+        .await
+        .expect("the deletion asked for earlier");
     instance.database.allow_commits_writing(deletions).await;
     work_done(instance, "deletions").await;
 
     assert_eq!(examination(&published).await, StatusCode::NOT_FOUND);
     assert_eq!(recorded(&published).await, (1, 1));
+    let within_the_hour = "SELECT count(*) FROM audit_records
+         WHERE action = 'examination.expire' AND recorded_at > now() - interval '30 minutes'";
+    assert_eq!(count(&published, within_the_hour).await, 1);
     assert_eq!(
         count(&published, "SELECT count(*) FROM candidate_records").await,
         0
