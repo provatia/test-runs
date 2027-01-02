@@ -11,8 +11,11 @@ import {
   test,
 } from "./support.ts";
 
-/** platform/candidate-interface#Result with a review of responses */
-test("a candidate enters, waits, starts and takes the examination, and reads the released result and its review with the keyboard alone, each page taking the focus to its heading", async ({
+/**
+ * platform/candidate-interface#Result with a review of responses
+ * platform/candidate-interface#First question heard
+ */
+test("a candidate enters, waits, starts and takes the examination, and reads the released result and its review with the keyboard alone, each page taking the focus to its heading, and the first question from there", async ({
   page,
 }) => {
   const examination = await publishedExamination("score_and_responses");
@@ -42,7 +45,9 @@ test("a candidate enters, waits, starts and takes the examination, and reads the
   await admit(examination);
   await expectHeading(ENGLISH.start.heading(CANDIDATE_NAME));
   await press(button(ENGLISH.start.start));
-  await expectHeading(ENGLISH.attempt.title);
+  await expect(heading).toHaveText(ENGLISH.attempt.title);
+  // From the heading, which had the focus while the attempt opened.
+  await expect(page.locator('provatia-player [part="item"]')).toBeFocused();
   const choice = page.getByRole("radio", { name: "Two" });
   // The Tab key reaches the group, and the arrow keys choose in it.
   await press(page.getByRole("radio", { name: "One" }), "ArrowDown");

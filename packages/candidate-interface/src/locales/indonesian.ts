@@ -56,10 +56,14 @@ export const INDONESIAN: Strings = {
       "Pengawas akan menerima Anda sebentar lagi, lalu Anda menekan Mulai ujian.",
     resumes:
       "Pengawas akan mengizinkan Anda melanjutkan sebentar lagi. Ujian terbuka sendiri di sini, di tempat Anda berhenti, dengan semua jawaban yang sudah tersimpan.",
+    timeGoesOn:
+      "Kecuali pengawas menjeda ujian Anda, waktunya terus berjalan selama Anda menunggu: beri tahu pengawas bahwa Anda di sini.",
     identity: (name, reference) =>
       `${name}, ${reference}. Bukan Anda? Jangan tekan apa pun, dan beri tahu pengawas.`,
-    offline:
-      "Halaman ini tidak mendapat jawaban. Tempat Anda tetap ada, dan halaman ini berlanjut sendiri. Jika tetap begitu, periksa jaringan Anda.",
+    offline: (until) =>
+      `Halaman ini tidak mendapat jawaban. Tempat Anda tetap ada${until === undefined ? "" : ` sampai ${until}`}, dan halaman ini berlanjut sendiri. Jika tetap begitu, periksa jaringan Anda.`,
+    offlineLate:
+      "Halaman ini tidak mendapat jawaban, dan batas waktu untuk mulai sudah lewat. Beri tahu pengawas, atau pemberi kode Anda.",
   },
   serviceSuspended: {
     title: "Layanan dihentikan sementara",
@@ -175,6 +179,7 @@ export const INDONESIAN: Strings = {
     title: "Hasil Anda",
     heading: (time) => `Hasil Anda pada ${time}`,
     completedAt: (time) => `Selesai pada ${time}`,
+    corrected: (time) => `Hasil ini dikoreksi pada ${time}.`,
     awaitsMark: "Menunggu penilaian",
     awaitingMarks:
       "Sebagian jawaban masih dinilai, jadi hasil ini bisa berubah. Kode yang sama menampilkannya nanti.",
@@ -195,7 +200,16 @@ export const INDONESIAN: Strings = {
       first: "Dari kesempatan pertama tiap orang.",
       last: "Dari kesempatan terakhir tiap orang.",
     },
-    rankOpenUntil: (time) => `Bisa berubah sampai ujian ditutup, ${time}.`,
+    rankOpenUntil: (closes) =>
+      `Bisa berubah sampai ujian ditutup${closes === undefined ? "" : `, ${closes}`}.`,
+    rankAwaits: (count, shown) =>
+      `${
+        count === 0
+          ? "Masih bisa berubah."
+          : `${shown} hasil masih ditunggu, jadi masih bisa berubah.`
+      } Kode yang sama menampilkan peringkat akhirnya nanti.`,
+    rankChanged: (time) =>
+      `Posisi Anda di antara yang diperingkat berubah pada ${time}.`,
     rankToCome: "Peringkat Anda menyusul. Kode yang sama menampilkannya nanti.",
     withinCut: "Anda masuk dalam batas peringkat",
     outsideCut: "Anda di luar batas peringkat",
@@ -209,6 +223,8 @@ export const INDONESIAN: Strings = {
       "Jawaban Anda tidak bisa dibuka. Coba lagi sebentar lagi. Jika tetap begitu, periksa jaringan Anda.",
     report: "Unduh laporan skor",
     reportFile: (number) => `Laporan skor ${number}`,
+    reportReplaces: (number, time) =>
+      `Laporan skor ini menggantikan laporan ${number}, yang ditarik pada ${time} dan tidak berlaku lagi.`,
     reportPending: "Laporan skor diterbitkan setelah hasil ini final.",
     noReport: "Tidak ada laporan skor untuk hasil ini: ujian Anda dihentikan.",
     noReportWithoutScore: "Laporan skor tidak diterbitkan bila tidak ada skor.",
