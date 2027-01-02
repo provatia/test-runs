@@ -1,7 +1,7 @@
 /**
- * What the page of a draft says of the candidates whom the end for everyone
- * may cut short in their additional time or breaks, with the end that would be
- * late enough (`specs/platform/staff-interface/examinations` "Limit of breaks
+ * What the page of an examination says of the candidates whom the end for
+ * everyone may cut short in their additional time or breaks, with the end that
+ * would be late enough (`specs/platform/staff-interface/examinations` "Limit of breaks
  * on the examination's form"). It says how many, and never who.
  */
 import type { Examination, ExaminationInFull } from "@provatia/platform-client";
@@ -23,10 +23,10 @@ function wholeMinute(instant: string): string {
 }
 
 /**
- * The notice of the draft `examination`, read as `read`: nothing when they
- * fit, and that it could not be checked when the platform did not answer with
- * it. One who `changes` the examination is offered the later end, or, where
- * none is sure to do, the way to its settings.
+ * The notice of `examination`, which is not closed, read as `read`: nothing
+ * when they fit. One who `changes` the examination is offered the later end, or, where
+ * none is sure to do, the way to its settings, and is told that it could not be
+ * checked when the platform did not answer with it.
  */
 export function CutShortNotice({
   examination,
@@ -50,7 +50,7 @@ export function CutShortNotice({
     return null;
   }
   if (cutShort === undefined) {
-    return <Notice>{words.cutShortUnchecked}</Notice>;
+    return changes ? <Notice>{words.cutShortUnchecked}</Notice> : null;
   }
   const said = words.mayBeCutShort(cutShort.entries, shownAt(end, language));
   if (cutShort.finishes_at === undefined) {

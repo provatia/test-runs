@@ -1,6 +1,6 @@
 //! The entries that the end of an examination may cut short, since their
 //! additional time or breaks may not fit before it, of which staff learn
-//! before its publication
+//! until its close
 //! (`specs/platform/attempt-settings` "Time that does not fit before the
 //! end").
 
@@ -9,7 +9,7 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::ExaminationSettings;
-use super::entry_times::{EntryGroup, longest_breaks};
+use super::entry_times::{EntryGroup, Progress, longest_breaks};
 use super::test_times::{TestTimes, TimeTerms, later};
 
 /// The entries whose candidates may not finish before the end of the
@@ -20,10 +20,10 @@ pub(crate) struct CutShort {
     /// `break_minutes`, each whose candidate is granted breaks.
     #[schema(minimum = 0)]
     entries: i64,
-    /// When the last of them would finish, having started at `closes_at`,
-    /// used the time of each test part they take, and taken every break;
-    /// absent when there is none, or when nothing limits the time or the
-    /// breaks of one.
+    /// When the last of them would finish, having started at `closes_at`
+    /// unless they started before, used the time of each test part they take,
+    /// and taken every break; absent when there is none, or when nothing
+    /// limits the time or the breaks of one.
     #[serde(
         with = "time::serde::rfc3339::option",
         skip_serializing_if = "Option::is_none"
@@ -32,13 +32,22 @@ pub(crate) struct CutShort {
     finishes_at: Option<OffsetDateTime>,
 }
 
+impl CutShort {
+    /// Whether it is any entry.
+    pub(crate) const fn is_any(&self) -> bool {
+        self.entries > 0
+    }
+}
+
 /// Those of `groups`, the entries of the examination of `settings`, whose
 /// test has `times`, that may not finish before its end by their additional
-/// time or breaks: none when it states no end.
+/// time or breaks: none when it states no end, and none of those whose attempt
+/// is over, or can start no more at `now`.
 pub(crate) fn count(
     settings: &ExaminationSettings,
     times: &TestTimes,
     groups: &[EntryGroup],
+    now: OffsetDateTime,
 ) -> CutShort {
     let Some(end) = settings.window.ends_at() else {
         return CutShort::default();
@@ -46,13 +55,19 @@ pub(crate) fn count(
     let mut entries = 0;
     let mut finishes_at = Some(end);
     for group in groups {
+        let Some(start) = latest_start(settings, group, now) else {
+            continue;
+        };
         let terms = &group.terms;
-        let own = latest_finish(settings, times, group, terms);
-        let usual = latest_finish(settings, times, group, &terms.usual());
+        let own = latest_finish(settings, times, start, terms);
+        let usual = latest_finish(settings, times, start, &terms.usual());
         let is_cut = own != usual && own.is_none_or(|own| own > end);
         if is_cut || (terms.breaks && settings.break_minutes.is_none()) {
             entries += group.entries;
-            finishes_at = finishes_at.zip(own).map(|(latest, own)| latest.max(own));
+            let is_limited = !settings.part_schedule.is_empty() || times.maximum(terms).is_some();
+            finishes_at = finishes_at
+                .zip(own.filter(|_| is_limited))
+                .map(|(latest, own)| latest.max(own));
         }
     }
     CutShort {
@@ -61,17 +76,35 @@ pub(crate) fn count(
     }
 }
 
-/// When an attempt with `terms` of an entry of `group` finishes at the latest,
-/// with every break; `None` where nothing limits it.
+/// When the attempts of `group`, in the examination of `settings`, started, or
+/// start at the latest; `None` where they are over, or can start no more at
+/// `now`.
+pub(crate) fn latest_start(
+    settings: &ExaminationSettings,
+    group: &EntryGroup,
+    now: OffsetDateTime,
+) -> Option<OffsetDateTime> {
+    match group.progress {
+        Progress::NotStarted => {
+            let closes_at = settings.window_in(group.room.as_deref()).closes_at();
+            (closes_at > now).then_some(closes_at)
+        }
+        Progress::UnderWay(started_at) => Some(started_at),
+        Progress::Over => None,
+    }
+}
+
+/// When an attempt with `terms` that starts at `start` finishes at the latest,
+/// with every break, as far as its time is known ([`TestTimes::known_maximum`]);
+/// `None` where nothing limits it.
 fn latest_finish(
     settings: &ExaminationSettings,
     times: &TestTimes,
-    group: &EntryGroup,
+    start: OffsetDateTime,
     terms: &TimeTerms,
 ) -> Option<OffsetDateTime> {
     let finish = if settings.part_schedule.is_empty() {
-        let window = settings.window_in(group.room.as_deref());
-        later(window.closes_at(), times.maximum(terms)?)
+        later(start, times.known_maximum(terms)?)
     } else {
         times.last_close(&settings.part_schedule, terms)?
     };
@@ -122,6 +155,19 @@ mod tests {
         TestTimes::of(&serde_json::from_value(described).expect("a description"))
     }
 
+    /// The times of a test of instructions without a limit, and of a part of
+    /// `seconds`.
+    fn after_instructions(seconds: f64) -> TestTimes {
+        let described = answer(
+            "ContentDescription",
+            json!({ "structure": { "parts": [
+                { "identifier": "I" },
+                { "identifier": "P", "time_limits": { "maximum_seconds": seconds } },
+            ] } }),
+        );
+        TestTimes::of(&serde_json::from_value(described).expect("a description"))
+    }
+
     /// Two entries for each of `supports`, whose candidates' PNP documents hold
     /// it.
     fn entries(supports: &[&str]) -> Vec<EntryGroup> {
@@ -134,10 +180,14 @@ mod tests {
                 room: None,
                 entries: 2,
                 terms: TimeTerms::new(ContextValues::default(), BTreeMap::new(), Some(&document)),
+                progress: Progress::NotStarted,
             }
         };
         supports.iter().map(of).collect()
     }
+
+    /// Before admission closes.
+    const NOW: OffsetDateTime = datetime!(2047-01-11 08:30 UTC);
 
     const BREAKS: &str = "<environment><breaks>true</breaks></environment>";
     const HALF_MORE: &str =
@@ -166,7 +216,8 @@ mod tests {
                 count(
                     &settings(break_minutes),
                     &times(seconds),
-                    &entries(supports)
+                    &entries(supports),
+                    NOW,
                 ),
                 CutShort {
                     entries: entries_cut,
@@ -175,6 +226,63 @@ mod tests {
                 "{break_minutes:?} {seconds:?} {supports:?}"
             );
         }
+    }
+
+    /// platform/attempt-settings#Additional time beside a part without a limit
+    /// platform/attempt-settings#Unlimited time beside a part without a limit
+    #[test]
+    fn beside_a_part_without_a_limit_the_time_of_the_others_counts_and_no_time_would_surely_do() {
+        for (seconds, break_minutes, support, entries_cut) in [
+            // Until 11:01:30 at least, and until 11:00.
+            (4_860.0, Some(15), HALF_MORE, 2),
+            (4_800.0, Some(15), HALF_MORE, 0),
+            (6_360.0, Some(15), BREAKS, 2),
+            (6_300.0, Some(15), BREAKS, 0),
+            (7_260.0, Some(15), "", 0),
+            (60.0, None, BREAKS, 2),
+            (60.0, Some(15), UNLIMITED, 2),
+        ] {
+            let cut = count(
+                &settings(break_minutes),
+                &after_instructions(seconds),
+                &entries(&[support]),
+                NOW,
+            );
+            let expected = CutShort {
+                entries: entries_cut,
+                finishes_at: None,
+            };
+            assert_eq!(cut, expected, "{seconds} {break_minutes:?} {support}");
+        }
+    }
+
+    /// platform/attempt-settings#More time given after the publication
+    /// platform/attempt-settings#End set before a candidate with more time finishes
+    #[test]
+    fn an_attempt_counts_from_its_start_and_no_more_once_it_is_over_or_can_start_no_more() {
+        let settings = settings(None);
+        let with = |progress, now| {
+            let mut groups = entries(&[HALF_MORE]);
+            groups[0].progress = progress;
+            count(&settings, &times(Some(7_200.0)), &groups, now)
+        };
+        let cut = |finishes_at| CutShort {
+            entries: 2,
+            finishes_at: Some(finishes_at),
+        };
+        let at_the_close = datetime!(2047-01-11 09:00 UTC);
+
+        let not_started = with(Progress::NotStarted, NOW);
+        assert_eq!(not_started, cut(datetime!(2047-01-11 12:00 UTC)));
+        let absent = with(Progress::NotStarted, at_the_close);
+        assert_eq!(absent, CutShort::default());
+        let since = |started_at| with(Progress::UnderWay(started_at), at_the_close);
+        assert_eq!(
+            since(datetime!(2047-01-11 08:20 UTC)),
+            cut(datetime!(2047-01-11 11:20 UTC))
+        );
+        assert_eq!(since(datetime!(2047-01-11 08:00 UTC)), CutShort::default());
+        assert_eq!(with(Progress::Over, NOW), CutShort::default());
     }
 
     /// platform/attempt-settings#Additional time in scheduled test parts
@@ -186,7 +294,7 @@ mod tests {
             opens_at: datetime!(2047-01-11 09:00 UTC),
             closes_at: datetime!(2047-01-11 11:00 UTC),
         }];
-        let cut_short = |supports| count(&settings, &times(None), &entries(supports));
+        let cut_short = |supports| count(&settings, &times(None), &entries(supports), NOW);
 
         assert_eq!(cut_short(&[""]), CutShort::default());
         assert_eq!(

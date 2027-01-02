@@ -125,6 +125,7 @@ class ProvatiaGraphicOrderInteraction extends GraphicInteraction {
         ({ element: hotspot, shape, outline }) => {
           const identifier = hotspot.getAttribute("identifier") ?? "";
           const place = places.get(identifier) ?? -1;
+          const isRefused = isComplete && place === -1;
           const center = centerOf(shape);
           return svg`<g
                   class="hotspot"
@@ -132,7 +133,8 @@ class ProvatiaGraphicOrderInteraction extends GraphicInteraction {
                   role="button"
                   aria-label=${`${place === -1 ? "" : `${String(place + 1)} `}${labels.get(identifier) ?? identifier}`}
                   aria-pressed=${String(place !== -1)}
-                  aria-disabled=${this.readOnly || (isComplete && place === -1) ? "true" : nothing}
+                  aria-disabled=${this.readOnly || isRefused ? "true" : nothing}
+                  ?data-refused=${isRefused}
                   tabindex="0"
                   @click=${() => this.#press(identifier)}
                   @keydown=${(event: KeyboardEvent) => {

@@ -11,10 +11,11 @@ use sqlx::{PgConnection, QueryBuilder};
 use time::OffsetDateTime;
 
 use super::query::push_in_rooms;
-use super::{Entry, EntryState, GivenScores, RoomEntries, unreleased};
+use super::{Entry, EntryState, GivenScores, RoomEntries, to_release};
 use crate::candidates;
 use crate::examinations::access_codes::IssuedCode;
 use crate::examinations::context::ContextValues;
+use crate::examinations::settings::ExaminationTitle;
 use crate::id::{CandidateRecordId, EntryId, ExaminationId, OrganizationId};
 use crate::records::StaffActor;
 use crate::score_reports;
@@ -33,7 +34,8 @@ macro_rules! entry_columns {
          (SELECT count(*) > 0 FROM entry_attempts AS attempt
           WHERE attempt.entry_id = entry.entry_id AND attempt.completed_at IS NULL)
              AS open_attempt,
-         entry.released_at, entry.number, entry.additional_seconds, entry.context_values,
+         entry.released_at, entry.held_at, entry.held_by, entry.held_by_id, entry.hold_reason,
+         entry.number, entry.additional_seconds, entry.context_values,
          entry.outcomes, entry.room, entry.created_at"
     };
 }
@@ -550,22 +552,18 @@ pub(crate) async fn update_state(
     Ok(held.into_iter().collect())
 }
 
-/// Gives `entry` the seconds `seconds` adds to each timed unit, and returns
-/// whether they differ from those it had.
+/// Gives `entry` the seconds `seconds` adds to each timed unit.
 pub(crate) async fn update_additional_seconds(
     transaction: &mut PgConnection,
     entry: EntryId,
     seconds: &BTreeMap<String, u32>,
-) -> Result<bool, sqlx::Error> {
-    let changed = sqlx::query(
-        "UPDATE entries SET additional_seconds = $2
-         WHERE entry_id = $1 AND additional_seconds IS DISTINCT FROM $2",
-    )
-    .bind(entry)
-    .bind(Json(seconds))
-    .execute(transaction)
-    .await?;
-    Ok(changed.rows_affected() == 1)
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE entries SET additional_seconds = $2 WHERE entry_id = $1")
+        .bind(entry)
+        .bind(Json(seconds))
+        .execute(transaction)
+        .await?;
+    Ok(())
 }
 
 /// Holds the settings of `entry` for a start that asks the kernel, for
@@ -680,61 +678,78 @@ pub(crate) async fn update_settings(
 }
 
 /// Stores the additional time, the values of context variables, and the scores
-/// from elsewhere that each of `stated`, which no attempt was started at,
-/// holds.
+/// from elsewhere that each of `stated`, which no attempt was started at, took
+/// along from the entry beside it, of the examination titled `from`, and of
+/// each score who gave it there, when, and why. A score given there since that
+/// entry was read is not among them.
 pub(crate) async fn update_stated(
     transaction: &mut PgConnection,
-    stated: &[&Entry],
+    from: &ExaminationTitle,
+    stated: &[(&Entry, EntryId)],
 ) -> Result<(), sqlx::Error> {
     if stated.is_empty() {
         return Ok(());
     }
-    let entries: Vec<EntryId> = stated.iter().map(|entry| entry.id).collect();
+    let (entries, former): (Vec<EntryId>, Vec<EntryId>) =
+        stated.iter().map(|(entry, from)| (entry.id, *from)).unzip();
     let seconds: Vec<_> = (stated.iter())
-        .map(|entry| Json(&entry.additional_seconds))
+        .map(|(entry, _)| Json(&entry.additional_seconds))
         .collect();
     let values: Vec<String> = (stated.iter())
-        .map(|entry| entry.context_values.to_json())
+        .map(|(entry, _)| entry.context_values.to_json())
         .collect();
-    let outcomes: Vec<_> = stated.iter().map(|entry| Json(&entry.outcomes)).collect();
+    let outcomes: Vec<_> = (stated.iter())
+        .map(|(entry, _)| Json(&entry.outcomes))
+        .collect();
     sqlx::query(
-        "UPDATE entries AS entry
-         SET additional_seconds = stated.additional_seconds,
-             context_values = stated.context_values, outcomes = stated.outcomes
-         FROM unnest($1::uuid[], $2::jsonb[], $3::text[], $4::jsonb[])
-              AS stated (entry_id, additional_seconds, context_values, outcomes)
-         WHERE entry.entry_id = stated.entry_id",
+        "WITH stating AS (
+             UPDATE entries AS entry
+             SET additional_seconds = stated.additional_seconds,
+                 context_values = stated.context_values, outcomes = stated.outcomes
+             FROM unnest($1::uuid[], $2::uuid[], $3::jsonb[], $4::text[], $5::jsonb[])
+                  AS stated (entry_id, former_id, additional_seconds, context_values, outcomes)
+             WHERE entry.entry_id = stated.entry_id
+             RETURNING entry.entry_id, stated.former_id, entry.outcomes
+         )
+         INSERT INTO entry_scores
+           (organization_id, entry_id, outcome, value, given_by, reason, given_at,
+            taken_along_from)
+         SELECT DISTINCT ON (stating.entry_id, given.outcome)
+                given.organization_id, stating.entry_id, given.outcome, given.value,
+                given.given_by, given.reason, given.given_at, $6
+         FROM stating JOIN entry_scores AS given ON given.entry_id = stating.former_id
+         WHERE given.value = stating.outcomes -> given.outcome -> 'value'
+         ORDER BY stating.entry_id, given.outcome, given.given_at DESC",
     )
     .bind(&entries)
+    .bind(&former)
     .bind(&seconds)
     .bind(&values)
     .bind(&outcomes)
+    .bind(from)
     .execute(transaction)
     .await?;
     Ok(())
 }
 
-/// Gives `entry` the values of context variables `values`, and returns
-/// whether they differ from those it had.
+/// Gives `entry` the values of context variables `values`.
 pub(crate) async fn update_context_values(
     transaction: &mut PgConnection,
     entry: EntryId,
     values: &ContextValues,
-) -> Result<bool, sqlx::Error> {
-    let changed = sqlx::query(
-        "UPDATE entries SET context_values = $2
-         WHERE entry_id = $1 AND context_values IS DISTINCT FROM $2",
-    )
-    .bind(entry)
-    .bind(values.to_json())
-    .execute(transaction)
-    .await?;
-    Ok(changed.rows_affected() == 1)
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE entries SET context_values = $2 WHERE entry_id = $1")
+        .bind(entry)
+        .bind(values.to_json())
+        .execute(transaction)
+        .await?;
+    Ok(())
 }
 
-/// Marks each entry of `entries` released, by the actor `by`, or by the
-/// assessment platform when `None`, unless it was released before, queues
-/// the check of their score reports, and returns those it released.
+/// Marks each entry of `entries` released, by the actor `by`, or, when `None`,
+/// by the assessment platform, which releases none that is held back, unless it
+/// was released before, queues the check of their score reports, and returns
+/// those it released.
 ///
 /// # Errors
 ///
@@ -750,6 +765,7 @@ pub async fn update_released(
     let released: Vec<EntryId> = sqlx::query_scalar(
         "WITH held AS (
              SELECT entry_id FROM entries WHERE entry_id = ANY($1) AND released_at IS NULL
+               AND (held_at IS NULL OR $3::uuid IS NOT NULL)
              ORDER BY entry_id FOR UPDATE
          )
          UPDATE entries AS entry
@@ -766,16 +782,37 @@ pub async fn update_released(
     Ok(released)
 }
 
+/// Holds the results of each of `entries` back for `by`, who may give `reason`,
+/// unless they are held back already, and returns whether any was not.
+pub(crate) async fn update_held(
+    transaction: &mut PgConnection,
+    entries: &[EntryId],
+    by: StaffActor,
+    reason: Option<&str>,
+) -> Result<bool, sqlx::Error> {
+    let held = sqlx::query(
+        "UPDATE entries SET held_at = now(), held_by = $2, held_by_id = $3, hold_reason = $4
+         WHERE entry_id = ANY($1) AND held_at IS NULL",
+    )
+    .bind(entries)
+    .bind(by.kind())
+    .bind(by.uuid())
+    .bind(reason)
+    .execute(transaction)
+    .await?;
+    Ok(held.rows_affected() > 0)
+}
+
 /// The entries of `examination`, of the organisation `transaction` acts for,
-/// that are completed and not released, and not every result of which is
-/// cancelled.
+/// that are completed and neither released nor held back, and not every result
+/// of which is cancelled.
 pub(crate) async fn list_unreleased(
     transaction: &mut PgConnection,
     examination: ExaminationId,
 ) -> Result<Vec<EntryId>, sqlx::Error> {
     sqlx::query_scalar(concat!(
         "SELECT entry_id FROM entries WHERE examination_id = $1 AND ",
-        unreleased!(),
+        to_release!(),
         " ORDER BY entry_id"
     ))
     .bind(examination)
@@ -867,17 +904,16 @@ pub(crate) async fn update_rooms(
 }
 
 /// Gives every entry of `examination`, of the organisation `transaction` acts
-/// for, that is in the first room of one of `names` the second, and returns
-/// those entries. The rows are locked in order of identifier, as
-/// [`update_state`] locks them.
+/// for, that is in the first room of one of `names` the second. The rows are
+/// locked in order of identifier, as [`update_state`] locks them.
 pub(crate) async fn rename_rooms(
     transaction: &mut PgConnection,
     examination: ExaminationId,
     names: &[(&Room, &Room)],
-) -> Result<Vec<EntryId>, sqlx::Error> {
+) -> Result<(), sqlx::Error> {
     let (from, to): (Vec<&str>, Vec<&str>) =
         (names.iter().map(|(from, to)| (from.as_str(), to.as_str()))).unzip();
-    sqlx::query_scalar(
+    sqlx::query(
         "WITH held AS (
              SELECT entry.entry_id, renamed.new_name
              FROM entries AS entry
@@ -886,14 +922,14 @@ pub(crate) async fn rename_rooms(
              ORDER BY entry.entry_id FOR UPDATE OF entry
          )
          UPDATE entries AS entry SET room = held.new_name
-         FROM held WHERE entry.entry_id = held.entry_id
-         RETURNING entry.entry_id",
+         FROM held WHERE entry.entry_id = held.entry_id",
     )
     .bind(examination)
     .bind(from)
     .bind(to)
-    .fetch_all(transaction)
-    .await
+    .execute(transaction)
+    .await?;
+    Ok(())
 }
 
 /// How many entries of `examination`, of the organisation `transaction` acts

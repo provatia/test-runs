@@ -26,11 +26,15 @@ The player SHALL run a portable custom interaction as the QTI 3 Best Practices a
 - **THEN** the player calls the instance's `oncompleted` before removing it
 
 ### Requirement: State without a response
-Where the state of a portable custom interaction changes and its response does not, as when it gives the one it starts in, the player SHALL record that state alone. The response may be a default of the content, which is an answer only once the candidate has given it.
+Where the state of a portable custom interaction changes and its response does not, as when it gives the one it starts in, the player SHALL record that state alone, and tell the candidate of no save. The response may be a default of the content, which is an answer only once the candidate has given it.
 
 #### Scenario: Default left as it is
 - **WHEN** an interaction whose response has the default `Phobos` gives the state it starts in, and the candidate leaves it as it is
 - **THEN** the kernel records that state and no response, so that the question counts as not answered
+
+#### Scenario: Change told of as an interaction starts
+- **WHEN** an interaction that holds no response sends `qti-interaction-changed` as it starts, and its `getResponse` returns none
+- **THEN** the player records its state alone
 
 ### Requirement: Response read before leaving
 The player SHALL read the response and state of each portable custom interaction of the item on screen before the candidate leaves the item, and of an interaction before calling its `oncompleted`, and SHALL record for the item that showed the interaction those that changed since it last reported them.
@@ -118,6 +122,10 @@ While the status of a portable custom interaction is `closed`, the player SHALL 
 #### Scenario: Pause while an answer is typed
 - **WHEN** a candidate has typed "1" into an interaction without a `setRenderingProperties`, a client suspends the attempt, they type "2" on, and the attempt resumes
 - **THEN** the interaction holds "1" throughout, a screen reader is told "Your answer: 1" during the pause, and Tab leads into the interaction again after it
+
+#### Scenario: Pause right after the last key
+- **WHEN** a client suspends the attempt a tenth of a second after a candidate has typed "1" into an interaction, their first answer to it
+- **THEN** the answer is reported at once, and a screen reader is told "Your answer: 1", and at no time that there is no answer
 
 #### Scenario: Closed interaction wider than a phone
 - **WHEN** a candidate returns on a phone to a question that takes no more answers, whose interaction is wider than the screen

@@ -21,6 +21,8 @@ The tool takes resource link launches and deep linking requests of LTI 1.3, and 
 | The progress of an attempt before its completion (Assignment and Grade Services 2.0, section 3.4.7) | A score is sent once the attempt has a result | It would cost each learning platform a request for each start, and no buyer has asked for it |
 | A key pair of its own for each system (Security Framework 1.0, section 7.2) | One key pair signs for every learning platform, and is [rotated](#signing-keys) | Each message names the client and the audience it is for |
 
+It does not use the Names and Role Provisioning Services 2.0, by which a tool reads the members of a course: it knows a learner from their first launch on, and a teacher sees who has completed no attempt in the gradebook of the learning platform, where they have no score. The [certification guide of LTI Advantage](https://www.imsglobal.org/spec/lti/v1p3/cert/) asks a tool for "either one or two services" to be LTI Advantage Certified (section 2.1), with the reason for one left out (section 4.2.2), and for "all three services" to be LTI Advantage Complete (section 2.2).
+
 ## Endpoints
 
 | Endpoint | Serves |

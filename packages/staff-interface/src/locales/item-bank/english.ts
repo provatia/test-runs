@@ -56,7 +56,15 @@ export const ENGLISH = {
     setFirst: (sets: string) => `Takes it from ${sets}: change the set first`,
     examinationsOf: "Examinations with this question",
     noneOnPage: "None on this page.",
+    examinationsOfPassage: "Examinations with this passage",
+    keptEarlier: "Examinations that keep an earlier version",
+    keptAsPublished:
+      "They go on as they were published, with the time limit, the order, and the instructions of that version. Rescoring one takes over corrected scoring, questions, and passages, and nothing else. Another examination made like it has the latest version. Once the first is closed, its page enters all who have not taken it in the other, with new codes.",
+    makeLike: "Make another like this",
     useCorrected: "Use the corrected question",
+    usePassage: "Use the corrected passage",
+    reachesWhoBegins: (version: number) =>
+      `Whoever begins from now on reads version ${String(version)}. Whoever has begun keeps the version they began with, and no score changes.`,
     reachesExaminations: (version: number) =>
       `The answers of everyone who has started are scored by version ${String(version)}. Candidates who have not started get the corrected version.`,
     byAdministrator: "An administrator does this.",
@@ -247,6 +255,8 @@ export const ENGLISH = {
       `${extension} ${place}${title === undefined ? "" : ` in “${title}”`}`,
     unreachedEntries: (outcome: string, entries: string) =>
       `The table of ${outcome} never uses what it gives for ${entries}, since an earlier entry takes every such score. A table of lower bounds begins with the highest.`,
+    hiddenEntries: (variable: string, answers: string) =>
+      `The mapping of ${variable} never gives its points for ${answers}, since an earlier entry takes every such answer. An entry that tells capitals apart stands before one that does not.`,
     outcomes: "Scores",
     outcome: "Score",
     minimum: "Lowest",
@@ -266,6 +276,8 @@ export const ENGLISH = {
         ? "It is gone for good. Export it first if you may need it again."
         : `All ${String(versions)} versions are gone for good. Export them first if you may need them again.`,
     isDeleted: (title: string) => `“${title}” is deleted.`,
+    changedBeforeDeletion:
+      "It was changed after you opened it, so it is not deleted. This page shows it as it is now: look at it, and delete it again.",
     deletedAfterPreview:
       "It is being deleted. A preview or a deleted examination that used it is being removed first.",
     keptByPreview:
@@ -334,8 +346,6 @@ export const ENGLISH = {
   exchange: {
     offer: "Exchange questions",
     refusals: {
-      questions_not_exchangeable:
-        "The questions of this test cannot be exchanged here. It uses a file of its package that a new version would lack, such as a picture or settings that choose its questions, or it is too large. Exchange them in the program it came from, then import it again.",
       test_changed:
         "This test was changed after you opened it, so yours was not saved. Its questions are shown now as they are: check them, and save again.",
     },
@@ -356,6 +366,8 @@ export const ENGLISH = {
     pickerTitle: (title: string) => `In place of “${title}”`,
     hasLater: (latest: number, held: number) =>
       `This question was changed since: the test has version ${String(held)}, and the latest is version ${String(latest)}.`,
+    isAgain: (latest: number, earlier: number) =>
+      `Version ${String(latest)} is version ${String(earlier)} again.`,
     useVersion: (version: number) => `Use version ${String(version)}`,
     use: "Use",
     useTitle: (title: string) => `Use “${title}”`,
@@ -373,6 +385,8 @@ export const ENGLISH = {
         ? "No question is exchanged yet."
         : `${counted(count, "question")} exchanged.`,
     none: "No question is exchanged yet. Exchange one, then save.",
+    takesPassages: (count: number) =>
+      `The version you save also has the corrected ${count === 1 ? "passage" : "passages"}`,
     notTaken: (title: string) =>
       `“${title}” cannot be used any more. Exchange it for another.`,
     saved: (version: number) => `Version ${String(version)} is saved.`,
@@ -384,7 +398,7 @@ export const ENGLISH = {
     revise: "Change it",
     reviseTitle: (title: string) => `Change “${title}”`,
     revisePurpose: (version: number) =>
-      `You start from version ${String(version)}, which stays as it is.`,
+      `You start from version ${String(version)}, which stays as it is. Examinations already made keep theirs.`,
     title: "Title of the test",
     navigation: "How a candidate moves through the test",
     navigations: {

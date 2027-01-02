@@ -37,14 +37,17 @@ services:
       PROVATIA_KERNEL_DATABASE_PASSWORD: ${PROVATIA_KERNEL_DATABASE_PASSWORD:?set the password of the kernel's role provatia}
       PROVATIA_PLATFORM_DATABASE_PASSWORD: ${PROVATIA_PLATFORM_DATABASE_PASSWORD:?set the password of the assessment platform's role provatia_platform}
     volumes:
-      - ./create-databases.sh:/docker-entrypoint-initdb.d/create-databases.sh:ro
+      - ${PROVATIA_CONTAINER_FILES:?set the directory that holds create-databases.sh and proxy/}/create-databases.sh:/docker-entrypoint-initdb.d/create-databases.sh:ro
       - postgres:/var/lib/postgresql/data
     # The server's socket and lock files, and the temporary files of its
     # entrypoint.
     tmpfs:
       - /var/run/postgresql
       - /tmp
-    restart: unless-stopped
+    # As Docker starts again after a crash, it stops the containers that go on
+    # without it, and under `unless-stopped` leaves them so, as if an operator
+    # had stopped them (`daemon/kill.go` of Moby 29.4.2).
+    restart: always
     logging: *logging
     read_only: true
     cap_drop: [ALL]
@@ -72,7 +75,7 @@ services:
     ports:
       - 127.0.0.1:${PROVATIA_KERNEL_PORT:-8080}:8080
     stop_grace_period: 30s
-    restart: unless-stopped
+    restart: always
     logging: *logging
     read_only: true
     cap_drop: [ALL]
@@ -99,7 +102,7 @@ services:
     ports:
       - 127.0.0.1:${PROVATIA_LTI_PORT:-8081}:8081
     stop_grace_period: 30s
-    restart: unless-stopped
+    restart: always
     logging: *logging
     read_only: true
     cap_drop: [ALL]
@@ -125,7 +128,7 @@ services:
     # docs/platform.md#memory adds it up.
     mem_limit: 1g
     stop_grace_period: 30s
-    restart: unless-stopped
+    restart: always
     logging: *logging
     read_only: true
     cap_drop: [ALL]

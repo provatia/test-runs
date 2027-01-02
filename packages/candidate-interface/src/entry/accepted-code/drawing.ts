@@ -4,7 +4,11 @@
  * needs them, and draws each page. It loads once a code is entered, so that
  * the entry page loads without it.
  */
-import type { AttemptAccess, ProblemCode } from "@provatia/platform-client";
+import {
+  type AttemptAccess,
+  type ProblemCode,
+  whenShownAfter,
+} from "@provatia/platform-client";
 import { forgetVolume } from "@provatia/player-components/last-volume";
 import { loadLocale } from "@provatia/player-components/load-locale";
 import {
@@ -123,6 +127,9 @@ export class EnteredPages {
   /** Where the download stands of each score report not there, by its number. */
   readonly #downloads = new Map<string, Download>();
 
+  /** Calls off the next drawing of the page as it stands. */
+  #callOffDrawing: (() => void) | undefined;
+
   constructor(page: LitElement, way: Way) {
     this.#page = page;
     this.#way = way;
@@ -130,6 +137,9 @@ export class EnteredPages {
     adoptStyles(page.renderRoot as ShadowRoot, [...elementStyles, ...STYLES]);
     way.leaveAttempt = async () =>
       page.renderRoot.querySelector("provatia-player")?.leaveEnded();
+    for (const press of ["click", "keydown"]) {
+      page.addEventListener(press, () => (way.hasActed = true), true);
+    }
     // A browser has no locks for a page that is served without TLS.
     if ("locks" in navigator) {
       void navigator.locks.request(
@@ -207,6 +217,13 @@ export class EnteredPages {
 
   /** The page `view`, in `locale`, and what is said over it. */
   page(view: EnteredView, locale: Locale): TemplateResult {
+    this.#callOffDrawing?.();
+    if (view.page !== "attempt") {
+      // An hour that passes while the page is open is told no more.
+      this.#callOffDrawing = whenShownAfter(60_000, () => {
+        this.#page.requestUpdate();
+      });
+    }
     return html`${this.#pageOf(view, locale)} ${this.#otherCode(locale)}`;
   }
 

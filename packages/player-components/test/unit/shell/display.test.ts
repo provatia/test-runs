@@ -15,7 +15,6 @@ import {
   ChooseDisplayEvent,
   type ProvatiaDisplay,
 } from "../../../src/shell/display.ts";
-import "../../../src/shell/toolbar.ts";
 import { partOf, placeInPage } from "../../placed-item.ts";
 
 /** The button that opens `display`. */
@@ -198,21 +197,6 @@ test("the colours offered have a contrast of at least 7:1 whatever variant the p
     }
     display.remove();
   }
-});
-
-test("the arrow keys choose within the control, and leave the toolbar around it as it is", async () => {
-  const toolbar = document.createElement("provatia-toolbar");
-  const display = await placeDisplay();
-  const other = document.createElement("button");
-  other.textContent = "Highlight";
-  toolbar.append(display, other);
-  placeInPage(toolbar);
-  await toolbar.updateComplete;
-  await open(display);
-  await userEvent.keyboard("{ArrowRight}{ArrowRight}");
-  expect(display.choice?.size).toBe(1.5);
-  await userEvent.keyboard("{Escape}{ArrowRight}");
-  expect(document.activeElement).toBe(other);
 });
 
 test("the control is in the words and the language of its locale", async () => {

@@ -64,7 +64,7 @@ No endpoint does what these do, so a program that signs customers up, or bills t
 | `organization replace-credential --organization <organization>` | Replaces the organisation's API credential with the one given |
 | `organization remove --organization <organization> [--even-if-published]` | [Removes the organisation](#removing-an-organisation) with everything the platform stores of it, and prints its tenant |
 | `organization rotate-report-key --organization <organization>` | Stores a new report key of the organisation, published at once and signing from a minute after, and prints its identifier |
-| `organization revoke-report-key --organization <organization> --key <key>` | Signs each issued report the earlier key signed again under the current one, keeping its number, and then removes the key from the key set and erases its private part. It refuses the current key and one newer. Run again after an interruption, it goes on |
+| `organization revoke-report-key --organization <organization> --key <key>` | Signs each issued report the earlier key signed again under the current one, keeping its number, and then removes the key from the key set and erases its private part. A report whose examination was deleted before is not signed again: its QR code verifies no more. It refuses the current key and one newer. Run again after an interruption, it goes on |
 | `staff create-administrator --organization <organization> --email-address <address> --display-name <name>` | Creates an administrator, and prints their [invitation link](installing.md#the-first-organisation) |
 | `staff reset --email-address <address>` | Resets a staff member's sign-in, and prints their [reset link](#recovering-a-staff-members-sign-in) |
 
@@ -105,9 +105,9 @@ To stop serving an organisation, as one that does not pay or does harm, [suspend
 
 ### Removing an organisation
 
-An organisation whose service ends as agreed has its examinations closed by its staff, and [everything it holds taken out](platform-api/data-export.md#an-organisation), before it is removed. Both need the kernel, which refuses them for a suspended tenant, so a suspended organisation is removed without them, or reinstated for them:
+An organisation whose service ends as agreed has its examinations closed by its staff, and [everything it holds taken out](platform-api/data-export.md#an-organisation), before it is removed. Both need the kernel, which refuses them for a suspended tenant, so a suspended organisation is removed without them, or reinstated for them. Then:
 
-1. Leave the tenant suspended, so that no candidate goes on with an attempt nobody would see the result of.
+1. [Suspend the tenant](#suspending-an-organisation), if it is not suspended, so that no candidate goes on with an attempt nobody would see the result of.
 2. Remove the organisation with `--even-if-published`. Its published examinations go with it.
 3. Read [what the tenant used](#what-an-organisation-uses) for its last bill, and [delete it](kernel.md#deleting-a-tenant) in the kernel with `--even-if-open`, which deletes the content, deliveries, attempts, and results.
 
@@ -130,17 +130,36 @@ Two endpoints of each service take no credential:
 | Endpoint | Answers | An orchestrator |
 |---|---|---|
 | `GET /health/live` | 200 while the process runs | Restarts an instance that does not answer |
-| `GET /health/ready` | 200 once everything the service needs answers, and 503 when one of these does not within 10 seconds, and from a termination signal on. The log holds `a dependency is not reachable` for each that does not answer, with its name in `dependency` and the reason in `error`: of a database what its server says, or `pool timed out` when it does give a connection, and the instance's own are all in use | Sends requests only to an instance that answers 200 |
+| `GET /health/ready` | 200 once everything the service needs answers, and 503 when one of these does not within 10 seconds, and from a termination signal on | Sends requests only to an instance that answers 200 |
 
 | Service | Needs |
 |---|---|
-| Kernel | Its database. While the object store does not answer, the requests that need it are refused with `temporarily_unavailable` |
-| Assessment platform | Its database. Staff members still sign in while the kernel cannot be reached |
+| Kernel | Its database, and a [note](kernel.md#outages) of its own there that it serves, at most 15 seconds old, which a full disk prevents, and the [loss of the standbys](#when-answers-wait-for-a-standby) that answers wait for. While the object store does not answer, the requests that need it are refused with `temporarily_unavailable` |
+| Assessment platform | Its database, and such a note of its own. Staff members still sign in while the kernel cannot be reached |
 | LTI tool | Its database, and the signing key in it |
+
+The log says why an instance is not ready:
+
+| Record | Its `error` |
+|---|---|
+| `a dependency is not reachable`, with the name in `dependency` | Of a database, what its server says, or `pool timed out` where the server gives a connection, and the instance's own are all in use |
+| `the instance did not note that it serves` | Why the note failed |
 
 An instance of the kernel starts only once its database has answered it, and it has found the installation's object store, by an empty object `installations/<identifier>` that the first instance stored there. It ends with the reason otherwise, so that a wrong address, or a host whose shared directory is not mounted, stops at the first new instance. Where every object is lost, and no copy of them is left, store an empty object at the key that the reason names, and the kernel goes on without them.
 
 An instance that hangs, having carried out nothing for 30 seconds, logs `the instance hangs, and ends to be started again` and ends with status 1. An instance whose database server falls silent as it starts says so and ends in the same way, within a minute. An installation by Compose starts it again, as it does whatever ends, and acts on no health.
+
+### When a service is away
+
+On [one machine](installing.md#on-one-machine), one command starts every service that is away, whatever stopped it, and interrupts none that runs:
+
+```sh
+installation/installation.sh compose up --detach --no-recreate
+```
+
+Each service keeps the release and the settings that it had, so the command is right after an [upgrade](#an-installation-by-compose) that was cut off too. Only what a [restoration](#restoring-a-backup) that was cut off left is deleted instead.
+
+Where an address does not answer a minute later, `installation/installation.sh check` says what else is wrong, `installation/installation.sh compose ps --all` which service is away or starts again and again, and `installation/installation.sh compose logs --tail 50 <service>` why. One that runs and does not answer is started anew by `installation/installation.sh compose restart <service>`.
 
 ## Stopping
 
@@ -160,6 +179,8 @@ flowchart LR
 An instance that does not listen yet, since it still waits for its database, exits at once.
 
 Docker ends a container 10 s after its signal unless told otherwise, and with it the requests in progress: `installation/compose.yaml` grants 30 s, and `docker run` does with `--stop-timeout 30`.
+
+A service that you stop by `installation/installation.sh compose stop` starts again with Docker or the machine. To keep it away, remove its container by `installation/installation.sh compose rm --stop <service>`, or all of them by `installation/installation.sh compose down`, which keep the databases and the files, and delete the logs. [One command](#when-a-service-is-away) starts it again.
 
 ## Backup
 
@@ -333,21 +354,22 @@ installation/installation.sh upgrade
 
 ```mermaid
 flowchart LR
-  backup["Write a backup<br/>beside the last one"] --> build["Build the images,<br/>the longest step"] --> kernel["Replace the kernel:<br/>candidates go on"] --> migrate["Migrate the platform and the LTI tool<br/>while they serve"] --> start["Replace both: attempts go on; launches, entry,<br/>and the staff's pages are away for seconds"]
+  backup["Write a backup<br/>beside the last one"] --> build["Build the images,<br/>the longest step"] --> kernel["Replace the kernel:<br/>candidates go on"] --> migrate["Migrate the platform and the LTI tool<br/>while they serve"] --> try["Try both out<br/>beside the earlier ones"] --> start["Replace both: attempts go on; launches, entry,<br/>and the staff's pages are away for seconds"]
 ```
 
-The command prints how long the platform was away.
+The command prints how long the platform was away. Until it has ended, delete no images, as `docker image prune --all` does: a failed upgrade goes back to those of the earlier release.
 
-When a step fails, the command says why, puts back what the step changed, and ends with status 1. Mend the cause, and give it again, as also after a loss of power half-way:
+When a step fails, the command says why, with the end of the log of what did not start, puts back what the step changed, unless it is the last, and ends with status 1. Mend the cause, and give it again, as also after a loss of power half-way:
 
 | What fails | What serves |
 |---|---|
-| The backup, the build, the kernel's `migrate`, or the start of the new kernel within 30 seconds | The earlier release, whole |
-| `migrate` of the platform or the LTI tool, or the start of one within 60 seconds | The new kernel, and the earlier two |
+| The backup, the build, the kernel's `migrate`, or the start of the new kernel within 30 seconds | What served before the command: the earlier release, whole, or, where an upgrade that went no further had replaced the kernel, that kernel and the earlier two |
+| `migrate` of the platform or the LTI tool, or the start of one within 60 seconds | The new kernel, and the earlier two, which go on until the new ones are ready. Had one of them stopped before, it is started again with the settings and the Compose files of now, and the command says if that fails too |
+| The start of PostgreSQL or of the proxy, which a release may change | Nothing, until both run. The new release is in place, so end the cause, and give `installation/installation.sh compose up --detach` |
 
 When a fault shows later, give `installation/installation.sh compose up --detach --no-deps --build lti-tool platform` in a checkout of the earlier release, without `lti-tool` where there is none. Nothing that was recorded since is lost.
 
-A release that changes the image or the configuration of PostgreSQL or of the proxy starts it again as the platform starts, and so does a checkout at another path, from which both have files. Answers given in those seconds wait on the candidates' devices.
+A release that changes the image or the configuration of PostgreSQL or of the proxy starts it again once the new services are ready, which [serve with the earlier two until then](releasing.md#compatibility). Answers given in those seconds, which the command prints, wait on the candidates' devices.
 
 ## Keys
 
@@ -370,12 +392,14 @@ Each step waits until the one before has reached every instance of the service:
 | 3. Run `replace-key` of the service | The new key | The old key | Go on serving |
 | 4. Start each instance anew, those of the assessment platform after 24 hours | The new key | Unset | Read the new alone |
 
+On [one machine](installing.md#on-one-machine), the keys of the assessment platform and of the LTI tool stand in `/etc/provatia/installation.env`. The kernel's, and each second one, go into a [Compose file of your own](installing.md#configuration), and `installation/installation.sh compose up --detach` starts the service anew.
+
+- Before step 1, copy the new key to where the [secrets are held](data-protection.md#keys-and-secrets), beside the old one: a [backup](#backup) taken from step 2 on needs it. Destroy the old one there once no backup from before the end of step 3 is kept, and everywhere else after step 4.
 - A service that may stop for the change begins with step 2.
 - `replace-key` seals again up to 100 secrets a transaction, passes over a row that a request holds, and comes back to it. A running `pg_dump` holds up that of the kernel. It has ended once it prints `left under the second key: 0`. Interrupted, it is run again and goes on.
 - Until it has ended, the service refuses to start with the new key alone.
 - When it prints `no key opens what is left`, a stored secret is damaged: replace it as one of a [lost key](#losing-a-key).
 - The 24 hours are those in which a publication repeated with its `Idempotency-Key` is recognised by a digest under the old key.
-- After step 4, copy the new key to where the [secrets are held](data-protection.md#keys-and-secrets). Destroy the old one there once no [backup](#backup) from before step 3 is kept, and everywhere else at once.
 
 Whoever has read both the old key and the database knows the secrets themselves, which a new key does not change. Replace them too, by the table that follows, and the signing key with `key rotate`; then revoke the API credentials.
 
@@ -412,10 +436,11 @@ An attempt that waits then goes on, and a result that waits for the engine's sco
 
 [An installation on one machine](installing.md#on-one-machine) is away until that machine is back, or its [backup](#backup) is restored on another. One [on several](installing.md#on-several-machines) goes on, and needs an operator only where the primary, or its last standby, is lost.
 
-Once the services serve again, each candidate goes on with the time they had, and an examination that was to end during the [outage](kernel.md#outages), or within 24 hours after it, ends later, by as long as it was open meanwhile. Two things are left to the staff:
+Once the services serve again, each candidate goes on with the time they had, less an absence [of up to 15 seconds](kernel.md#outages), and an examination that was to end during the outage, or within 24 hours after it, ends later, by as long as it was open meanwhile. Three things are left to the staff:
 
-- An examination that ended meanwhile, and in which no attempt was open, or while the kernel served and the platform alone was away, is closed. Whoever could not enter it takes [another](staff-guide.md#enter-candidates-in-another-examination).
+- An examination whose end fell into the outage is closed where no attempt was open in it, or where the platform alone was away and the kernel served. Whoever could not enter it takes [another](staff-guide.md#enter-candidates-in-another-examination).
 - An attempt whose time was up, or that was ended, before the services were lost stays completed.
+- While the kernel alone is away, nobody can start, and the hour after which nobody starts stays where it was. Where candidates still wait to start, staff [set it later](staff-guide.md#settings), as they can until the examination is closed.
 
 A server that is switched off at night is away too: an examination open from Monday to Friday 15:00 then ends on Saturday at 05:00, after a night of 14 hours. Leave the server on for as long as an examination is open, or have the staff set its hours back on the last morning.
 
@@ -460,7 +485,7 @@ When the lost machine is back, empty its data directory and [make it a standby](
 
 ### When answers wait for a standby
 
-With both standbys gone, no row of `pg_stat_replication` has the `state` `streaming`, and saves hang, or are refused with 503. Readiness fails on an instance only once more answers wait there than it has connections, 32 unless set. It does so when the primary is gone too, but then this has no answer:
+With both standbys gone, no row of `pg_stat_replication` has the `state` `streaming`, and saves hang, or are refused with 503. The [notes](kernel.md#outages) of the kernel and of the assessment platform wait too: after 15 seconds readiness fails on every instance of both, and what lasts longer is an outage, which costs no candidate time. Readiness fails when the primary is gone too, but then this has no answer:
 
 ```sh
 pg_isready --host="$address"
@@ -474,8 +499,8 @@ pg_ctl reload
 ```
 
 - This needs no connection to the database. There may be none left, even for a superuser, since each instance of the kernel gives up the connections whose commits wait, and opens about 30 others a minute.
-- The notes of the kernel wait too, so what lasts longer than 15 seconds is an [outage](kernel.md#outages), and costs no candidate time.
-- The answers that waited are then stored, and 200 candidates all saved again within 15 seconds. Until a standby is back and the line is, the loss of the primary loses answers.
+- The answers that waited are then stored, and 200 candidates all saved again within 15 seconds.
+- Once a standby is back, and its `state` is `streaming`, delete the line and reload again. Until then the loss of the primary loses answers.
 - Never end the waiting with `pg_cancel_backend`: PostgreSQL then reports the commit as done, with a warning alone, and a candidate sees an answer as saved that no standby has.
 
 ## Logs and telemetry
@@ -499,7 +524,7 @@ Each service writes one JSON object a line on standard output, which `installati
 | `dependency` | What readiness finds not reachable | `database`, or `signing key` |
 | `signal` | [Telemetry](#telemetry) that the collector does not take | `traces` or `metrics` |
 
-An installation by Compose keeps the last 20 files of 100 MB of each service's records, which whoever may use Docker on the machine can read. To keep them for longer, send them on.
+An installation by Compose keeps at least the last 1.9 GB of each service's records, those of about 7 million requests, which whoever may use Docker on the machine can read. To keep them for longer, send them on.
 
 No record, metric, or trace holds a request's path, a secret, a token, a candidate's name or identifier, responses, comments, files, or PNP document, or content.
 
@@ -589,10 +614,10 @@ Of the machine:
 
 | Measure | Rises when | Alarm at, because | Do |
 |---|---|---|---|
-| Failed requests of `https://exams.<domain>/health/ready`, `https://kernel.<domain>/health/ready`, and, with the LTI tool, `https://lti.<domain>/health/ready` | Nobody can enter, or nobody can save: the machine, its network, its certificate, or a service is away | 2 in a row, a minute apart. An [upgrade](#an-installation-by-compose) stops the platform for less, unless its database holds several GB | See [Health](#health). On one machine, `installation/installation.sh compose ps` shows which service is away, `installation/installation.sh compose logs --tail 50 platform` why, and `installation/installation.sh compose restart platform` starts it again |
+| Failed requests of `https://exams.<domain>/health/ready`, `https://kernel.<domain>/health/ready`, and, with the LTI tool, `https://lti.<domain>/health/ready` | Nobody can enter, or nobody can save: the machine, its network, its certificate, or a service is away | 2 in a row, a minute apart. An [upgrade](#an-installation-by-compose) takes each of them away for less | On one machine, give [the command that starts what is away](#when-a-service-is-away) first, and read then what it was. Elsewhere, see [Health](#health) |
 | The age of the certificate of `exams.<domain>` | It is not renewed | 10 days before its end, when `openssl s_client -connect exams.<domain>:443 </dev/null \| openssl x509 -noout -checkend 864000` fails. One of 45 days, as Let's Encrypt [issues](https://letsencrypt.org/2025/12/02/from-90-to-45.html) from February 2028 on, is renewed 15 days before | Read `installation/installation.sh compose logs certificate`, end the cause that it names, and have it ask again with `installation/installation.sh compose restart certificate`. [One of your own](installing.md#the-certificate) is replaced by you |
-| The disk used | Everything is written to it. Once it is full, saves are refused with `temporarily_unavailable` while readiness still answers 200, and then PostgreSQL stops | Less free than twice what the day with the most candidates took, which the disk before it and after it tells. `check`, which does not know that day, tells of a disk more than 90 % full | Make room, or a larger disk, before the next examination. `docker builder prune` and `docker image prune` remove what the builds of the releases left, some GB each |
-| Whether a time server sets the clock: `timedatectl show --property=NTPSynchronized --value` | None does any more, while examinations open, attempts end, and the codes of the staff's authenticators are checked by it | `no` for 10 minutes, since it says so right after a start too | Start the program that sets it, such as chrony, or let it reach its time servers |
+| The disk used | Everything is written to it. Once it is full, saves are refused with `temporarily_unavailable`, readiness answers 503 within 15 seconds, and later PostgreSQL stops | Less free than twice what the day with the most candidates took, which the disk before it and after it tells. `check`, which does not know that day, tells of a disk more than 90 % full | Make room, or a larger disk, before the next examination. `docker builder prune` and `docker image prune` remove what the builds of the releases left, some GB each. The first does so on a full disk too. Where that is not enough, delete the oldest backups that lie on this disk and have their copy elsewhere, until `check` no longer names the disk, and where none is left, give the machine a larger one: PostgreSQL does not start without room. Then give [the command that starts what is away](#when-a-service-is-away), since Docker may have given PostgreSQL up. The time until then is [given back](kernel.md#outages), and no saved answer is lost: restore no backup, though the log of PostgreSQL speaks of it |
+| Whether a time server sets the clock: `timedatectl show --property=NTPSynchronized --value` | None does any more, while examinations open, attempts end, and the codes of the staff's authenticators are checked by it | `no` for 10 minutes, since it says so right after a start too | Start the program that sets it, such as chrony, or let it reach its time servers: where the clock is more than 10 seconds behind, between examinations if that can wait, since the ends of those that are open [come later by it](installing.md#clocks) and staff have to set them back |
 | The age of the newest [backup](#a-plan-for-backups), and of its copy: on the other machine, that of the newest file in `provatia/snapshots` | The nightly unit fails | Above 26 hours. `check` tells of the copy as soon as it failed | Read `journalctl --unit provatia-backup`, end the cause, and give `systemctl start provatia-backup`. Where the disk is full, remove the oldest, or give them a larger one: the nights to come do neither |
 
 Of every service:
@@ -613,7 +638,7 @@ Of the kernel:
 | `provatia.cat_engine.calls.failed` | An engine does not answer, or refuses | Above 0 for 2 minutes. After 10 the adaptive section ends with the items presented, and results wait for their score until the engine answers | Read the warnings that name the engine, and call whoever runs it. A secret that they have replaced is [given anew](#the-credentials-of-a-cat-engine) |
 | `provatia.events.lag` of a tenant | Its reader stopped, or a transaction of the kernel that recorded an event stays open | Above 120 seconds. The assessment platform and the LTI tool read an event as it is recorded, and again within a minute of a failure | Look at the reader's log, then for the transaction ([Event visibility](kernel.md#event-visibility)) |
 | `provatia.test_content.builds` | The instance serves more tests than its cache holds | Still rising 10 minutes after an examination began, by when each instance has read its test | Route the candidates of one delivery to the same instances |
-| `provatia.stored_data.unusable` | The kernel cannot use what it stored. Of the kind `attempt`, a candidate gets a 500 for each item they open or answer, and a rescoring leaves the scores of an attempt that has ended | Any, since it does not pass by itself | Read the `reason` in the log's `stored attempt cannot be used`, and the `attempt` in the request's record. Staff move the candidate with "Move to another examination", which completes the attempt with the answers stored. A record that names an `item` as that happens is of an answer the kernel could not read: an item that scores the answer awaits its score until staff annul the question, a result stays open where the test scores it in the item's place, no rescoring scores it, and what was stored of it stays in the column `unreadable` of the table `item_sessions` |
+| `provatia.stored_data.unusable` | The kernel cannot use what it stored. Of the kind `attempt`, a candidate gets a 500 for each item they open or answer, and a rescoring leaves the scores of an attempt that has ended | Any, since it does not pass by itself | Read the `reason` in the log's `stored attempt cannot be used`, and the `attempt` in the request's record. Staff move the candidate with "Move to another examination", which completes the attempt with the answers stored. A record that names an `item` as that happens is of an answer the kernel could not read, and no rescoring scores. An item that scores it awaits its score until staff annul the question. Where the test scores it in the item's place, the result stays open. What was stored of it stays in the column `unreadable` of the table `item_sessions` |
 
 Of the assessment platform:
 
@@ -621,7 +646,7 @@ Of the assessment platform:
 |---|---|---|---|
 | `provatia.platform.event_log.lag` of an organisation | Its kernel events are not applied: attempts do not complete, and nothing new is there to mark | Above 120 seconds. A quiet log reports up to 55, and a read that failed is tried again after 30 at most | Read the log for `following the kernel failed`, which gives the cause |
 | `provatia.queue.failures` | [Work no request triggers](platform.md#queued-work) fails: an examination does not close, a mark does not reach the kernel, or whatever else the kind names | An increase of one kind in each of 2 spans of 6 minutes. Work that keeps failing is tried again within that time, and a passing cause is over by the second | End the cause that the log names in `a queued row was not processed`, with the `organization`, in `the kernel did not do the work due on a resource`, with the `resource` too, or for `queued_work` in `the queue cannot be read`; the work follows by itself |
-| `provatia.platform.sign_ins` with the `outcome` `refused` | Somebody guesses passwords, or many staff members mistype. Where nobody gets in, the [clock](installing.md#clocks) of PostgreSQL's machine is wrong | More refused than accepted over 15 minutes, which mistyping seldom gives | The proxy takes 2 a second of one address. It logs no address, so have it log `$remote_addr` for `/v1/sign-in` meanwhile, and refuse the one most come from |
+| `provatia.platform.sign_ins` with the `outcome` `refused` | Somebody guesses passwords, or many staff members mistype. Where nobody gets in, the [clock](installing.md#clocks) of PostgreSQL's machine is wrong | More refused than accepted over 15 minutes, which mistyping seldom gives | The proxy takes 2 a second of one address. It logs no address, so have [its configuration](installing.md#in-front-of-the-services) log `$remote_addr` for `/v1/sign-in` meanwhile, and refuse the one most come from |
 
 Of the LTI tool:
 
@@ -639,7 +664,7 @@ Of a primary with [standbys](installing.md#on-several-machines), by a query:
 | `SELECT max(flush_lag) FROM pg_stat_replication` | Above 1 second for 1 minute, where nothing waits: as much is lost with the primary | Look at the network to the standby, and at its disk |
 | `SELECT last_failed_time > coalesce(last_archived_time, '-infinity') FROM pg_stat_archiver` | True for 5 minutes. The primary keeps what is not archived, and stops once its disk is full | Make room in the archive, or mend its command |
 
-A gauge that cannot be read reports nothing, so let its alarm sound for a missing value too, but for `provatia.events.lag`, which a tenant nobody reads lacks. Where a service reports nothing at all, its log says why in `telemetry cannot be exported`.
+A gauge that cannot be read reports nothing, so let its alarm sound for a missing value too, but for `provatia.events.lag` and `provatia.platform.event_log.lag`: a suspended tenant has neither, and one that nobody reads lacks the first. Where a service reports nothing at all, its log says why in `telemetry cannot be exported`.
 
 ## Scaling
 

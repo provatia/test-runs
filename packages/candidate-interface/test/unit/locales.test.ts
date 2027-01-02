@@ -89,7 +89,7 @@ test.each([
   ],
   [
     "not",
-    /\b(?:cannot|never|no|nobody|none|not|nothing|without)\b/i,
+    /\b(?:cannot|never|no|nobody|none|not|nothing|unanswered|without)\b/i,
     /\b(?:belum|bukan|jangan|tanpa|tidak)\b/i,
   ],
 ])(

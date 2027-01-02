@@ -3,6 +3,8 @@ import type { Meta, StoryObj } from "@storybook/web-components-vite";
 // The registry loads the control with the first media that needs it.
 import "../src/content/media-start.ts";
 
+import "../src/item/item.ts";
+import { ENGLISH } from "../src/locales/english.ts";
 import { INDONESIAN } from "../src/locales/indonesian.ts";
 import { focusOnceUpdated, onceUpdated } from "./support.ts";
 
@@ -23,7 +25,7 @@ type Story = StoryObj<Arguments>;
 /**
  * The control that starts an audio with `autoplay` and without `controls`,
  * whose start the browser refuses, as one does in a page the candidate has
- * not pressed in.
+ * not pressed in. It stands in an item, which says when media starts.
  */
 function render(story: Arguments): HTMLElement {
   const page = document.createElement("div");
@@ -44,20 +46,22 @@ function render(story: Arguments): HTMLElement {
   };
   const control = document.createElement("provatia-media-start");
   control.media = media;
-  if (story.indonesian) {
-    control.locale = INDONESIAN;
-  }
+  control.locale = story.indonesian ? INDONESIAN : ENGLISH;
   page.append(media, control);
-  if (story.focused) {
-    // The control shows once the browser has refused the first play, in
-    // the update that follows its first.
-    onceUpdated(control, () => {
-      focusOnceUpdated(control, (shown) =>
-        shown.shadowRoot?.querySelector("button"),
-      );
-    });
-  }
-  return page;
+  const item = document.createElement("provatia-item");
+  onceUpdated(item, () => {
+    item.shadowRoot?.append(page);
+    if (story.focused) {
+      // The control shows once the browser has refused the first play, in
+      // the update that follows its first.
+      onceUpdated(control, () => {
+        focusOnceUpdated(control, (shown) =>
+          shown.shadowRoot?.querySelector("button"),
+        );
+      });
+    }
+  });
+  return item;
 }
 
 /**

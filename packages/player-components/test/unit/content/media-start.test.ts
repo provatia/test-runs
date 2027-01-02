@@ -1,3 +1,5 @@
+import { nextEvent } from "@provatia/browser-testing/events";
+import { focusedElement } from "@provatia/browser-testing/shadow-roots";
 import { expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
@@ -33,20 +35,22 @@ test("a stimulus's recording that starts by itself and does not load has a contr
     throw new Error("the stimulus shows no recording");
   }
 
-  // The file can be reached now: a source is not looked at until the media
-  // is loaded again.
-  const source = document.createElement("source");
-  source.src = silence(0.1);
-  recording.removeAttribute("src");
-  recording.append(source);
+  // The file can be reached from now on. Put into the page here, Chromium and
+  // WebKit would load it before the press.
+  vi.spyOn(recording, "load").mockImplementationOnce(() => {
+    recording.src = silence(0.1);
+  });
   await userEvent.click(control() as Element);
   await expect.poll(() => recording.ended).toBe(true);
   await expect.poll(control).toBeNull();
   expect(root?.activeElement?.localName).toBe("provatia-volume-control");
 });
 
-/** player/rendering#Recording that the device stops */
-test("a recording that the device stops before its end has the control that plays it on", async () => {
+/**
+ * player/rendering#Recording that the device stops
+ * player/rendering#Focus as a recording plays on
+ */
+test("a recording that the device stops before its end has the control that plays it on, which keeps the focus until the end", async () => {
   const { item, body } = await renderBody(
     itemMarkup('<audio src="/orbit.wav" autoplay="true"/>'),
   );
@@ -70,12 +74,20 @@ test("a recording that the device stops before its end has the control that play
     .poll(() => control()?.textContent.trim())
     .toBe(ENGLISH.strings.media.play);
   const reached = recording.currentTime;
-  await userEvent.click(control() as Element);
-  await expect.poll(control).toBeNull();
+  const pressed = control();
+  const playing = nextEvent(recording, "playing");
+  // Without the focus, as Safari on a Mac and assistive technology press it.
+  pressed?.click();
+  await playing;
   // WebKit goes on from what has been heard, a tenth of a second behind.
   expect(recording.currentTime).toBeGreaterThan(reached - 0.2);
+  await expect.poll(() => recording.currentTime).toBeGreaterThan(reached);
+  expect(focusedElement()).toBe(pressed);
   await expect.poll(() => recording.ended).toBe(true);
-  expect(control()).toBeNull();
+  await expect.poll(control).toBeNull();
+  expect(bodyRoot(item).activeElement?.localName).toBe(
+    "provatia-volume-control",
+  );
 });
 
 /** player/rendering#Recording taken back by the phone's own controls */
@@ -111,18 +123,19 @@ test("a recording whose connection is lost plays on from where it stood, by the 
   // Pressed in, the page may start media by itself.
   await userEvent.click(item);
   const recording = body.querySelector("audio");
+  if (!recording) {
+    throw new Error("the item shows no recording");
+  }
   const start = async () => {
     const control = () =>
       body
         .querySelector("provatia-media-start")
         ?.shadowRoot?.querySelector("button");
     await expect.poll(control).not.toBeNull();
+    const playing = nextEvent(recording, "playing");
     await userEvent.click(control() as Element);
-    await expect.poll(control).toBeNull();
+    await playing;
   };
-  if (!recording) {
-    throw new Error("the item shows no recording");
-  }
   // The file is not served; silence stands in for it, and this for what a
   // browser says of one that stops coming, until it is loaded again.
   recording.src = silence(4);
@@ -177,8 +190,11 @@ test("a question's own recording that starts by itself without controls plays on
   expect([again?.autoplay, again?.ended]).toEqual([true, false]);
 });
 
-/** player/rendering#Recording played on by the keyboard on a phone */
-test("the focus keeps its place as the control leaves where only the device sets the volume", async () => {
+/**
+ * player/rendering#Recording played on by the keyboard on a phone
+ * player/rendering#Focus as a recording plays on
+ */
+test("the focus keeps its place as the control leaves at the end where only the device sets the volume", async () => {
   // Stands in for WebKit on an iPhone, which says so of its media.
   vi.spyOn(CSS, "supports").mockReturnValue(true);
   vi.spyOn(HTMLMediaElement.prototype, "matches").mockReturnValue(true);

@@ -434,9 +434,10 @@ test("the options of a row that keep their letters are named where another has n
   paste(
     field,
     [
+      "Soal\tA\tB\tC\tD\tKunci",
       "Red?\tA. Venus\tB. Mars\tJupiter\tD. Saturn\tB",
-      "Who was it?\tSoekarno\tB. J. Habibie\tMegawati\tB",
-      "Blue?\tA. Neptune\tB. Mars\tA",
+      "Who was it?\tSoekarno\tB. J. Habibie\tMegawati\t\tB",
+      "Blue?\tA. Neptune\tB. Mars\t\t\tA",
     ].join("\n"),
   );
   await expect
@@ -554,6 +555,31 @@ test("a question that was changed after it was saved is saved again as its next 
   await expect.poll(() => host.textContent).toContain(words.done(3));
   expect(stored.size).toBe(3);
   expect(changes).toMatchObject([["itm_2", { right: "A", version: 1 }]]);
+});
+
+/** platform/staff-interface/questions#Topic changed after a part was saved */
+test("a topic entered or emptied after a part was saved is that of each question, without another version", async () => {
+  const { stored, filed, changes } = bank((sent) => sent === 3);
+  const { host, field } = open();
+  paste(field, `${THREE}\nAnswer: A`);
+  await expect.poll(() => rowsOf(host)).toHaveLength(3);
+  const topic = fieldOf(host, COMMON.content.topic);
+  await userEvent.fill(topic, "Planets");
+  press(buttonOf(host, words.save(3)));
+  await expect.poll(() => host.textContent).toContain(words.keptOf(2, 3));
+
+  await userEvent.fill(topic, " Planets ");
+  expect(host.textContent).toContain(words.keptOf(2, 3));
+  await userEvent.fill(topic, "");
+  await expect.poll(() => host.textContent).not.toContain(words.keptOf(2, 3));
+  press(buttonOf(host, words.save(3)));
+  await expect.poll(() => host.textContent).toContain(words.done(3));
+  expect(stored.size).toBe(3);
+  expect(changes).toEqual([]);
+  expect(filed).toEqual([
+    ...Array<unknown>(2).fill({ topic: "Planets" }),
+    ...Array<unknown>(2).fill({ topic: null }),
+  ]);
 });
 
 /** The HTML of a picture of one pixel, of which the document says `alt`. */
@@ -803,6 +829,78 @@ test("no mark of what was left out reaches a saved question, whatever the langua
       expect(sent).not.toContain(mark);
     }
   }
+});
+
+/**
+ * platform/staff-interface/questions#Underlined word of a document
+ * platform/staff-interface/questions#Words in a colour
+ * platform/staff-interface/questions#Right option in bold
+ */
+test("a question is saved with its underlined word, without the bold of its right option, and among those that lost something where a word was red", async () => {
+  const { stored } = bank();
+  const { host, field } = open("id");
+  const { paste: words } = INDONESIAN;
+  paste(
+    field,
+    "1. Arti rapid?\nA. cepat\nB. lambat\n2. Arti slow?\nA. cepat\nB. lambat\nJawaban: B",
+    `<p>1. Arti <u>rapid</u>?</p><p><b>A. cepat</b></p><p>B. <i>lam</i>bat</p>
+<p>2. Arti <span style="color:red">slow</span>?</p><p>A. cepat</p><p>B. lambat</p><p><b>Jawaban: B</b></p>`,
+  );
+  await expect.poll(() => rowsOf(host).length).toBe(2);
+  expect(field.value).toContain("Arti [u]rapid[/u]?\nA. [b]cepat[/b]\n");
+  expect(field.value).toContain("Arti [warna]slow[/warna]?");
+  expect(rowsOf(host)[0]?.[1]).toBe(words.noAnswer);
+  expect(rowsOf(host)[1]?.[1]).toContain(words.leftOut.color);
+  const right = [...host.querySelectorAll("select")].find(
+    ({ labels }) => labels[0]?.textContent === words.right,
+  );
+  expect([...(right?.options ?? [])].map(({ text }) => text)).toEqual([
+    words.choose,
+    "A. cepat",
+    "B. lambat",
+  ]);
+  await userEvent.selectOptions(right ?? field, "A");
+  press(buttonOf(host, words.save(2)));
+  await expect.poll(() => host.textContent).toContain(words.losses);
+  expect([...stored.values()]).toMatchObject([
+    {
+      text: '<p>Arti <span class="qti-underline">rapid</span>?</p>',
+      options: [{ text: "cepat" }, { text: "<em>lam</em>bat" }],
+    },
+    { text: "<p>Arti slow?</p>" },
+  ]);
+});
+
+/** platform/staff-interface/questions#Letters that nothing shows the words of */
+test("a sentence whose letters mark words that nothing shows is named, and saved with the letters as its options", async () => {
+  const { stored } = bank();
+  const { host, field } = open("id");
+  const { paste: words } = INDONESIAN;
+  const sentence = "The boy (A) go to (B) school (C) every day.";
+  paste(field, `1. ${sentence}`);
+  await expect
+    .poll(() => rowsOf(host)[0]?.[1])
+    .toBe(`${words.noAnswer} \u00b7 ${words.leftOut.marked}`);
+  const right = [...host.querySelectorAll("select")].find(
+    ({ labels }) => labels[0]?.textContent === words.right,
+  );
+  expect([...(right?.options ?? [])].map(({ text }) => text)).toEqual([
+    words.choose,
+    "A",
+    "B",
+    "C",
+  ]);
+  await userEvent.selectOptions(right ?? field, "B");
+  press(buttonOf(host, words.save(1)));
+  await expect.poll(() => host.textContent).toContain(words.losses);
+  expect([...stored.values()]).toMatchObject([
+    {
+      text: `<p>${sentence}</p>`,
+      options: [{ text: "A" }, { text: "B" }, { text: "C" }],
+      look: { labels: "none" },
+      right: "B",
+    },
+  ]);
 });
 
 test("a mark an author typed is named as left out, and any other word in brackets is kept", async () => {
@@ -1388,6 +1486,135 @@ test("an answer that no statement is clear of is said as it stands, and two stat
   expect(host.textContent).toContain(
     words.twinRule(7, "Statement 2", "Statement 3"),
   );
+});
+
+/** platform/staff-interface/questions#Sheet without headings */
+test.for(["en", "id"] as const)(
+  "a sheet without headings is named once, with headings to copy that it is read by, in %s",
+  async (language) => {
+    const { paste: said } = language === "en" ? ENGLISH : INDONESIAN;
+    bank();
+    const { host, field } = open(language);
+    const rows = ["1\tWhich is red?", "2\tWhich is near?"].map((asked) =>
+      [asked, "Venus", "Mars", "Io", "B", "Rust."].join("\t"),
+    );
+    paste(field, rows.join("\n"));
+    await expect.poll(() => host.textContent).toContain(said.withoutHeadings);
+    expect(rowsOf(host)).toEqual([]);
+    const shown = host.querySelector("code") ?? host;
+    getSelection()?.selectAllChildren(shown);
+    const headings = String(getSelection());
+    expect(headings).toBe(said.headingsToCopy);
+    expect(host.textContent).toContain(said.copyHeadings);
+    field.select();
+    paste(field, [headings, ...rows].join("\n"));
+    await expect
+      .poll(() => rowsOf(host).map(([name]) => name))
+      .toEqual([said.numbered(1), said.numbered(2)]);
+    expect(host.textContent).not.toContain(said.withoutHeadings);
+  },
+);
+
+/** platform/staff-interface/questions#Words as the answer */
+test("a row whose answer is the words of an option is named, with what the answer in a row is", async () => {
+  bank();
+  const { host, field } = open();
+  paste(field, "Soal\tA\tB\tKunci\nRed?\tVenus\tMars\tMars");
+  await expect.poll(() => host.textContent).toContain("Red? Venus Mars Mars");
+  expect(host.textContent).toContain(words.unreadPurpose);
+  expect(rowsOf(host)).toEqual([]);
+});
+
+/** What stands above the button that saves the questions of `host`. */
+function aboveSaving(host: HTMLElement): string | undefined {
+  return host
+    .querySelector(".staff-actions")
+    ?.previousElementSibling?.textContent.replaceAll("\u00a0", " ");
+}
+
+/** platform/staff-interface/questions#Right answers in one sentence */
+test("the right answer of each question stands above the button that saves them, as a key has it", async () => {
+  bank();
+  const { host, field } = open("id");
+  const options = ["A. Io", "B. Titan", "C. Mars"];
+  const statements = [
+    "Statement\tTrue\tFalse",
+    "Io is a moon.\t[ ]\t[ ]",
+    "Mars is a moon.\t[ ]\t[ ]",
+  ];
+  const many = Array.from(
+    { length: 9 },
+    (_, n) => `Moon ${String(n)}\t[ ]\t[ ]`,
+  );
+  paste(
+    field,
+    [
+      ...["1. Which is hot?", ...options, "Jawaban: B"],
+      ...["2. Which is cold?", ...options, "Jawaban: A, C"],
+      ...["3. Which is far?", ...options],
+      ...["4. Which is near?", ...options, "Jawaban: A atau B"],
+      ...["5. Which is big?", ...options, "Jawaban: A5 B2,5 C1"],
+      ...["6. Why?", "Jawaban: Karena debu."],
+      ...["7. Judge each.", ...statements, "Jawaban: True, False"],
+      ...["8. Judge both.", ...statements, "Jawaban: True"],
+      ...["9. Judge all.", "Statement\tTrue\tFalse", ...many],
+      `Jawaban: ${many.map(() => "True").join(", ")}`,
+    ].join("\n"),
+  );
+  const { paste: said } = INDONESIAN;
+  const listed = (third: string) =>
+    said.rightAnswers(
+      `1 B, 2 A dan C, 3 ${third}, 4 ${said.notClear}, 5 A5 B2,5 C1, 6 esai, 7 (True, False), 8 (True, ${said.notClear}), 9 (9 pernyataan)`,
+    );
+  await expect.poll(() => aboveSaving(host)).toBe(listed(said.none));
+  await userEvent.selectOptions(
+    rowOf(host, said.numbered(3)).querySelector("select") ?? host,
+    "C",
+  );
+  await expect.poll(() => aboveSaving(host)).toBe(listed("C"));
+});
+
+/** platform/staff-interface/questions#Right answers of parts that each count from 1 */
+test("the right answers have the numbers of the text, or their places where not each question has one", async () => {
+  bank();
+  const { host, field } = open();
+  const [first = "", second = "", third = ""] = THREE.split(/\n(?=\d\.)/);
+  paste(
+    field,
+    [first, second, third.replace("3.", "1."), "Answer: A"].join("\n"),
+  );
+  await expect
+    .poll(() => aboveSaving(host))
+    .toBe(words.rightAnswers("1 B, 2 B; 1 A"));
+  field.select();
+  paste(field, `${first}\n\n${second.replace("2. ", "")}`);
+  await expect
+    .poll(() => aboveSaving(host))
+    .toBe(words.rightAnswers("1 B, 2 B"));
+});
+
+/** platform/staff-interface/questions#Answers above their questions */
+test("answers above their questions are listed as not read, with where an answer stands", async () => {
+  bank();
+  const { host, field } = open();
+  const options = ["A. Io", "B. Mars"];
+  paste(
+    field,
+    [
+      ...["Jawaban: B", "1. Which is red?", ...options],
+      ...["Jawaban: A", "2. Which is a moon?", ...options],
+    ].join("\n"),
+  );
+  await expect
+    .poll(() => aboveSaving(host))
+    .toBe(words.rightAnswers(`1 ${words.none}, 2 ${words.none}`));
+  const unread = [...host.querySelectorAll("section")].find(
+    (section) => section.querySelector("h2")?.textContent === words.unread,
+  );
+  expect(unread?.textContent).toBe(
+    [words.unread, words.unreadPurpose, "Jawaban: B", "Jawaban: A"].join(""),
+  );
+  expect(words.unreadPurpose).toContain("beneath its question");
 });
 
 /** platform/staff-interface/questions#What was not read, told as it was found */

@@ -79,12 +79,13 @@ const FOR_THE_MOMENT: ReadonlySet<EntryRefusal["reason"]> = new Set([
  */
 export function entryPage(
   locale: Locale<FirstStrings>,
-  { refusal, isEntering }: ViewOf<"entry">,
+  { refusal, entering }: ViewOf<"entry">,
   openedWith: string,
   onEnter: (typed: string) => void,
   tellTurn?: TurnTeller,
 ): TemplateResult {
   const { entry } = locale.strings;
+  const isEntering = entering !== undefined;
   const isOfTurn = refusal !== undefined && "opensAt" in refusal;
   const turn = isOfTurn ? tellTurn?.(refusal, locale) : undefined;
   const told =

@@ -739,33 +739,49 @@ pub(super) async fn list_unchanged(
         .collect())
 }
 
+/// Where other roots than the one that stored a version hold it, by the
+/// content object and the number of the version.
+pub(super) type HeldAt = BTreeMap<(Uuid, i32), Vec<Location>>;
+
 /// Where each of `versions`, a content object and the number of its version,
-/// is held unchanged by a root of `roots`, that an import created.
+/// is held by a root of `roots`, that an import created: first where the import
+/// found that version unchanged, then where it found another that is stored at
+/// the same path.
 pub(super) async fn list_unchanged_at(
     transaction: &mut Transaction,
     roots: &[RootId],
     versions: &[(Uuid, i32)],
-) -> Result<BTreeMap<(Uuid, i32), Vec<Location>>, sqlx::Error> {
+) -> Result<(HeldAt, HeldAt), sqlx::Error> {
     let roots: Vec<Uuid> = roots.iter().map(|root| root.uuid()).collect();
     let (ids, numbers): (Vec<Uuid>, Vec<i32>) = versions.iter().copied().unzip();
-    let held: Vec<(Uuid, i32, Uuid, String)> = sqlx::query_as(
-        "SELECT p.content_id, p.unchanged_version, p.root_id, p.path
+    let held: Vec<(Uuid, i32, bool, Uuid, String)> = sqlx::query_as(
+        "SELECT v.content_id, v.version, p.unchanged_version = v.version, p.root_id, p.path
          FROM unnest($1::uuid[], $2::integer[]) AS listed (content_id, version)
-         JOIN root_paths p ON p.content_id = listed.content_id AND p.unchanged_version = listed.version
-         WHERE p.root_id = ANY($3) ORDER BY p.root_id, p.path",
+         JOIN content_versions v USING (content_id, version)
+         JOIN root_paths p ON p.tenant_id = v.tenant_id AND p.content_id = v.content_id
+         WHERE p.root_id = ANY($3) AND (v.root_id, v.path) = (
+             SELECT found.root_id, found.path FROM content_versions found
+             WHERE found.tenant_id = p.tenant_id AND found.content_id = p.content_id
+               AND found.version = p.unchanged_version)
+         ORDER BY p.root_id, p.path",
     )
     .bind(&ids)
     .bind(&numbers)
     .bind(&roots)
     .fetch_all(&mut **transaction)
     .await?;
-    let mut at: BTreeMap<(Uuid, i32), Vec<Location>> = BTreeMap::new();
-    for (id, version, root, path) in held {
+    let (mut unchanged, mut followed) = (HeldAt::new(), HeldAt::new());
+    for (id, version, is_unchanged, root, path) in held {
         let root = RootId::from(root);
+        let at = if is_unchanged {
+            &mut unchanged
+        } else {
+            &mut followed
+        };
         let held = at.entry((id, version)).or_default();
         held.push(Location { root, path });
     }
-    Ok(at)
+    Ok((unchanged, followed))
 }
 
 /// When the root `id`, which the tenant has, was created.

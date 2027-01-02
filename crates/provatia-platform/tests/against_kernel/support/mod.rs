@@ -193,6 +193,7 @@ pub(crate) async fn pass(instance: &Instance, time: time::Duration) {
     for statement in [
         "UPDATE examinations
          SET opens_at = opens_at - $1, closes_at = closes_at - $1, ends_at = ends_at - $1,
+             suspended_at = suspended_at - $1,
              rooms = (
                  SELECT COALESCE(jsonb_agg(jsonb_strip_nulls(room || jsonb_build_object(
                      'opens_at', (room->>'opens_at')::timestamptz - $1,
@@ -228,6 +229,21 @@ pub(crate) async fn work_due(instance: &Instance, kind: &str) {
     .execute(&instance.database.pool)
     .await
     .expect("the work is due");
+}
+
+/// Has the queue find what was asked of the kernel with its outcome unknown as
+/// if it had been asked `minutes` earlier, for which no test may wait.
+pub(crate) async fn asked_earlier(instance: &Instance, minutes: i32) {
+    sqlx::query(
+        "UPDATE unconfirmed_records
+         SET recorded_at = recorded_at - make_interval(mins => $1),
+             due_at = due_at - make_interval(mins => $1)",
+    )
+    .bind(minutes)
+    .execute(&instance.database.pool)
+    .await
+    .expect("the records are moved back");
+    work_due(instance, "unconfirmed_records").await;
 }
 
 /// Has the queue do the work `kind` of every organisation, and returns once

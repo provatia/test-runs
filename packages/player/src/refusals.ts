@@ -39,6 +39,13 @@ export function isHeldBack(error: unknown): boolean {
   );
 }
 
+/** Whether `error` refuses what a pause of the test came before. */
+export function isOvertaken(error: unknown): boolean {
+  return (
+    error instanceof ProblemError && error.problem.code === "attempt_suspended"
+  );
+}
+
 /**
  * The seconds until a minimum time allows the move or the end that `error`
  * refuses, or `undefined` where it refuses nothing for a minimum time.

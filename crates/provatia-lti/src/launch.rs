@@ -3,14 +3,16 @@
 //! Linking 2.0, section 4.4.
 
 use std::collections::BTreeMap;
+use std::time::Duration;
 
+use jsonwebtoken::get_current_timestamp;
 use serde::de::{self, IgnoredAny};
 use serde::{Deserialize, Deserializer};
 use thiserror::Error;
 
 use crate::deep_linking::DeepLinkingSettings;
 use crate::grade_services::GradeServices;
-use crate::key_sets::VerificationError;
+use crate::key_sets::{LEEWAY_SECONDS, VerificationError};
 use crate::platform::Platform;
 
 /// The only LTI version this crate reads and writes, LTI 1.3 Core, section
@@ -51,6 +53,14 @@ const LEARNER: &str = "http://purl.imsglobal.org/vocab/lis/v2/membership#Learner
 
 /// The prefix of the sub-roles of `Learner`, appendix A.2.3.1.
 const LEARNER_SUB_ROLE: &str = "http://purl.imsglobal.org/vocab/lis/v2/membership/Learner#";
+
+/// The prefixes of the system and the institution roles of the LIS
+/// vocabulary, appendices A.2.1 and A.2.2, and the deprecated one of both.
+const PERSON_ROLES: [&str; 3] = [
+    "http://purl.imsglobal.org/vocab/lis/v2/system/person#",
+    "http://purl.imsglobal.org/vocab/lis/v2/institution/person#",
+    "http://purl.imsglobal.org/vocab/lis/v2/person#",
+];
 
 /// An LTI message that the tool has accepted.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -134,6 +144,26 @@ impl Launch {
         self.roles
             .iter()
             .any(|role| role == LEARNER || role == "Learner" || role.starts_with(LEARNER_SUB_ROLE))
+    }
+
+    /// Whether the user's roles say of them only that they learn at the
+    /// institution: `Student`, `Learner`, or `ProspectiveStudent`, beside no
+    /// role but `User` and `None`, which give nobody a task. Such a user is no
+    /// learner in the launch's context, and no teacher either.
+    #[must_use]
+    pub fn is_only_institution_learner(&self) -> bool {
+        let mut learns = false;
+        for role in &self.roles {
+            match PERSON_ROLES
+                .iter()
+                .find_map(|prefix| role.strip_prefix(prefix))
+            {
+                Some("Student" | "Learner" | "ProspectiveStudent") => learns = true,
+                Some("User" | "None") => {}
+                _ => return false,
+            }
+        }
+        learns
     }
 }
 
@@ -223,6 +253,9 @@ pub enum LaunchError {
     /// The authorised party is not the tool's client identifier.
     #[error("the authorised party is not the tool's client identifier")]
     WrongAuthorizedParty,
+    /// The ID token's `iat` claim is in the future.
+    #[error("the ID token's iat claim is in the future")]
+    IssuedAhead,
     /// The nonce is not the one the tool issued for the login.
     #[error("the nonce is not the one issued for the login")]
     NonceMismatch,
@@ -250,6 +283,7 @@ pub(crate) struct IdTokenClaims {
     iss: String,
     aud: Audience,
     azp: Option<String>,
+    iat: f64,
     nonce: String,
     #[serde(default, deserialize_with = "optional_identifier")]
     sub: Option<String>,
@@ -324,6 +358,10 @@ pub(crate) fn validate_claims(
     }
     if claims.azp.is_some_and(|party| party != platform.client_id) {
         return Err(LaunchError::WrongAuthorizedParty);
+    }
+    let latest = Duration::from_secs(get_current_timestamp() + LEEWAY_SECONDS);
+    if claims.iat > latest.as_secs_f64() {
+        return Err(LaunchError::IssuedAhead);
     }
     if claims.nonce != nonce {
         return Err(LaunchError::NonceMismatch);
@@ -412,6 +450,49 @@ mod tests {
             &["http://purl.imsglobal.org/vocab/lis/v2/membership#LearnerX"][..],
         ] {
             assert!(!with_roles(roles).is_learner(), "{roles:?}");
+        }
+    }
+
+    /// lti/deep-linking#Deep linking request of an institution's student
+    #[test]
+    fn who_only_learns_at_the_institution_is_recognized_whatever_else_says_nothing() {
+        const SYSTEM_USER: &str = "http://purl.imsglobal.org/vocab/lis/v2/system/person#User";
+        for roles in [
+            &["http://purl.imsglobal.org/vocab/lis/v2/institution/person#Student"][..],
+            &["http://purl.imsglobal.org/vocab/lis/v2/institution/person#Learner"][..],
+            &["http://purl.imsglobal.org/vocab/lis/v2/institution/person#ProspectiveStudent"][..],
+            &["http://purl.imsglobal.org/vocab/lis/v2/person#Student"][..],
+            &[
+                SYSTEM_USER,
+                "http://purl.imsglobal.org/vocab/lis/v2/institution/person#Student",
+            ][..],
+        ] {
+            assert!(with_roles(roles).is_only_institution_learner(), "{roles:?}");
+        }
+    }
+
+    /// lti/deep-linking#Deep linking request of an institution's instructor
+    #[test]
+    fn who_teaches_or_whose_roles_name_no_learner_is_not_only_a_learner() {
+        const STUDENT: &str = "http://purl.imsglobal.org/vocab/lis/v2/institution/person#Student";
+        for roles in [
+            &[][..],
+            &["http://purl.imsglobal.org/vocab/lis/v2/system/person#User"][..],
+            &["http://purl.imsglobal.org/vocab/lis/v2/institution/person#Instructor"][..],
+            &["http://purl.imsglobal.org/vocab/lis/v2/institution/person#Administrator"][..],
+            &[
+                STUDENT,
+                "http://purl.imsglobal.org/vocab/lis/v2/membership#Instructor",
+            ][..],
+            &[
+                STUDENT,
+                "http://purl.imsglobal.org/vocab/lis/v2/membership/Instructor#TeachingAssistant",
+            ][..],
+        ] {
+            assert!(
+                !with_roles(roles).is_only_institution_learner(),
+                "{roles:?}"
+            );
         }
     }
 }

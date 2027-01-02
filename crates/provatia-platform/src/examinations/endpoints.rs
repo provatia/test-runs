@@ -18,6 +18,7 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::awaited::{self, Awaited, Awaiting};
+use super::changed_content::{self, ChangedContent};
 use super::changes;
 use super::context::ContextValues;
 use super::cut_short::CutShort;
@@ -51,17 +52,19 @@ use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::api::{Created, created, kernel};
 use crate::cohort_scoring::endpoints::{self as cohort_endpoints, CohortScoringView};
 use crate::cohort_scoring::settings as cohort_settings;
+use crate::content::superseded::SupersededContent;
 use crate::content::test_assembly::paper_points::{self, PaperPoints};
 use crate::content::test_templates::made_tests;
 use crate::content::{deletion, outlines};
 use crate::database::organization_transaction;
 use crate::examinations::offered_test::{read_description, soon};
 use crate::id::{ExaminationId, OrganizationId, TestId};
+use crate::marking::comparison;
 use crate::marking::settings::{self, MarkingSettings, StatedSettings};
 use crate::outages::KernelOutage;
 use crate::records::AuditRecord;
 use crate::records::event_type::EventType;
-use crate::results::annulled_elsewhere::{self, AnnulledElsewhere};
+use crate::records::field_change::FieldChange;
 use crate::results::rescoring_changes::{EndedRescoring, load_ended};
 use crate::results::rescorings::{ReplacedItem, Rescored, load_rescored};
 use crate::results::right_answers;
@@ -444,8 +447,8 @@ struct CreateExamination {
     /// not when omitted.
     #[schema(required = false)]
     score_reports: bool,
-    /// Whether its candidates read, with their released results, the last
-    /// comment of the marks that made the score of each response, which needs
+    /// Whether its candidates read, with their released results, the comments
+    /// of the marks that the scores of each response rest on, which needs
     /// candidates who read something; not when omitted. A marker is told so as
     /// they take a response, and a comment written before never comes with a
     /// result.
@@ -587,7 +590,7 @@ fn stated_supports(members: &mut Members<ApiError>) -> Option<OfferedSupports> {
     responses(
         (status = 201, description = "The examination, a draft", body = ExaminationView, headers(("Location" = String, description = "The path of the examination"))),
         (status = 403, description = "the staff session or the platform credential lacks `examinations:write`; or, to release results `at_completion` where an invigilator admits, or where candidates read the solutions and `content:read` is lacking too, or to set `candidates_may_cancel` or `score_reports` to true, or `score_board`, `results:release`; or, to state cohort scores, `content:read`: `missing_scope`"),
-        (status = 422, description = "A member is missing or invalid, `closes_at` is no later than `opens_at`, `ends_at` is earlier than `closes_at`, the marking settings do not go together, Safe Exam Browser is required in an examination that admits automatically, a context value is one the test does not take, a variable it does not declare or a value not of each declaration's type, named as `/context_values/COHRT`, or the schedule of test parts is not one of each part of the test in its order, a part it does not hold named as `/part_schedule/0/test_part`, or the test is being deleted from the item bank, named as `/test`: `invalid_request`"),
+        (status = 422, description = "A member is missing or invalid, `closes_at` is no later than `opens_at`, `ends_at` is earlier than `closes_at`, the marking settings do not go together, Safe Exam Browser is required in an examination that admits automatically, a context value is one the test does not take, a variable it does not declare or a value not of each declaration's type, named as `/context_values/COHRT`, or the schedule of test parts is not one of each part of the test in its order, a part it does not hold named as `/part_schedule/0/test_part`, the test is being deleted from the item bank, named as `/test`, or the item bank lacks the version of it that one of these settings is checked against, named as `/test_version`: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"])),
@@ -646,7 +649,10 @@ pub(crate) async fn create(
             let mut records = vec![AuditRecord::new("examination.create", &examination.id)];
             let assigned =
                 assignments::insert_for_creator(transaction, actor, examination.id).await?;
-            records.extend(assigned.map(|creator| AuditRecord::new("staff.update", &creator)));
+            records.extend(assigned.map(|creator| {
+                let assignments = FieldChange::alone("/assignments".to_owned());
+                AuditRecord::new("staff.update", &creator).naming(vec![assignments])
+            }));
             let created = examination.event(EventType::ExaminationCreated);
             Ok((
                 examination.id.to_string(),
@@ -1073,6 +1079,14 @@ pub(crate) struct ExaminationInFull {
     /// What it awaits.
     #[serde(flatten)]
     awaited: Awaited,
+    /// Whether a marker has marked a response of it, for a request with
+    /// `marks:read`, so that `GET
+    /// /v1/examinations/{examination}/markers/comparison` may have markers to
+    /// compare once `responses_to_mark` is 0. A mark that a rescoring let go
+    /// is none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    marked: Option<bool>,
     /// Where its cohort scores stand, for a request with `results:read`,
     /// when it states any.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1096,13 +1110,25 @@ pub(crate) struct ExaminationInFull {
     /// of its test version, whatever their test: the 20 that open last, the
     /// last first, after those in which an item of a draft is annulled; absent
     /// when the kernel does not describe its test version within 1 second, or,
-    /// of a draft, does not say within another which items are annulled.
+    /// of a draft, does not say within another which items these are.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, max_items = 20)]
     shared_items: Option<Vec<SharedItems>>,
-    /// Of a draft, the entries whose additional time or breaks may not fit
-    /// before `ends_at`; absent when the kernel does not describe its test
-    /// version within 1 second.
+    /// Of a draft, the number of the latest version of its test, which is
+    /// greater than `test_version` where the draft offers an earlier one;
+    /// absent where `shared_items` is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false, minimum = 1)]
+    latest_test_version: Option<u32>,
+    /// Of a draft, the questions, passages, and question sets that its test
+    /// version holds in an earlier version than the item bank has, which its
+    /// candidates would be given; absent where `shared_items` is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    superseded_content: Option<Vec<SupersededContent>>,
+    /// The entries whose additional time or breaks may not fit before
+    /// `ends_at`; absent once it is closed, and when the kernel does not
+    /// describe its test version within 1 second.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     cut_short: Option<CutShort>,
@@ -1144,22 +1170,19 @@ async fn test_description(
     soon(state, read).await
 }
 
-/// The questions of `examination`, of `organization`, that are annulled in
-/// another, or `None` when it is no draft, or the kernel does not say so
-/// [`soon`].
-async fn annulled_items(
+/// What became of the content of `examination`, of `organization`, or `None`
+/// when it is no draft, or the kernel does not say so [`soon`].
+async fn changed_content(
     state: &ApiState,
     organization: OrganizationId,
     examination: &Examination,
-) -> Option<Vec<AnnulledElsewhere>> {
+) -> Option<ChangedContent> {
     if examination.state != ExaminationState::Draft {
         return None;
     }
     let (reading, draft) = (state.clone(), examination.clone());
-    let read = async move {
-        let client = kernel::client(&reading, organization).await?;
-        annulled_elsewhere::list(&reading, &client, organization, &draft).await
-    };
+    // Boxed for its size: it holds three readings at once.
+    let read = Box::pin(async move { changed_content::load(&reading, organization, &draft).await });
     soon(state, read).await
 }
 
@@ -1206,6 +1229,8 @@ impl Progress {
 #[derive(Default)]
 struct OfTest {
     shared_items: Option<Vec<SharedItems>>,
+    latest_test_version: Option<u32>,
+    superseded_content: Option<Vec<SupersededContent>>,
     maximum_seconds: Option<u64>,
     cut_short: Option<CutShort>,
     longer_times: Option<Vec<LongerTime>>,
@@ -1213,21 +1238,29 @@ struct OfTest {
 }
 
 impl OfTest {
-    /// That of `examination`, whose test version is `described`, for a request
-    /// with the scopes `held`, which reads the rooms of `rooms`, or none.
+    /// That of `examination`, of `organization`, whose test version is
+    /// `described`, for a request with the scopes `held`, which reads the rooms
+    /// of `rooms`, or none; nothing where the test is not described.
     async fn load(
-        transaction: &mut PgConnection,
+        state: &ApiState,
+        organization: OrganizationId,
         held: &[Scope],
         (examination, rooms): (&Examination, Option<&Coverage>),
-        (described, annulled): (&ContentDescription, Option<&[AnnulledElsewhere]>),
-    ) -> Result<Self, sqlx::Error> {
+        described: Option<&Arc<ContentDescription>>,
+    ) -> Result<Self, ApiError> {
+        let Some(described) = described else {
+            return Ok(Self::default());
+        };
+        let changed = changed_content(state, organization, examination).await;
+        let mut transaction = organization_transaction(state.pool(), organization).await?;
         let reads_content = held.contains(&Scope::ContentRead);
         // A draft is published on what is said of its items, which is thus said
         // whole or not at all.
-        let is_told = examination.state != ExaminationState::Draft || annulled.is_some();
+        let is_told = examination.state != ExaminationState::Draft || changed.is_some();
         let shared = if is_told {
-            let named = reads_content;
-            Some(shared_items::list(transaction, examination, described, annulled, named).await?)
+            let annulled = changed.as_ref().map(|changed| changed.annulled.as_slice());
+            let told = (annulled, reads_content);
+            Some(shared_items::list(&mut transaction, examination, described, told).await?)
         } else {
             None
         };
@@ -1237,10 +1270,22 @@ impl OfTest {
             maximum_seconds,
             cut_short,
             longer_times,
-        } = entry_times::tell(transaction, examination, described, rooms).await?;
-        let needs = CandidateNeeds::in_examination(transaction, examination, described).await?;
+        } = entry_times::tell(&mut transaction, examination, described, rooms).await?;
+        let needs =
+            CandidateNeeds::in_examination(&mut transaction, examination, described).await?;
+        transaction.commit().await?;
         Ok(Self {
             shared_items: shared,
+            latest_test_version: changed.as_ref().map(|changed| changed.latest_test_version),
+            superseded_content: changed.map(|changed| {
+                let mut superseded = changed.superseded;
+                if !reads_content {
+                    for content in &mut superseded {
+                        content.title = None;
+                    }
+                }
+                superseded
+            }),
             maximum_seconds,
             cut_short,
             longer_times: reads_candidates.then_some(longer_times),
@@ -1259,9 +1304,9 @@ impl OfTest {
                    was released, when it is deleted once it is closed, what it awaits of the staff, the item versions its rescorings put in the place of those its test presents, and the \
                    progress of a rescoring while one runs, the last two as the kernel holds them, the rooms in \
                    which additional time or breaks let somebody take longer, and the other \
-                   examinations that can present items of its test version; of a draft, also how many of its \
-                   entries may not finish before its end with their additional time or breaks, and what \
-                   their papers are worth where that differs.",
+                   examinations that can present items of its test version; until its close, also how many of its \
+                   entries may not finish before its end with their additional time or breaks, and of a \
+                   draft what their papers are worth where that differs.",
     params(("examination" = ExaminationId, Path, description = "The examination")),
     responses(
         (status = 200, description = "The examination", body = ExaminationInFull, headers(
@@ -1276,8 +1321,7 @@ pub(crate) async fn get(
     authenticated: Authenticated,
     PathId(examination): PathId<ExaminationId>,
 ) -> Result<Tagged<ExaminationInFull>, ApiError> {
-    let organization = authenticated.organization();
-    let actor = authenticated.actor();
+    let (organization, actor) = (authenticated.organization(), authenticated.actor());
     let (mut transaction, held) =
         authorized(state.pool(), organization, actor, Scope::ExaminationsRead).await?;
     let mut found = found(&mut transaction, examination).await?;
@@ -1305,6 +1349,7 @@ pub(crate) async fn get(
     let bound = covered.bound(actor);
     let reader = (authenticated.staff_actor(), held.as_slice());
     let awaited = awaited::count(&mut transaction, reader, bound, &[examination]).await?;
+    let marked = comparison::load_marked(&mut transaction, &held, examination).await?;
     let cohort_scoring = if held.contains(&Scope::ResultsRead) {
         cohort_endpoints::view(&mut transaction, &found).await?
     } else {
@@ -1327,24 +1372,10 @@ pub(crate) async fn get(
     let client = client.as_ref();
     let described = test_description(&state, organization, &found).await;
     let last_rescoring = load_ended((&state, client), organization, &held, &found).await?;
-    let annulled = annulled_items(&state, organization, &found).await;
-    let of_test = match &described {
-        Some(described) => {
-            let mut transaction = organization_transaction(state.pool(), organization).await?;
-            // Where no candidate has a room, none may take longer in one.
-            let rooms = (counted.keys().any(Option::is_some)).then_some(&covered);
-            let read = OfTest::load(
-                &mut transaction,
-                &held,
-                (&found, rooms),
-                (described, annulled.as_deref()),
-            )
-            .await?;
-            transaction.commit().await?;
-            read
-        }
-        None => OfTest::default(),
-    };
+    // Where no candidate has a room, none may take longer in one.
+    let rooms = (counted.keys().any(Option::is_some)).then_some(&covered);
+    let read = (&found, rooms);
+    let of_test = OfTest::load(&state, organization, &held, read, described.as_ref()).await?;
     Ok(Tagged::new(
         tag,
         ExaminationInFull {
@@ -1365,10 +1396,13 @@ pub(crate) async fn get(
             deletes_at,
             score_reports_issued,
             awaited: awaited(examination),
+            marked,
             cohort_scoring,
             counting_right_answers,
             last_rescoring,
             shared_items: of_test.shared_items,
+            latest_test_version: of_test.latest_test_version,
+            superseded_content: of_test.superseded_content,
             cut_short: of_test.cut_short,
             paper_points,
             candidate_needs: of_test.candidate_needs,

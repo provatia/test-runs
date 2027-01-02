@@ -1,8 +1,4 @@
-import {
-  type AttemptStatus,
-  type RemainingTime,
-  REQUEST_TIMEOUT_MILLISECONDS,
-} from "@provatia/kernel-client";
+import type { AttemptStatus, RemainingTime } from "@provatia/kernel-client";
 
 /** The times that every answer of the kernel about an attempt reports. */
 export type ReportedTimes = Pick<
@@ -19,18 +15,30 @@ function toMillisecond(seconds: number): number {
 }
 
 /**
- * The seconds until a moment of the delivery, of which an answer reports
- * `reported` and `counted` are left by an earlier one. An answer that took
- * long to arrive reports more than there are; one that reports more than the
- * longest request takes tells that a client has put the moment off.
+ * The seconds by which the clocks of the device and the kernel may come apart
+ * before a moment counts as put off. An outage puts it off by 15 or more.
+ */
+const CLOCKS_APART = 1;
+
+/**
+ * The seconds until a moment of the delivery, of which an answer that was on
+ * its way for at most `onWay` seconds reports `reported`, and an earlier one,
+ * `elapsed` seconds ago, `earlier`. An answer reports as many more than there
+ * are as it was on its way; one that reports still more tells that the moment
+ * was put off. Once it has passed the seconds are fewer than none, by which one
+ * put off by an outage is told from an answer that comes late.
  */
 function untilMoment(
   reported: number | undefined,
-  counted: number | undefined,
+  earlier: number | undefined,
+  elapsed: number,
+  onWay: number,
 ): number | undefined {
-  return reported !== undefined &&
-    counted !== undefined &&
-    reported - counted <= REQUEST_TIMEOUT_MILLISECONDS / 1000
+  if (reported === undefined || earlier === undefined) {
+    return reported;
+  }
+  const counted = earlier - elapsed;
+  return reported - counted <= onWay + CLOCKS_APART
     ? Math.min(reported, counted)
     : reported;
 }
@@ -139,12 +147,14 @@ export class Countdown {
 
   /**
    * Sets each time to what `times`, an answer of the kernel that has just
-   * arrived, reports. Where `isKnown`, the attempt's version is that of an
-   * earlier answer: its times have then only become less since, and one that is
-   * greater is of an answer that took longer to arrive.
+   * arrived, after at most `onWay` seconds, reports. Where `isKnown`, the
+   * attempt's version is that of an earlier answer: its times have then only
+   * become less since, and one that is greater is of an answer that took longer
+   * to arrive.
    */
-  report(times: ReportedTimes, isKnown: boolean): void {
-    const { timers, untilDeliveryEnd, untilOpening, leftForBreaks } = this;
+  report(times: ReportedTimes, isKnown: boolean, onWay: number): void {
+    const { timers, leftForBreaks } = this;
+    const elapsed = this.#elapsed();
     const left = (reported: number, counted: number | undefined) =>
       Math.min(reported, (isKnown ? counted : undefined) ?? Infinity);
     this.#reported = times.remaining_times.map((unit, index) => ({
@@ -153,9 +163,16 @@ export class Countdown {
     }));
     this.#untilEnd = untilMoment(
       times.seconds_until_delivery_end,
-      untilDeliveryEnd,
+      this.#untilEnd,
+      elapsed,
+      onWay,
     );
-    this.#untilOpening = untilMoment(times.seconds_until_opening, untilOpening);
+    this.#untilOpening = untilMoment(
+      times.seconds_until_opening,
+      this.#untilOpening,
+      elapsed,
+      onWay,
+    );
     const forBreaks = times.breaks?.seconds_left;
     this.#leftForBreaks =
       forBreaks === undefined ? undefined : left(forBreaks, leftForBreaks);

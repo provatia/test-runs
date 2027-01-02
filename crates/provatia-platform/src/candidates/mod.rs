@@ -24,7 +24,7 @@ use time::OffsetDateTime;
 
 use crate::api;
 use crate::id::{CandidateRecordId, EntryId, GroupId, OrganizationId, StaffMemberId};
-use crate::text::{CellError, cell};
+use crate::text::{CellError, cell, plain};
 
 /// The characters a candidate's name holds at most.
 const MAX_NAME_CHARACTERS: usize = 200;
@@ -56,9 +56,10 @@ impl FromStr for CandidateName {
     }
 }
 
-/// A candidate's reference, such as a registration number: 1 to 100
-/// characters, none a control character, unique within its organisation,
-/// which an exported file writes in a cell, so not starting as a formula.
+/// A candidate's reference, such as a registration number, as [`plain`] text:
+/// 1 to 100 characters, none a control character, unique within its
+/// organisation, which an exported file writes in a cell, so not starting as a
+/// formula.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CandidateReference(String);
 
@@ -73,7 +74,7 @@ impl FromStr for CandidateReference {
     type Err = CellError;
 
     fn from_str(reference: &str) -> Result<Self, Self::Err> {
-        cell(reference, MAX_REFERENCE_CHARACTERS).map(Self)
+        cell(&plain(reference), MAX_REFERENCE_CHARACTERS).map(Self)
     }
 }
 
@@ -677,8 +678,12 @@ fn push_conditions(
 /// candidate record of the table named `record` starts with `starting`,
 /// compared without regard to case, through the index of each.
 pub(crate) fn push_starting(statement: &mut QueryBuilder<Postgres>, starting: &str) {
-    let columns = ["record.name_searched", "record.reference_searched"];
-    api::push_starting(statement, columns, starting);
+    let reference = plain(starting);
+    let columns = [
+        ("record.name_searched", starting),
+        ("record.reference_searched", reference.as_str()),
+    ];
+    api::push_starting(statement, columns);
 }
 
 /// The condition, after `AND`, that `column` names the one candidate record

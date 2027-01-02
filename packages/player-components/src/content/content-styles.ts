@@ -98,16 +98,16 @@ export const CONTENT_STYLES = [
     .qti-unselected-hidden .qti-hottext[role]:not([aria-checked="true"]) {
       border-block-end-color: transparent;
     }
-    .qti-hottext[aria-disabled="true"] {
+    .qti-hottext[data-refused] {
       color: var(--provatia-semantic-color-text-disabled);
       cursor: not-allowed;
     }
-    .qti-hottext[aria-disabled="true"]:not([aria-checked="true"]) {
+    .qti-hottext[data-refused]:not([aria-checked="true"]) {
       background: var(--provatia-semantic-color-surface-default);
     }
     /* The system's colours replace every other. */
     @media (forced-colors: active) {
-      .qti-hottext[aria-disabled="true"] {
+      .qti-hottext[data-refused] {
         color: GrayText;
       }
     }

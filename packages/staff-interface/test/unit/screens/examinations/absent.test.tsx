@@ -1,8 +1,10 @@
 /** The absent of a closed examination, entered in another. */
 import type {
   AddedEntries,
+  Entry,
   ExaminationInFull,
   ListedExamination,
+  Me,
 } from "@provatia/platform-client";
 import { expect, onTestFinished, test, vi } from "vitest";
 
@@ -46,6 +48,12 @@ const ABSENT = ["Dimas", "Eka", "Mega"].map((name) => absentEntry(name));
 const MAKE_UP = listed("Make-up", 20, { test_title: "Mathematics, form B" });
 const PHYSICS = listed("Physics", 18, { test: "tst_2", test_title: "Physics" });
 
+/** The coordinator who created the make-up examination. */
+const ITS_COORDINATOR: Me = {
+  ...COORDINATOR,
+  assignments: [{ examination: MAKE_UP.id, room: null }],
+};
+
 /** What a request to enter the absent has asked for. */
 interface Asked {
   readonly path: string;
@@ -66,8 +74,10 @@ function showAbsent({
   rooms = [],
   makeUp = {},
   leftOut = [],
+  takingAlong = [],
   needs = { scores: [], parts: [] },
   enter = () => ({ added: [] }),
+  me = ITS_COORDINATOR,
 }: {
   readonly absent?: readonly object[];
   readonly refused?: readonly object[];
@@ -76,9 +86,12 @@ function showAbsent({
   readonly makeUp?: Partial<ExaminationInFull>;
   /** What the test there does not take. */
   readonly leftOut?: AddedEntries["left_out"];
+  /** What the entries there would state. */
+  readonly takingAlong?: readonly Partial<Entry>[];
   /** What the test they were absent from needs of each candidate. */
   readonly needs?: ExaminationInFull["candidate_needs"];
   readonly enter?: (sent: number) => unknown;
+  readonly me?: Me;
 } = {}): { readonly host: HTMLElement; readonly asked: readonly Asked[] } {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(2027, 0, 12, 8) });
   onTestFinished(() => {
@@ -90,7 +103,7 @@ function showAbsent({
     if (body !== undefined) {
       const sent = JSON.parse(body) as object;
       if ("preview" in sent) {
-        return { added: [], left_out: leftOut };
+        return { added: takingAlong, left_out: leftOut };
       }
       asked.push({ path, body: sent, key: headers.get("idempotency-key") });
       return enter(asked.length);
@@ -101,13 +114,16 @@ function showAbsent({
     if (path.includes("state=")) {
       return { data: path.includes("published") ? open : [] };
     }
+    if (path.startsWith("/v1/tests/")) {
+      return { timed_units: [{ identifier: "P1", title: "Mathematics" }] };
+    }
     return path.endsWith(MAKE_UP.id)
       ? { ...CLOSED, ...MAKE_UP, rooms: inRooms, ...makeUp }
       : { ...CLOSED, candidate_needs: needs };
   });
   const { host } = showScreen(
     <Toasts>
-      <AbsentCandidates id={CLOSED.id} me={COORDINATOR} />
+      <AbsentCandidates id={CLOSED.id} me={me} />
     </Toasts>,
   );
   return { host, asked };
@@ -258,6 +274,28 @@ test("what the test there does not take is named before the absent are entered, 
   expect(asked[0]?.body).toMatchObject({ room: "Lab 3" });
 });
 
+/** platform/staff-interface/examinations#Time of their own at a make-up examination */
+test("a time of their own that the absent take along is named before they are entered", async () => {
+  const { host, asked } = showAbsent({
+    open: [MAKE_UP],
+    takingAlong: [{ additional_seconds: { P1: 600 } }, {}, {}],
+    enter: () => ({ added: ADDED, left_out: [] }),
+  });
+  press(await shownButton(host, entering(3, MAKE_UP.title)));
+
+  const { brought, of, time, timeOf, title } = EXAMINATIONS.leftOut;
+  const alert = () => host.querySelector("[role=alert]")?.textContent;
+  await expect.poll(alert).toContain(brought(MAKE_UP.title));
+  await expect
+    .poll(alert)
+    .toContain(of(timeOf(time("Mathematics"), "10 minutes"), 1));
+  expect(alert()).not.toContain(title(MAKE_UP.title));
+  expect(asked).toEqual([]);
+
+  press(buttonOf(host, entering(3, MAKE_UP.title)));
+  await expect.poll(() => asked).toHaveLength(1);
+});
+
 /** platform/staff-interface/examinations#Absent of two examinations of one test */
 /** platform/staff-interface/examinations#Make-up examination for three */
 /** platform/staff-interface/examinations#Codes of those entered */
@@ -325,6 +363,34 @@ test("of several rooms one is asked for before anybody is entered", async () => 
 
   await expect.poll(() => asked).toHaveLength(1);
   expect(asked[0]?.body).toMatchObject({ room: "Lab 3" });
+});
+
+test("of several rooms only those that one is assigned to are offered, and whoever is to none reads who assigns them", async () => {
+  const roomsFor = async (...own: readonly string[]) => {
+    const { host } = showAbsent({
+      rooms: ["Lab 2", "Lab 3"],
+      me: {
+        ...COORDINATOR,
+        assignments: own.map((room) => ({ examination: MAKE_UP.id, room })),
+      },
+    });
+    press(await shownButton(host, entering(3, MAKE_UP.title)));
+    await shownButton(host, entering(3, "Lab 3"));
+    return {
+      rooms: ["Lab 2", "Lab 3"].filter((room) =>
+        host.textContent.includes(room),
+      ),
+      told: host.querySelector("[role=alert]")?.textContent,
+    };
+  };
+  expect(await roomsFor("Lab 3")).toEqual({
+    rooms: ["Lab 3"],
+    told: undefined,
+  });
+  expect(await roomsFor()).toEqual({
+    rooms: ["Lab 2", "Lab 3"],
+    told: EXAMINATIONS.moves.toBeAssigned(MAKE_UP.title),
+  });
 });
 
 /** platform/staff-interface/examinations#Answer lost on the way */

@@ -5,6 +5,7 @@ import {
   UnexpectedResponseError,
 } from "@provatia/kernel-client";
 
+import type { Countdown } from "./countdown.js";
 import { ControllerClosedError } from "./errors.js";
 
 /**
@@ -12,6 +13,16 @@ import { ControllerClosedError } from "./errors.js";
  * could reach the kernel after its item's time.
  */
 const MAX_RETRY_AFTER_SECONDS = 60;
+
+/**
+ * The most failures in a row that lengthen the pause once a time is up by the
+ * page's clock, whose ceiling is 16 seconds then. The kernel gives the time of
+ * an outage back from its end on, so that a page which asks again after 30
+ * seconds may find nothing left of it. By the Capacity of docs/kernel.md,
+ * 10,000 pages that come back within 16 seconds take 5 of the 10 processors
+ * that docs/installing.md asks for them, and within 8 all of them.
+ */
+const MAX_FAILURES_COUNTED_PAST_TIME = 5;
 
 /**
  * The longest delay a timer keeps, 24 days: the HTML standard takes a delay
@@ -66,6 +77,11 @@ export function isRefusedRetrieval(error: unknown): boolean {
   return isRefusal(error) && error.status !== 409;
 }
 
+/** Whether the kernel refused a request with `error`, and no pause was why. */
+export function isLastingRefusal(error: unknown): boolean {
+  return isRefusal(error) && error.problem.code !== "attempt_suspended";
+}
+
 /**
  * Whether `error` refuses a change, or a file, for good. A refusal while the
  * attempt is suspended ends with the suspension; that of an intermediary, as
@@ -75,7 +91,7 @@ export function isRefusedRetrieval(error: unknown): boolean {
 export function isRefusedChange(error: unknown): boolean {
   return error instanceof UnexpectedResponseError
     ? !error.isTemporary
-    : isRefusal(error) && error.problem.code !== "attempt_suspended";
+    : isLastingRefusal(error);
 }
 
 /** Whether `error` says that the signal of a request was aborted. */
@@ -109,19 +125,19 @@ export class RepeatedRequests {
   readonly #closing: AbortSignal;
   /** Told as what came of a request differs from what came of the last. */
   readonly #onOutcome: (outcome: RequestOutcome) => void;
-  /** The seconds until the next time limit ends, `Infinity` without one. */
-  readonly #secondsLeft: () => number;
+  /** The times left, before the next of which a request is sent again. */
+  readonly #times: Pick<Countdown, "secondsLeft" | "untilNextZero">;
   #resuming = new AbortController();
   #outcome: RequestOutcome = "answered";
 
   constructor(
     closing: AbortSignal,
     onOutcome: (outcome: RequestOutcome) => void,
-    secondsLeft = () => Infinity,
+    times = { secondsLeft: Infinity, untilNextZero: Infinity },
   ) {
     this.#closing = closing;
     this.#onOutcome = onOutcome;
-    this.#secondsLeft = secondsLeft;
+    this.#times = times;
     closing.addEventListener("abort", () => this.#resuming.abort());
   }
 
@@ -193,7 +209,13 @@ export class RepeatedRequests {
       }
       failures += 1;
       await pause(
-        pauseBeforeRetry(failures, retryAfter, this.#secondsLeft()),
+        pauseBeforeRetry(
+          this.#times.secondsLeft === 0
+            ? Math.min(failures, MAX_FAILURES_COUNTED_PAST_TIME)
+            : failures,
+          retryAfter,
+          this.#times.untilNextZero,
+        ),
         ending === undefined ? [this.resuming] : [this.resuming, ending],
       );
     }

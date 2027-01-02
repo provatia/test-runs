@@ -124,6 +124,25 @@ Every change to a result SHALL create a revision recording what changed, when, a
 - **WHEN** the kernel completes an attempt 20 minutes after its time ran out
 - **THEN** the first revision of its result and the `result.created` event give the same time, 20 minutes after the moment at which the attempt completed ("Moment an attempt completed")
 
+### Requirement: Rescorings that a revision took in
+A revision that rescorings made SHALL name each by its place among those the delivery accepted, with each item whose version it was the last to put in place, and with the version of the test that it put in place. It SHALL name no version that scored the result before, none that a rescoring took back before the revision, and no rescoring that left the item out or that changed nothing the candidate was given. A result SHALL name each item annulled with the place of the rescoring that annulled it.
+
+#### Scenario: Correction that another took back
+- **WHEN** a delivery is rescored with version 2 of its test, which pins version 2 of a question, once that has ended with version 3 of the question, and then with its version 2 again
+- **THEN** the result of a completed attempt gains three revisions: the first names the first rescoring, with version 2 of both, the next the second, with version 3 of the question, and the last the third, with version 2 of the question
+
+#### Scenario: Rescorings that reach a result together
+- **WHEN** a delivery is rescored with version 2 of a question, with version 1 again, and with version 2 of its test, which pins version 2 of the question, before the first reaches the result of an attempt
+- **THEN** its next revision names the third rescoring alone, with version 2 of both
+
+#### Scenario: Corrected test of which a candidate passed over a question
+- **WHEN** a candidate's answer led them past a question of three, and the delivery is rescored with a version of its test that pins a later version of each
+- **THEN** the revision names the rescoring with the version of the test and of the two questions they were given
+
+#### Scenario: Annulment taken back and made again
+- **WHEN** a delivery is rescored with a version of an item that is annulled in the result of an attempt, and the item is annulled again before that reaches the result
+- **THEN** the result gains no revision, and names the rescoring that annulled the item first
+
 ### Requirement: Retrieving and listing results
 The kernel SHALL return the current revision of an attempt's result, and SHALL list the results of a delivery, filterable by candidate identifier, by up to 100 attempts, and by status, leaving out the results of preview attempts, and each result's items where the client asks for none. A page of results SHALL end, with a cursor for the next, before its results take more than 8 MiB, or with one result that takes more.
 
@@ -263,10 +282,10 @@ The kernel SHALL take the scores of a request all or none. Taken, they SHALL cre
 - **THEN** the kernel answers with the result, which has gained one revision
 
 ### Requirement: Scores supplied on what was read
-A request that supplies scores MAY carry `If-Match`, compared strongly with the `ETag` that its answer and that to a `GET` of the result SHALL carry, which changes with each revision. One whose `If-Match` names another revision than the last SHALL be refused with 412 and `precondition_failed`, changing nothing, so that no score replaces one its client has not read. Without `If-Match` the scores SHALL be taken on any revision, since a service that supplies a first score has read nothing.
+A request that supplies scores MAY carry `If-Match`, compared strongly with the `etag` that each result SHALL hold, its `ETag` when read alone, which changes with each revision. One that names another revision than the last SHALL be refused with 412 and `precondition_failed`, changing nothing, so that no score replaces one its client has not read. Without `If-Match` the scores SHALL be taken on any revision, since a service that supplies a first score has read nothing.
 
 #### Scenario: Score on an earlier revision
-- **WHEN** two clients read a result that awaits `PU_STD`, the first supplies 541.29, and the second then 612.40, each with the `ETag` it read as `If-Match`
+- **WHEN** two clients read a result that awaits `PU_STD` in the list of its delivery, the first supplies 541.29, and the second then 612.40, each with the `etag` it read as `If-Match`
 - **THEN** the second is refused with 412 and `precondition_failed`, and the result holds 541.29
 
 #### Scenario: Score sent again after a lost answer
@@ -318,6 +337,21 @@ The kernel SHALL accept a replacement item that `specs/qti/item-processing` "Re-
 - **WHEN** a delivery is rescored with an item version that declares the outcome `POINTS` in place of the `SCORE` that the test sums
 - **THEN** the kernel refuses, naming the item reference and `SCORE`, and no result changes
 
+### Requirement: Answers that nobody could give
+The kernel SHALL refuse a version of an item, alone or with a version of the test that pins it, whose scoring names an option or a pair that a candidate could not choose, in the version that scored the delivery as their attempt began (`specs/qti/content-inspection` "Options that another version of an item lacks"). It SHALL name the option and that version. One that only a rule of response processing names is not found: the scoring is then listed as changed.
+
+#### Scenario: Right answer that nobody was given
+- **WHEN** a delivery is rescored with a version of a question that adds an option and makes it the right answer, or with the version of the test that pins it
+- **THEN** the kernel refuses both, naming the option and the version without it, and no result changes
+
+#### Scenario: Wrong answer added
+- **WHEN** a version adds an option that costs a point, the delivery is rescored with it, and the next version makes that option the right answer
+- **THEN** the kernel takes the first, and refuses the second
+
+#### Scenario: Version that nobody was given
+- **WHEN** a version without the right option scored the delivery, and no attempt began until a rescoring had put one with it in its place
+- **THEN** the kernel takes the next version, whose right answer is that option
+
 ### Requirement: Points that a test counts
 Where the test that scores a delivery declares a `normal-maximum` for an outcome, which may sum those of its items, the kernel SHALL refuse to rescore the delivery with an item version alone whose `normal-maximum` is another than that of the one that scores the item, and SHALL take it with a version of the test that pins it. It SHALL refuse a version of the test that pins an earlier version of an item, with another `normal-maximum`.
 
@@ -344,15 +378,50 @@ The kernel SHALL rescore a delivery with a version of its own test whose scoring
 - **WHEN** a delivery is rescored with a version of its test, and then with a version of one of its items
 - **THEN** each completed attempt has the outcomes that the corrected item and the corrected scoring give together
 
+#### Scenario: Weight taken out, and given again with another outcome
+- **WHEN** the weight 2 of a question is taken out of the test, then given again in a version that also declares the outcome `LEVEL` of 3, then taken out of that one, then given again without `LEVEL`, and the delivery is rescored with each version
+- **THEN** each was listed with the weight alone as its changed scoring, a right answer counts 1, 2, 1, and 2, and the result has `LEVEL` after the second and the third
+
+### Requirement: What counts as a correction
+A later version of an item, a section, a stimulus, or a test SHALL count as a correction of an earlier one where its document is another or presents another file, as its root held it when the version was stored: one that it names, one that a stylesheet among them loads, or one that a module may load, for which any other root stands where a client stored the version alone. One of an item SHALL also count where a reference leads to another stimulus. No other version SHALL count.
+
+#### Scenario: Picture that a package brings anew
+- **WHEN** a package is imported again in which nothing is another but a picture that a question, its feedback, or its stylesheet shows, and the delivery is rescored with the version of the test that the import stored
+- **THEN** the corrected content of the delivery was that question, whoever starts afterwards is shown the new picture, whoever began before the one they began with, and no score changes
+
+#### Scenario: Package imported again as it was
+- **WHEN** a package is imported again with every file as it was
+- **THEN** the corrected content of a delivery of its test is empty
+
+#### Scenario: Picture changed and changed back
+- **WHEN** a package is imported with another picture, and then as the delivery has it
+- **THEN** the corrected content is that question, and then empty
+
+#### Scenario: Picture renamed with its question
+- **WHEN** a package is imported again in which a picture has another name and other bytes, and the question names it so
+- **THEN** the question is listed, and whoever starts after a rescoring is shown the new picture
+
+#### Scenario: File that a module may load
+- **WHEN** a package is imported again with another picture that another question names, and then with another file that no document names, which the module of a question may load
+- **THEN** the question with the module is not listed after the first, and is after the second
+
+#### Scenario: Question with a module that a client stores in another root
+- **WHEN** a client stores the document of a question with a module again beside the same files in another root
+- **THEN** the question is listed
+
+#### Scenario: Version that a client stores in another root
+- **WHEN** a client stores the document of a question again beside the same files, in the same root and in another, and then beside another picture
+- **THEN** the question is listed only after the last
+
 ### Requirement: Items that a corrected test replaces
-A rescoring with a version of the test SHALL replace each item of which it pins a later version with another document than the one that scores the item, in the one revision each result gains.
+A rescoring with a version of the test SHALL replace each item of which it pins a correction of the version that scores the item, in the one revision each result gains.
 
 #### Scenario: Corrected test that pins later items
 - **WHEN** a delivery is rescored with a version of its test that pins version 2 of an item, of which the delivery delivers version 1
 - **THEN** each completed attempt gains one revision, scored by version 2 of the item and by the version of the test, and the delivery lists version 2 of the item among its replacements and one rescoring accepted
 
 ### Requirement: Corrected test that differs in more than its scoring
-The kernel SHALL refuse with 422 to rescore a delivery with a version of its test that differs from the version delivered in anything else a candidate is shown, given, or timed by, that lacks an outcome the version delivered declares, that declares one with another cardinality, base type, or `external-scored`, that gives an externally scored outcome another range, or that declares a further externally scored one. It SHALL name each difference and where it is.
+The kernel SHALL refuse with 422 to rescore a delivery with a version of its test that differs from the version delivered in anything else a candidate is shown, given, or timed by, the bytes of a file apart, that lacks an outcome the version delivered declares, that declares one with another cardinality, base type, or `external-scored`, that gives an externally scored outcome another range, or that declares a further externally scored one. It SHALL name each difference and where it is.
 
 #### Scenario: Corrected test with other questions
 - **WHEN** a delivery is rescored with a version of its test whose section "Listening" names another item, and whose section "Reading" has another time limit
@@ -412,7 +481,7 @@ A rescoring with a version of an annulled item, the one that scored it before in
 - **THEN** each attempt that was given the item has 2 points for it, and its result names the item as annulled
 
 ### Requirement: Corrected content of a delivery
-The kernel SHALL list, for a delivery, each item whose latest version is later than the one that scores it there and has another document, and its test where the scoring of its latest version, or the points of an item it pins, differ from those in force, the latest stored first, each with that version, its title, when it was stored, and what a rescoring would be refused for. The test SHALL name each conversion table, pass mark, and weight that changed, and the items it replaces.
+The kernel SHALL list, for a delivery, each item whose latest version corrects the one that scores it there, and its test where its latest version scores otherwise, pins an item with other points, or pins a corrected item about another stimulus, the latest stored first, each with that version, its title, when it was stored, and what a rescoring would be refused for. The test SHALL name each conversion table, pass mark, and weight that changed, the items it replaces, and the stimuli it brings.
 
 #### Scenario: Package imported again
 - **WHEN** a package of 40 questions is imported again with one corrected key and a corrected conversion table
@@ -434,9 +503,74 @@ The kernel SHALL list, for a delivery, each item whose latest version is later t
 - **WHEN** the latest version of a question the delivery delivers declares another response variable
 - **THEN** the question is listed with that difference
 
+#### Scenario: Passage of another identifier
+- **WHEN** a package is imported again whose stimulus has another identifier and another text at the same path, and the delivery is rescored with the version of the test that the import stored
+- **THEN** each question about the stimulus was listed as going with that version, which was listed with these questions and the title of the stimulus, and whoever starts afterwards reads the new text
+
 #### Scenario: Question without its score
 - **WHEN** the latest version of a question declares the outcome `POINTS` in place of `SCORE`
 - **THEN** the question is listed as lacking the outcome `SCORE`
+
+### Requirement: What a corrected item changes
+Of each item listed, and of each that a listed version of the test replaces, the kernel SHALL tell which parts of it differ from the version that scores it in the delivery: the key, the rest of the scoring, what a candidate reads and chooses from with the stimuli beside it, the files that this presents, the explanation, and the guide for scorers (`specs/qti/content-inspection` "What a version of an item changes"). It SHALL tell none where the title alone differs.
+
+#### Scenario: Part that a correction changes
+- **WHEN** a package is imported again, of whose questions each has one other part: the key, what a wrong answer costs, an option, the bytes of its picture, its stimulus, its explanation, its guide, or its title
+- **THEN** each question is listed with that part alone, the one of another title with none, and so is each question that the test replaces
+
+#### Scenario: Part added and taken out again
+- **WHEN** six questions each lack one part, a passage, a picture, a sound, an option, an explanation, or a guide for scorers, and the delivery is rescored with a version of the test whose questions have them, and then with the next, whose questions lack them again
+- **THEN** each question is listed both times with its part, and whoever starts after the first rescoring is asked with the passage, the picture, the sound, and the option, and whoever began before it or starts after the second without them
+- **AND** after the first the review of an attempt that was asked without them gives the explanation, and a scorer's view of it also the guide, and after the second no review and no view gives either
+
+### Requirement: Annulled item that was corrected
+Of each item listed, the kernel SHALL tell whether it is annulled in the delivery.
+
+#### Scenario: Question mended after its annulment
+- **WHEN** a question is annulled in a delivery, and its next version has another key
+- **THEN** the question is listed as annulled there, and no more once the delivery is rescored with that version
+
+### Requirement: Earlier version that comes back
+Of each item, test, and stimulus listed, and of each item and stimulus that a listed version of the test brings, the kernel SHALL tell the latest version before the one that the delivery has of which it has the document and the files again, if there is one; and of an item and a test, where a version with these scored the delivery before, the last rescoring that put another in its place.
+
+#### Scenario: Older package imported again
+- **WHEN** a delivery is rescored with a corrected key, and the package with the wrong key is imported again
+- **THEN** the question is listed as version 1 again, which the first rescoring replaced here, and in a delivery of the corrected test as version 1 again, which was not
+
+#### Scenario: Passage put back
+- **WHEN** a delivery is rescored with the version of the test that pins a corrected passage, and the package with the passage of before is imported again
+- **THEN** the passage is listed as version 1 again, by itself and, once the test pins it, with the test
+
+#### Scenario: Passage brought by a test whose scoring was put back
+- **WHEN** a delivery is rescored with another weight of its test, then with the weight of before, and the next version of the test pins a corrected passage alone
+- **THEN** the test is listed with the passage, and neither as an earlier version again nor as one that was replaced
+
+#### Scenario: Correction taken back
+- **WHEN** a delivery is rescored with version 2 of a question, and then with version 1
+- **THEN** version 2 is listed as one that the second rescoring replaced here
+
+### Requirement: Changed stimuli and sections of a delivery
+While a delivery is open, its corrected content SHALL also have each stimulus of which its items find a correction later than the latest version of the test pins, with what keeps the next version of the test from bringing it, or that one has to pin it; the test, where its latest version pins a correction of a stimulus, or where it or a section it pins presents another file; and each section whose latest version refers to other items, which no rescoring brings.
+
+#### Scenario: Passage corrected, pinned, and taken
+- **WHEN** a client stores version 2 of the stimulus of a delivery, then a version of the test, which pins it, and rescores the delivery with that one
+- **THEN** the corrected content is first the stimulus, which goes with a version of the test, then the test, which names version 2 of the stimulus and no scoring, and then empty
+
+#### Scenario: Passage beside a test with other questions
+- **WHEN** the latest version of the test asks other questions than the delivery and pins version 3 of the stimulus, and a client then stores version 4
+- **THEN** the test and the stimulus are both listed, each as refused for the questions
+
+#### Scenario: Passage that the test pins later than a question finds it
+- **WHEN** the latest version of the test pins version 3 of the stimulus, and a question that an import revised finds version 2
+- **THEN** only the test is listed
+
+#### Scenario: Passage of a closed delivery
+- **WHEN** that delivery is closed
+- **THEN** its corrected content has neither
+
+#### Scenario: Question taken out of a section
+- **WHEN** a client stores a version of a section of the delivery with another title, and then one that refers to one of its two items
+- **THEN** the corrected content is empty after the first, and has the section after the second, refused for the questions
 
 ### Requirement: Items a rescoring leaves out
 The kernel SHALL leave an item out of the rescoring of an attempt with a session of it that could not be read (`specs/kernel/attempts`), or not re-evaluated against the replacement (`specs/qti/item-processing` "Re-evaluation of several adaptive attempts" and "Re-evaluation keeps what the candidate was shown"). The item SHALL keep its outcomes, and the result SHALL name that version and the reason, in a revision of its own if nothing else changes. An attempt open meanwhile SHALL complete so too.
@@ -476,12 +610,42 @@ A rescoring SHALL let go an external score of an item that lies outside the rang
 - **WHEN** a test counts a question of 2 points, one of 5 twice, and an essay of 10 points, one candidate has everything right and the mark 10, another misses the first question and has the mark 8, and the delivery is rescored with a version of the test whose essay is worth 8
 - **THEN** the total of 22 of the first rests on an awaited score and is 20 of 20 once the essay is given 8, and that of the second stays 18, now of 20, and final
 
+### Requirement: Stimuli that a corrected test brings
+An attempt started after a rescoring with a version of the test SHALL be presented each stimulus in the version that this version of the test pins of it, whichever root the item is in. One started before SHALL keep the stimuli it started with, in the candidate's view and review and in a role's view. No score, order, or route SHALL change by a stimulus.
+
+#### Scenario: Passage corrected after a candidate began
+- **WHEN** one candidate has ended an attempt and another is in the middle of one as version 2 of the stimulus of both questions is stored, a third starts, the delivery is rescored with a version of the test that pins version 2, and a fourth starts
+- **THEN** the fourth reads version 2 with both questions, and the others version 1, also in the review and the scorer's view, and the result of the first gains a revision with the outcomes it had, which names the version of the test
+
+#### Scenario: Passage corrected by an import
+- **WHEN** the package of the test is imported again with nothing but the stimulus corrected, and the delivery is rescored with the version of the test that the import stored
+- **THEN** whoever starts afterwards reads the corrected stimulus with each question, whose versions stay those delivered
+
+### Requirement: Files that a corrected test shows
+An attempt started after a rescoring with a version of the test SHALL be shown the instructions and the feedback of the test, and the instructions of its section documents, with the files that this version and the sections it pins name. One started before SHALL keep those it started with.
+
+#### Scenario: Picture of the instructions
+- **WHEN** a package is imported again in which nothing is another but a picture that the instructions of the test or of a section document show, and the delivery is rescored with the version of the test that the import stored
+- **THEN** the corrected content of the delivery was the test, which said that it shows another file, whoever starts afterwards is shown the new picture, and whoever began before the one they began with
+
+#### Scenario: Section document of another name
+- **WHEN** a package is imported again in which a section document has another path and the test another weight, and the delivery is rescored with the version of the test that the import stored
+- **THEN** whoever began before and whoever starts afterwards are both shown the instructions of that section
+
 ### Requirement: Replacement stimuli
-The kernel SHALL refuse to rescore a delivery with an item version that refers to a stimulus the delivery's test version does not pin, which no candidate could be shown.
+The kernel SHALL refuse to rescore a delivery with an item version that refers to a stimulus which neither the delivery's test version nor one that rescored it pins there, which no candidate could be shown, and SHALL take it with a version of the test that pins both.
 
 #### Scenario: Replacement that presents another stimulus
 - **WHEN** a delivery is rescored with an item version that refers to a stimulus the delivery's test version does not pin
 - **THEN** the kernel refuses, naming the version, and no result changes
+
+#### Scenario: Question corrected with a passage of its own
+- **WHEN** the delivery is then rescored with a version of the test that pins that version of the item, and after that with a further version of the item about the same stimulus
+- **THEN** the kernel accepts both, and whoever starts after either reads the item with its stimulus
+
+#### Scenario: Question that a later test holds as it was
+- **WHEN** the delivery is then rescored with a version of the test that pins the first version of the item, about the first stimulus
+- **THEN** whoever starts afterwards still reads the later version of the item with its own stimulus
 
 ### Requirement: Rescoring progress and replacements
 A delivery SHALL report the progress of its rescoring until it ends, and SHALL list the item versions its rescorings put in the place of those its test version pins, the version of its test whose scoring one put in place, and each rescoring accepted, in their order, with the `Idempotency-Key` of its request, so that a client whose request was not answered learns whether it took effect.
@@ -543,6 +707,25 @@ Rescoring SHALL change outcomes only, and SHALL NOT change which items an attemp
 #### Scenario: Templated item rescored
 - **WHEN** a delivery is rescored with a version of a templated item that draws from a wider range, has another correct response, and offers one more choice
 - **THEN** the result gives the values the candidate received and the score of the new correct response, and the review shows the item as the candidate saw it
+
+### Requirement: Explanations of a rescored item
+Of an item that a rescoring scored by another version, the review SHALL give the feedback of that version, and a role's view its feedback, declarations, processing, and rubric blocks that no candidate sees, beside the question as delivered (`specs/qti/content-inspection` "Item explained by the version that scores it"): the candidate read none of them as they answered, and those delivered may contradict the score.
+
+#### Scenario: Explanation corrected with the key
+- **WHEN** a question whose explanation says "Mars has two moons." is rescored with a version that has another prompt and says "Mars is red since iron rusts.", and later annulled
+- **THEN** the review gives the question with the prompt delivered and the explanation of the replacement, and once annulled neither explanation
+
+#### Scenario: Guide for scorers corrected
+- **WHEN** a scorer retrieves an item of an attempt rescored with a version that has another prompt, a rubric block for scorers with a picture, and another key
+- **THEN** the item has the prompt delivered, that rubric block with its picture, and that key, and the view `candidate` has the prompt alone
+
+#### Scenario: Explanation read in the middle of an attempt
+- **WHEN** a delivery is rescored with a corrected explanation while an attempt is open, and its candidate then submits the item, which shows feedback after its last attempt
+- **THEN** the submission is answered with the explanation delivered, and the review has the corrected one
+
+#### Scenario: Rescored back to the version delivered
+- **WHEN** an item is rescored with another version, and then with the version delivered
+- **THEN** the review and the view `scorer` give its markup as they did before the first rescoring
 
 ### Requirement: Rescoring of an adaptive section
 A rescoring SHALL keep what a CAT engine set of the test, such as an ability, and SHALL ask the engine for nothing. The result SHALL name as `outdated_outcomes` each outcome that this outdates (`specs/qti/test-processing` "Outcomes of a CAT engine that a re-evaluation outdates").

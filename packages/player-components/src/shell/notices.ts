@@ -12,7 +12,9 @@ import { heldFor } from "../content/response-values.js";
 import { numbersOf, questionsOf } from "./questions.js";
 import { TEXT_STYLES } from "./text-styles.js";
 import {
+  deliveryEndAhead,
   duration,
+  isDeliveryEndNear,
   isWithinWarning,
   type Limit,
   limitsShown,
@@ -30,6 +32,13 @@ import { LocalizedElement } from "../localized-element.js";
  * before they are told: most of it is over before they could do anything.
  */
 const TOLD_MILLISECONDS = 3_000;
+
+/**
+ * How long what is on its way as a pause begins has to arrive, before the
+ * candidate is told that it is not saved. Chosen: most of it is saved sooner,
+ * and the notice of the pause then says at once that the answers are kept.
+ */
+const UNSENT_MILLISECONDS = 1_000;
 
 /**
  * How long the candidate is told that the connection is back, or a pause over.
@@ -55,6 +64,13 @@ export interface MinimumTimeHold {
   readonly seconds: number;
 }
 
+/**
+ * What keeps the candidate from what they asked for last: an `answer` that the
+ * item on screen waits for, a `pause` of the test that came first, or a minimum
+ * time.
+ */
+export type Held = "answer" | "pause" | MinimumTimeHold;
+
 /** What a notice says, and whether it is of something that went wrong. */
 interface Notice {
   readonly key: string;
@@ -68,9 +84,6 @@ interface Notice {
  * kernel, and less than anybody grants.
  */
 const CHANGED_SECONDS = 30;
-
-/** A day, from which on a pause says nothing of the delivery's end. */
-const DAY_MINUTES = 1440;
 
 /**
  * The minutes until the delivery's end, `seconds` away, that a pause says:
@@ -99,7 +112,10 @@ function clocks(): readonly number[] {
   return [performance.now(), Date.now()];
 }
 
-/** The times left of `snapshot` once `seconds` have passed. */
+/**
+ * The times left of `snapshot` once `seconds` have passed, the time until the
+ * delivery's end among them whether or not it is shown.
+ */
 function limitsAfter(
   { timers, untilDeliveryEnd }: Snapshot,
   seconds: number,
@@ -206,9 +222,9 @@ export interface LostComment {
 export class ProvatiaNotices extends LocalizedElement {
   static override properties = {
     snapshot: { attribute: false },
+    isAway: { attribute: false },
     asked: { attribute: false },
     held: { attribute: false },
-    minimumTimeHold: { attribute: false },
     oneWay: { attribute: false },
     lostAnswers: { attribute: false },
     lostComments: { attribute: false },
@@ -236,19 +252,19 @@ export class ProvatiaNotices extends LocalizedElement {
   declare snapshot: Snapshot | undefined;
 
   /**
+   * Whether the candidate has not come back from a break, which its screen
+   * tells of.
+   */
+  declare isAway: boolean;
+
+  /**
    * What the candidate asked for that has not come yet, if anything: a move or
    * the end, which the kernel answers, or the page before either, which loads.
    */
   declare asked: "move" | "end" | "check" | "submission" | undefined;
 
-  /** Whether the kernel refused to go on until the question is answered. */
-  declare held: boolean;
-
-  /**
-   * What the kernel refused last because a minimum time has not passed, if
-   * anything.
-   */
-  declare minimumTimeHold: MinimumTimeHold | undefined;
+  /** What keeps the candidate from what they asked for last, if anything. */
+  declare held: Held | undefined;
 
   /**
    * Whether the candidate is told that they cannot come back to a question,
@@ -263,10 +279,16 @@ export class ProvatiaNotices extends LocalizedElement {
   declare lostComments: readonly LostComment[];
 
   /**
-   * Whether a comment is on its way to the kernel, or else whether anything the
-   * snapshot does not know of was not saved.
+   * Whether anything the snapshot does not know of is on its way to the kernel,
+   * as a comment, or was not saved.
    */
   declare comments: "saving" | "unsaved" | undefined;
+
+  /**
+   * Has the notices heard where their status does not reach, once the code has
+   * loaded that does so.
+   */
+  declare makeHeard: (() => void) | undefined;
 
   /** The number or the title of each item the candidate could open, by its key. */
   readonly #places = new Map<ItemKey, Place>();
@@ -289,6 +311,13 @@ export class ProvatiaNotices extends LocalizedElement {
    * longer that it is back.
    */
   #connectionTimer: ReturnType<typeof setTimeout> | undefined;
+  /**
+   * Whether the kernel lacks an answer or a comment during a pause: `awaited`
+   * as it is on its way, and `told` once the candidate is told so.
+   */
+  #unsent: "awaited" | "told" | undefined;
+  /** Waits before they are. */
+  #unsentTimer: ReturnType<typeof setTimeout> | undefined;
   /** Whether the candidate is told that a pause is over. */
   #isResumed = false;
   /** Waits before they no longer are. */
@@ -305,9 +334,9 @@ export class ProvatiaNotices extends LocalizedElement {
   constructor() {
     super();
     this.snapshot = undefined;
+    this.isAway = false;
     this.asked = undefined;
-    this.held = false;
-    this.minimumTimeHold = undefined;
+    this.held = undefined;
     this.oneWay = false;
     this.lostAnswers = [];
     this.lostComments = [];
@@ -327,11 +356,12 @@ export class ProvatiaNotices extends LocalizedElement {
         this.#tellLate("slow", TOLD_MILLISECONDS);
       }
     }
-    if (changed.has("minimumTimeHold")) {
+    if (changed.has("held")) {
       this.#isAllowed = false;
       this.#awaitMinimumTime();
     }
     const { snapshot } = this;
+    this.#followUnsent(snapshot);
     if (!changed.has("snapshot")) {
       if (snapshot !== undefined && changed.has("comments")) {
         this.#followConnection(snapshot, snapshot);
@@ -372,6 +402,7 @@ export class ProvatiaNotices extends LocalizedElement {
       this.#isResumed =
         before?.state === "suspended" &&
         before.breaks?.state !== "running" &&
+        !this.isAway &&
         snapshot.state === "in_progress";
       if (this.#isResumed) {
         this.#resumedTimer = setTimeout(() => {
@@ -383,6 +414,23 @@ export class ProvatiaNotices extends LocalizedElement {
     this.#followRefusals(before, snapshot);
     this.#followTimes(before, snapshot);
     this.#followConnection(before, snapshot);
+  }
+
+  /** Notes whether the kernel lacks anything at `snapshot`, in a pause. */
+  #followUnsent(snapshot: Snapshot | undefined): void {
+    if (
+      snapshot?.state !== "suspended" ||
+      !(snapshot.isHolding || this.comments === "saving")
+    ) {
+      clearTimeout(this.#unsentTimer);
+      this.#unsent = undefined;
+    } else if (this.#unsent === undefined) {
+      this.#unsent = "awaited";
+      this.#unsentTimer = setTimeout(() => {
+        this.#unsent = "told";
+        this.requestUpdate();
+      }, UNSENT_MILLISECONDS);
+    }
   }
 
   /**
@@ -418,10 +466,13 @@ export class ProvatiaNotices extends LocalizedElement {
       of?.item === undefined ? undefined : this.#places.get(of.item.item);
     const limits = limitsShown(
       snapshot.timers,
-      snapshot.untilDeliveryEnd,
+      deliveryEndAhead(snapshot),
       placeOf(snapshot),
     );
-    const earlier = before === undefined ? [] : limitsAfter(before, 0);
+    const earlier =
+      before === undefined
+        ? []
+        : limitsShown(before.timers, deliveryEndAhead(before));
     const now = clocks();
     // What the times came to by passing, as each clock has it.
     const passed =
@@ -437,14 +488,24 @@ export class ProvatiaNotices extends LocalizedElement {
       .filter(({ seconds }) => seconds > 0)
       .flatMap((limit): readonly ToldLimit[] => {
         const { identifier, seconds } = limit;
-        const isOfPart = (other: Limit) => other.identifier === identifier;
-        // The whole test may have had no limit until now.
-        const unseen =
-          identifier === undefined && before?.item !== undefined
-            ? Infinity
-            : seconds;
+        const isOfPart = (other: { readonly identifier: string | undefined }) =>
+          other.identifier === identifier;
+        // A time that was not among those left: the whole test may have had no
+        // limit until now, and a part one that the delivery's end cut short.
+        const unseen = (left: readonly Limit[]) =>
+          identifier === undefined
+            ? before?.item === undefined
+              ? undefined
+              : Infinity
+            : limit === limits.at(-1) && before?.timers.some(isOfPart)
+              ? left.at(-1)?.seconds
+              : undefined;
         const [change = 0] = passed
-          .map((left) => seconds - (left.find(isOfPart)?.seconds ?? unseen))
+          .map(
+            (left) =>
+              seconds -
+              (left.find(isOfPart)?.seconds ?? unseen(left) ?? seconds),
+          )
           .sort((one, other) => Math.abs(one) - Math.abs(other));
         if (Math.abs(change) >= CHANGED_SECONDS) {
           return [{ ...limit, change }];
@@ -491,17 +552,15 @@ export class ProvatiaNotices extends LocalizedElement {
    * the candidate was told is waited for again.
    */
   #awaitMinimumTime(): void {
+    const { held } = this;
     clearTimeout(this.#minimumTimer);
-    if (
-      this.minimumTimeHold !== undefined &&
-      this.snapshot?.state === "in_progress"
-    ) {
+    if (typeof held === "object" && this.snapshot?.state === "in_progress") {
       this.#minimumTimer = setTimeout(
         () => {
           this.#isAllowed = true;
           this.requestUpdate();
         },
-        (Math.ceil(this.minimumTimeHold.seconds) + SPARE_SECONDS) * 1_000,
+        (Math.ceil(held.seconds) + SPARE_SECONDS) * 1_000,
       );
     }
   }
@@ -519,7 +578,10 @@ export class ProvatiaNotices extends LocalizedElement {
     const wasConnected = before?.isConnected ?? true;
     if (!snapshot.isConnected) {
       if (this.#connection === "returned") {
-        this.#connection = "offline";
+        // In a pause the notice of the pause says all along what is not saved.
+        if (snapshot.state !== "suspended") {
+          this.#connection = "offline";
+        }
       } else if (wasConnected && this.#connection !== "offline") {
         clearTimeout(this.#connectionTimer);
         this.#connection = undefined;
@@ -532,7 +594,7 @@ export class ProvatiaNotices extends LocalizedElement {
       if (!wasConnected) {
         clearTimeout(this.#connectionTimer);
       }
-    } else if (!snapshot.isHolding && this.comments !== "saving") {
+    } else if (!this.#isSending) {
       this.#connection = "online";
       this.#tellAfter(PASSED_MILLISECONDS, undefined);
     } else {
@@ -542,16 +604,23 @@ export class ProvatiaNotices extends LocalizedElement {
     }
   }
 
+  /** Whether something that the candidate gave is still to be saved. */
+  get #isSending(): boolean {
+    return this.snapshot?.isHolding === true || this.comments === "saving";
+  }
+
   /** What is told of the connection. */
   #connectionNotices(snapshot: Snapshot): Notice[] {
     const { notices } = this.locale.strings;
-    // The screen of a break tells it there, where no question is answered;
-    // and a suspended tenant's kernel has answered.
+    // The screen of a break tells it there, where no question is answered; a
+    // suspended tenant's kernel has answered; and after the end nothing waits
+    // for the network but what is still to be saved.
     if (
       this.#connection === undefined ||
       this.#connection === "returned" ||
       snapshot.isTenantSuspended ||
-      snapshot.breaks?.state === "running"
+      snapshot.breaks?.state === "running" ||
+      (snapshot.state === "completed" && !this.#isSending)
     ) {
       return [];
     }
@@ -572,13 +641,17 @@ export class ProvatiaNotices extends LocalizedElement {
       ];
     }
     const text =
-      this.asked === "end"
-        ? notices.offlineEnd
-        : this.asked === "move"
-          ? notices.offlineMove
-          : this.asked === "submission"
-            ? notices.offlineCheck
-            : notices.offline;
+      snapshot.state === "completed"
+        ? notices.offlineOver
+        : snapshot.state === "suspended"
+          ? notices.offlineSuspended
+          : this.asked === "end"
+            ? notices.offlineEnd
+            : this.asked === "move"
+              ? notices.offlineMove
+              : this.asked === "submission"
+                ? notices.offlineCheck
+                : notices.offline;
     return [this.#keptNotice("connection", text, notices.offlineUnstored)];
   }
 
@@ -645,7 +718,9 @@ export class ProvatiaNotices extends LocalizedElement {
   #notices(snapshot: Snapshot): Notice[] {
     const { language } = this.locale;
     const { notices } = this.locale.strings;
-    const closing = minutesToClose(snapshot.untilDeliveryEnd ?? 0);
+    const { held } = this;
+    const { untilDeliveryEnd = 0 } = snapshot;
+    const closing = minutesToClose(untilDeliveryEnd);
     return [
       ...(this.oneWay ? [{ key: "one-way", text: notices.noReturn }] : []),
       ...(this.#elapsed.length === 0
@@ -745,15 +820,11 @@ export class ProvatiaNotices extends LocalizedElement {
                   : { key: "slow", text: notices.slow },
               ]
             : []),
-      ...(this.held ? [{ key: "held", text: notices.held }] : []),
-      ...(this.minimumTimeHold === undefined
-        ? []
-        : [
-            {
-              key: "minimum-time",
-              text: this.#minimumTimeText(this.minimumTimeHold),
-            },
-          ]),
+      ...(held === "answer"
+        ? [{ key: "held", text: notices.held }]
+        : typeof held === "object"
+          ? [{ key: "minimum-time", text: this.#minimumTimeText(held) }]
+          : []),
       ...snapshot.unsentItems.map((item) => ({
         key: `unsent ${item}`,
         text: notices.unsent(this.#places.get(item)),
@@ -762,12 +833,18 @@ export class ProvatiaNotices extends LocalizedElement {
       ...(this.#isResumed ? [{ key: "resumed", text: notices.resumed }] : []),
       ...(snapshot.state === "suspended" && snapshot.breaks?.state !== "running"
         ? [
-            this.#keptNotice(
-              "suspended",
-              notices.suspended,
-              notices.suspendedUnstored,
-            ),
-            ...(closing > 0 && closing < DAY_MINUTES
+            ...(this.#unsent === "awaited"
+              ? []
+              : [
+                  this.#unsent === undefined
+                    ? { key: "suspended", text: notices.suspended }
+                    : {
+                        key: "suspended",
+                        text: notices.suspendedUnsent,
+                        isError: true,
+                      },
+                ]),
+            ...(closing > 0 && isDeliveryEndNear(untilDeliveryEnd)
               ? [
                   {
                     key: "closes",
@@ -778,6 +855,10 @@ export class ProvatiaNotices extends LocalizedElement {
           ]
         : []),
     ];
+  }
+
+  protected override updated(): void {
+    this.makeHeard?.();
   }
 
   protected override render() {

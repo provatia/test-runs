@@ -33,7 +33,9 @@ use sqlx::{FromRow, PgConnection, Row};
 use time::OffsetDateTime;
 
 use self::markers::may_mark;
+use self::marks::changeable;
 use crate::examinations::entries::given_scores::LEFT_TO_THE_REQUEST;
+use crate::examinations::entries::unreleased;
 use crate::id::{EntryId, ExaminationId, OrganizationId, ResponseToMarkId};
 use crate::queue::{self, Kind};
 use crate::records::event_type::EventType;
@@ -566,6 +568,44 @@ pub(crate) async fn list_examinations_to_mark(
     .await
 }
 
+/// The examinations of the organisation `transaction` acts for in which
+/// `marker` may still change a mark and of which no response awaits one that
+/// they may give, the newest first: those of `page` and the first of the next.
+/// One without a result to release, where every mark stands, is passed over
+/// before a mark of it is read.
+pub(crate) async fn list_examinations_marked(
+    transaction: &mut PgConnection,
+    marker: StaffActor,
+    page: PageRequest,
+) -> Result<Vec<ExaminationId>, sqlx::Error> {
+    sqlx::query_scalar(concat!(
+        "SELECT listed.examination_id FROM examinations AS listed
+         WHERE ($3::uuid IS NULL OR listed.examination_id < $3)
+           AND (SELECT true FROM entries
+                WHERE entries.examination_id = listed.examination_id AND ",
+        unreleased!(),
+        " LIMIT 1) IS NOT NULL
+           AND (SELECT true FROM ",
+        changeable!("listed.examination_id", "$1", "$2"),
+        " LIMIT 1) IS NOT NULL
+           AND ",
+        may_mark!("listed.examination_id", "$2"),
+        " AND (SELECT true FROM responses AS response
+               WHERE response.examination_id = listed.examination_id AND ",
+        awaits_mark!(),
+        " AND NOT ",
+        awaits_another!("$2"),
+        " LIMIT 1) IS NULL
+         ORDER BY listed.examination_id DESC LIMIT $4",
+    ))
+    .bind(marker.kind())
+    .bind(marker.uuid())
+    .bind(page.after())
+    .bind(page.rows_to_fetch())
+    .fetch_all(transaction)
+    .await
+}
+
 /// How many responses of each of `examinations`, of the organisation
 /// `transaction` acts for, await a mark or an adjudication, of `marker` where
 /// one is given; an examination of none is left out.
@@ -782,7 +822,7 @@ pub async fn insert(
     }
     let ids: Vec<ResponseToMarkId> = responses
         .iter()
-        .map(|_| ResponseToMarkId::generate())
+        .map(|_| ResponseToMarkId::random())
         .collect();
     let examinations: Vec<ExaminationId> = responses.iter().map(|new| new.examination).collect();
     let entries: Vec<EntryId> = responses.iter().map(|new| new.entry).collect();
@@ -796,16 +836,17 @@ pub async fn insert(
     // An array of arrays has one length in each dimension, so the outcomes
     // of each response are sent as a JSON array.
     let outcomes: Vec<Value> = responses.iter().map(|new| json!(new.outcomes)).collect();
+    let places: Vec<i32> = (1..).take(responses.len()).collect();
     let created: HashSet<ResponseToMarkId> = sqlx::query_scalar(
         "INSERT INTO responses
            (organization_id, response_id, examination_id, entry_id, attempt_id, item_key,
-            item_title, item_number, outcomes)
+            item_title, item_number, outcomes, place)
          SELECT $1, response_id, examination_id, entry_id, attempt_id, item_key, item_title,
-                item_number, ARRAY(SELECT jsonb_array_elements_text(outcomes))
+                item_number, ARRAY(SELECT jsonb_array_elements_text(outcomes)), place
          FROM unnest($2::uuid[], $3::uuid[], $4::uuid[], $5::text[], $6::text[], $7::text[],
-                     $8::integer[], $9::jsonb[])
+                     $8::integer[], $9::jsonb[], $10::integer[])
            AS new (response_id, examination_id, entry_id, attempt_id, item_key, item_title,
-                   item_number, outcomes)
+                   item_number, outcomes, place)
          ON CONFLICT (organization_id, attempt_id, item_key) DO NOTHING
          RETURNING response_id",
     )
@@ -818,6 +859,7 @@ pub async fn insert(
     .bind(&titles)
     .bind(&numbers)
     .bind(&outcomes)
+    .bind(&places)
     .fetch_all(transaction)
     .await?
     .into_iter()

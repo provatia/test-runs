@@ -135,7 +135,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
       const { main, check } = handsOn(page, strings, ["Planets"]);
       await page.goto(`/item-bank/${adaptive?.id ?? ""}`);
       await expect(main).toContainText(
-        words.refusals.questions_not_exchangeable,
+        strings.problems.questions_not_exchangeable,
       );
       await expect(main.getByRole("link", { name: words.offer })).toHaveCount(
         0,

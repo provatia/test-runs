@@ -1,14 +1,18 @@
 import type { CorrectedContent, Scope } from "@provatia/platform-client";
 import { expect, onTestFinished, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 import { ENGLISH as EXAMINATIONS } from "../../../../../src/locales/examinations/english.ts";
 import { INDONESIAN } from "../../../../../src/locales/examinations/indonesian.ts";
+import { ENGLISH } from "../../../../../src/locales/english.ts";
 import { Rescoring } from "../../../../../src/screens/examinations/results/rescoring.tsx";
 import { shownMoment } from "../../../../../src/time/shown.ts";
 import {
   answerRequests,
   buttonOf,
+  linkTo,
   refused,
+  settle,
   showScreen,
 } from "../../../../support.tsx";
 
@@ -33,9 +37,19 @@ const QUESTION: CorrectedContent = {
   version: 3,
   corrected_at: "2027-01-09T07:05:00Z",
   corrected_by: "Rina Halim",
+  changes: ["key"],
   leaves_engine_score: false,
   differences: [],
 };
+
+/** The same, as the version of the test holds it. */
+const HELD = {
+  id: QUESTION.id,
+  title: QUESTION.title,
+  version: QUESTION.version,
+  changes: ["key"],
+  was_replaced: false,
+} as const;
 
 const TEST: CorrectedContent = {
   id: "tst_1",
@@ -47,6 +61,16 @@ const TEST: CorrectedContent = {
   leaves_engine_score: false,
   differences: [],
 };
+
+/** The rescoring that replaced a version which was used before. */
+const TAKEN_BACK = {
+  asked_at: "2027-01-10T02:30:00Z",
+  asked_by: "Rina Halim",
+  reason: "The meeting keeps B",
+};
+
+/** What the row of a question says whose right answer alone is another. */
+const KEY_CHANGED = "Changed: the right answer.";
 
 /**
  * The page of rescoring where `corrected` was corrected, for a staff member
@@ -68,7 +92,7 @@ async function shown(
   const { host } = showScreen(<Rescoring id="exm_1" scopes={scopes} />);
   await expect
     .poll(() => host.querySelector("h2")?.textContent)
-    .toBe(WORDS.correctedSince);
+    .toBe(WORDS.changedSince);
   const rows = [...host.querySelectorAll(".provatia-row")];
   return {
     host,
@@ -82,8 +106,22 @@ async function shown(
   };
 }
 
+/** Presses the button of `title` in `host`, enters `reason`, and rescores. */
+async function rescoreWith(host: HTMLElement, title: string, reason: string) {
+  buttonOf(host, WORDS.rescoreWith(title)).click();
+  const dialog = page.getByRole("dialog", { name: WORDS.asking.title(title) });
+  await expect.element(dialog).toBeVisible();
+  settle();
+  await userEvent.fill(
+    dialog.getByRole("textbox", { name: WORDS.reason }),
+    reason,
+  );
+  await userEvent.click(dialog.getByRole("button", { name: WORDS.rescore }));
+  return dialog;
+}
+
 /** platform/staff-interface/results#Corrected question */
-test("what was corrected is listed with what it is, when, and by whom, and rescored with by one button", async () => {
+test("what was corrected is listed with what it is, when, and by whom, and rescored with by one button, which asks why", async () => {
   const { host, sent, notes, buttons } = await shown([TEST, QUESTION]);
   expect(notes).toEqual([
     [
@@ -91,44 +129,81 @@ test("what was corrected is listed with what it is, when, and by whom, and resco
     ],
     [
       `${WORDS.correctedQuestion} \u00b7 ${shownMoment(QUESTION.corrected_at, "en")} \u00b7 Rina Halim`,
+      KEY_CHANGED,
     ],
   ]);
   expect(buttons).toEqual([
     WORDS.rescoreWith(TEST.title),
     WORDS.rescoreWith(QUESTION.title),
   ]);
-  buttonOf(host, WORDS.rescoreWith(QUESTION.title)).click();
+  await rescoreWith(host, QUESTION.title, "C is right, and not B");
   await expect
     .poll(() => location.pathname)
     .toBe("/examinations/exm_1/results");
   expect(sent).toEqual([
-    ["/v1/examinations/exm_1/rescoring", { item: "itm_1", version: 3 }],
+    [
+      "/v1/examinations/exm_1/rescoring",
+      { item: "itm_1", version: 3, reason: "C is right, and not B" },
+    ],
   ]);
 });
 
-test("the page says before the press, in either language, that released results change too", async () => {
+test("the page says before the press, in either language, that released results change, and whose explanation does", async () => {
   const { host } = await shown([QUESTION]);
   expect(host.textContent).toContain(WORDS.rescoreConsequences);
   expect(WORDS.rescoreConsequences).toContain("released results change too");
   expect(INDONESIAN.results.rescoreConsequences).toContain(
     "hasil yang sudah dirilis ikut berubah",
   );
+  expect(WORDS.rescoreConsequences).toContain("stays the old one");
+  expect(INDONESIAN.results.rescoreConsequences).toContain("masih yang lama");
 });
 
 test("the scoring of a corrected test is asked for by the version of the test", async () => {
   const { host, sent } = await shown([{ ...TEST, scoring: [] }]);
   expect(host.textContent).toContain(WORDS.rescoredScoring);
-  buttonOf(host, WORDS.rescoreWith(TEST.title)).click();
+  await rescoreWith(host, TEST.title, "The decree says 81");
   await expect
     .poll(() => sent)
-    .toEqual([["/v1/examinations/exm_1/rescoring", { test_version: 2 }]]);
+    .toEqual([
+      [
+        "/v1/examinations/exm_1/rescoring",
+        { test_version: 2, reason: "The decree says 81" },
+      ],
+    ]);
+});
+
+/** platform/staff-interface/results#Rescoring without a reason */
+test("without a reason nothing is rescored, and the dialog says what to enter", async () => {
+  answerRequests((path, body) =>
+    body !== undefined
+      ? refused(422, "invalid_request", ["/reason"])
+      : path.endsWith("/corrected-content")
+        ? { data: [QUESTION] }
+        : CLOSED,
+  );
+  const { host } = showScreen(<Rescoring id="exm_1" scopes={ADMINISTRATOR} />);
+  await expect.poll(() => host.textContent).toContain(QUESTION.title);
+  const dialog = await rescoreWith(host, QUESTION.title, "");
+  await expect
+    .poll(() => dialog.element().textContent)
+    .toContain(WORDS.asking.rules["/reason"]);
+  expect(document.activeElement).toBe(
+    dialog.getByRole("textbox", { name: WORDS.reason }).element(),
+  );
 });
 
 /** platform/staff-interface/results#Question annulled in session A */
 test("a question annulled in another examination names it and why, and leads to its page", async () => {
   const annulled: CorrectedContent = {
-    ...QUESTION,
+    id: QUESTION.id,
+    kind: "item",
+    title: QUESTION.title,
     version: 1,
+    corrected_at: QUESTION.corrected_at,
+    corrected_by: "Rina Halim",
+    leaves_engine_score: false,
+    differences: [],
     annulled_in: {
       examination: "exm_0",
       title: "Session A",
@@ -141,7 +216,7 @@ test("a question annulled in another examination names it and why, and leads to 
       `${WORDS.correctedQuestion} \u00b7 ${shownMoment(QUESTION.corrected_at, "en")} \u00b7 Rina Halim`,
       WORDS.annulledIn("Session A", "B and C are both right"),
     ],
-    [expect.any(String)],
+    [expect.any(String), KEY_CHANGED],
   ]);
   expect(buttons).toEqual([undefined, WORDS.rescoreWith(QUESTION.title)]);
   const link = host.querySelector(
@@ -164,21 +239,44 @@ test("what a colleague has just rescored with is said to be used, and leaves the
   });
   const { host } = showScreen(<Rescoring id="exm_1" scopes={ADMINISTRATOR} />);
   await expect.poll(() => host.textContent).toContain(QUESTION.title);
-  buttonOf(host, WORDS.rescoreWith(QUESTION.title)).click();
+  const dialog = await rescoreWith(host, QUESTION.title, "C is right");
+  await expect.element(dialog).not.toBeInTheDocument();
   await expect.poll(() => host.textContent).toContain(WORDS.noCorrection);
   expect(host.textContent).toContain(WORDS.correctedMeanwhile);
   expect(host.textContent).not.toContain("/version");
 });
 
+/** platform/staff-interface/examinations#Rescored while an interview is taken back */
+test("a rescoring refused for a released result that lacks a score leads to it by name", async () => {
+  answerRequests((path, body) =>
+    body !== undefined
+      ? refused(409, "source_missing", [], ["att_2"])
+      : path === "/v1/attempts/att_2/result"
+        ? { name: "Rina Halim" }
+        : path.endsWith("/corrected-content")
+          ? { data: [QUESTION] }
+          : CLOSED,
+  );
+  const { host } = showScreen(<Rescoring id="exm_1" scopes={ADMINISTRATOR} />);
+  await expect.poll(() => host.textContent).toContain(QUESTION.title);
+  const dialog = await rescoreWith(host, QUESTION.title, "C is right");
+  await expect
+    .poll(() => linkTo(dialog.element(), "/examinations/exm_1/results/att_2"))
+    .toBe("The result of Rina Halim");
+  expect(dialog.element().textContent).toContain(
+    ENGLISH.problems.source_missing,
+  );
+});
+
 /** platform/rescoring#Maximum mistyped */
 test("a version that does not allow marks given says how many answers have one", async () => {
   const { notes } = await shown([
-    { ...TEST, items: 1, marks_out_of_range: 2 },
+    { ...TEST, items: [HELD], marks_out_of_range: 2 },
     { ...QUESTION, marks_out_of_range: 0 },
   ]);
   expect(notes.map((said) => said.slice(1))).toEqual([
     [WORDS.correctedWithIt(1), WORDS.marksOutOfRange(2)],
-    [],
+    [KEY_CHANGED],
   ]);
 });
 
@@ -204,7 +302,7 @@ test("a version that changed more than the scoring says what else, and has no bu
     },
     { ...QUESTION, differences: [{ kind: "responses" }] },
   ]);
-  expect(notes.map((said) => said[1])).toEqual([
+  expect(notes.map((said) => said.at(-1))).toEqual([
     WORDS.cannotBeUsed(
       "the questions in Listening and the time limit of Reading",
     ),
@@ -213,33 +311,383 @@ test("a version that changed more than the scoring says what else, and has no bu
   expect(buttons).toEqual([undefined, undefined]);
 });
 
-/** platform/staff-interface/results#Question worth other points */
-test("a question worth other points goes with the test that holds it, which says so", async () => {
-  const { host, notes, buttons } = await shown([
-    { ...TEST, scoring: [], items: 1 },
-    { ...QUESTION, differences: [{ kind: "points" }] },
-  ]);
-  expect(notes.map((said) => said.slice(1))).toEqual([
-    [WORDS.correctedWithIt(1)],
-    [WORDS.pointsChanged],
-  ]);
-  expect(buttons).toEqual([WORDS.rescoreWith(TEST.title), undefined]);
-  const leads = [...host.querySelectorAll("a")].filter(
-    ({ textContent }) => textContent === WORDS.openQuestions,
-  );
-  expect(leads.map((lead) => lead.getAttribute("href"))).toEqual([
-    "/item-bank/tst_1",
-  ]);
-});
+/**
+ * platform/staff-interface/results#Question worth other points
+ * platform/staff-interface/results#Question about another passage
+ */
+test.each([
+  ["worth other points", "points", WORDS.pointsChanged],
+  ["about another passage", "passage", WORDS.passageChanged],
+] as const)(
+  "a question %s goes with the test that holds it, which says so",
+  async (_, kind, said) => {
+    const { host, notes, buttons } = await shown([
+      { ...TEST, scoring: [], items: [HELD] },
+      { ...QUESTION, differences: [{ kind }] },
+    ]);
+    expect(notes.map((texts) => texts.slice(1))).toEqual([
+      [WORDS.correctedWithIt(1)],
+      [KEY_CHANGED, said],
+    ]);
+    expect(buttons).toEqual([WORDS.rescoreWith(TEST.title), undefined]);
+    const leads = [...host.querySelectorAll("a")].filter(
+      ({ textContent }) => textContent === WORDS.openQuestions,
+    );
+    expect(leads.map((lead) => lead.getAttribute("href"))).toEqual([
+      "/item-bank/tst_1",
+    ]);
+  },
+);
 
 test("a test that holds an earlier version of a question names the question whose points it counts otherwise", async () => {
   const { notes, buttons } = await shown([
-    { ...TEST, items: 0, differences: [{ kind: "points", place: "Planets" }] },
+    { ...TEST, items: [], differences: [{ kind: "points", place: "Planets" }] },
   ]);
   expect(notes.map((said) => said.slice(1))).toEqual([
     [WORDS.cannotBeUsed("the points of Planets")],
   ]);
   expect(buttons).toEqual([undefined]);
+});
+
+/** Where the links of the row of `title` in `host` lead. */
+function leadsOf(host: HTMLElement, title: string) {
+  const row = [...host.querySelectorAll(".provatia-row")].find((each) =>
+    each.querySelector(".provatia-row-title")?.textContent.includes(title),
+  );
+  return [...(row?.querySelectorAll(".provatia-row-actions a") ?? [])].map(
+    (link) => link.getAttribute("href"),
+  );
+}
+
+/** platform/staff-interface/results#Option reworded and made the right answer */
+test("a reworded question says so beside its button, and leads to its page, which gives everyone its points", async () => {
+  const changes = ["key", "text"] as const;
+  const { host, notes, buttons } = await shown([
+    { ...TEST, scoring: [], items: [{ ...HELD, changes }] },
+    { ...QUESTION, changes },
+    { ...QUESTION, id: "itm_2", title: "Rings", changes: ["explanation"] },
+  ]);
+  expect(notes.map((said) => said.slice(1))).toEqual([
+    [WORDS.correctedWithIt(1), WORDS.answeredBeforeOf("\u201cPlanets\u201d")],
+    [
+      "Changed: the right answer and its text or options.",
+      WORDS.answeredBefore,
+    ],
+    ["Changed: the explanation."],
+  ]);
+  expect(buttons).toEqual(
+    [TEST.title, "Planets", "Rings"].map((title) => WORDS.rescoreWith(title)),
+  );
+  expect(leadsOf(host, "Planets")).toEqual(["/item-bank/itm_1"]);
+  expect(leadsOf(host, "Rings")).toEqual([]);
+  // The page of the question is not for whoever reads no content.
+  const other = await shown([{ ...QUESTION, changes }], ["results:write"]);
+  expect(leadsOf(other.host, "Planets")).toEqual([]);
+});
+
+/** platform/staff-interface/results#Right answer that candidates did not have */
+test("a question whose right answer candidates did not have cannot be used, and leads to its page", async () => {
+  const { host, notes, buttons } = await shown([
+    {
+      ...QUESTION,
+      changes: ["key", "text"],
+      differences: [{ kind: "choice_missing" }],
+    },
+  ]);
+  expect(notes.map((said) => said.slice(1))).toEqual([
+    [
+      "Changed: the right answer and its text or options.",
+      WORDS.answeredBefore,
+      WORDS.cannotBeUsed("points for an option that candidates did not have"),
+    ],
+  ]);
+  expect(buttons).toEqual([undefined]);
+  expect(leadsOf(host, "Planets")).toEqual(["/item-bank/itm_1"]);
+});
+
+/** platform/staff-interface/results#Test that puts a question back */
+test("a test says in its row and its dialog which questions it puts back, and counts none as corrected", async () => {
+  const replaced = { was_replaced: true, restored_version: 1 };
+  const { host, notes } = await shown([
+    {
+      ...TEST,
+      scoring: ["conversion_table"],
+      items: [
+        HELD,
+        { ...HELD, id: "itm_2", title: "Rings", ...replaced },
+        { ...HELD, id: "itm_3", title: "Tides", was_replaced: true },
+        { ...HELD, id: "itm_4", title: "Lakes", changes: [] },
+      ],
+    },
+  ]);
+  const putsBack = WORDS.putsBack("\u201cRings\u201d and \u201cTides\u201d");
+  expect(notes.map((said) => said.slice(1))).toEqual([
+    [WORDS.correctedWithIt(1), putsBack],
+  ]);
+  buttonOf(host, WORDS.rescoreWith(TEST.title)).click();
+  const dialog = page.getByRole("dialog");
+  await expect.element(dialog).toBeVisible();
+  settle();
+  expect(dialog.element().textContent).toContain(putsBack);
+});
+
+/**
+ * platform/staff-interface/results#Title alone changed
+ * platform/staff-interface/results#Version that a colleague took back
+ * platform/staff-interface/results#Question put back to an earlier version
+ */
+test("a question says that nothing which scores changed, and which earlier version it is again", async () => {
+  const { notes } = await shown([
+    { ...QUESTION, changes: [] },
+    { ...QUESTION, id: "itm_2", restored_version: 1, taken_back: TAKEN_BACK },
+    { ...QUESTION, id: "itm_3", restored_version: 1 },
+    // Another client of the kernel had it replaced.
+    { ...QUESTION, id: "itm_4", taken_back: {} },
+  ]);
+  expect(notes.map((said) => said.slice(1))).toEqual([
+    [WORDS.nothingChanged],
+    [
+      "This is version 1 again, which a rescoring here has replaced.",
+      WORDS.replacedFor(
+        TAKEN_BACK.reason,
+        shownMoment(TAKEN_BACK.asked_at, "en"),
+        TAKEN_BACK.asked_by,
+      ),
+      KEY_CHANGED,
+    ],
+    ["This is version 1 again.", KEY_CHANGED],
+    [WORDS.wasReplaced, KEY_CHANGED],
+  ]);
+});
+
+/** platform/staff-interface/results#Question mended after everyone got its points */
+test("a question annulled here says in its row and its dialog that a rescoring takes the points back", async () => {
+  const mended = {
+    ...QUESTION,
+    changes: ["key", "text"],
+    annulled_here: true,
+  } as const;
+  const { host, notes } = await shown([
+    mended,
+    { ...mended, id: "itm_2", differences: [{ kind: "choice_missing" }] },
+  ]);
+  const changed = WORDS.partsChanged(
+    "the right answer and its text or options",
+  );
+  expect(notes[0]?.slice(1)).toEqual([changed, WORDS.takesPoints]);
+  expect(notes[1]?.slice(1, 3)).toEqual([changed, WORDS.annulled]);
+  expect(leadsOf(host, QUESTION.title)).toEqual([]);
+  buttonOf(host, WORDS.rescoreWith(QUESTION.title)).click();
+  const dialog = page.getByRole("dialog");
+  await expect.element(dialog).toBeVisible();
+  settle();
+  expect(dialog.element().textContent).toContain(WORDS.takesPoints);
+});
+
+const AUTHOR = [...ADMINISTRATOR, "content:write"] as const;
+
+const EXAMINATIONS_WORDS = EXAMINATIONS.examinations;
+
+/** A corrected passage that no version of the test holds yet. */
+const PASSAGE: CorrectedContent = {
+  ...QUESTION,
+  id: "stm_1",
+  kind: "stimulus",
+  title: "Moons",
+  version: 2,
+  differences: [{ kind: "passage" }],
+};
+
+/** The version of the test that holds it, and nothing else that is new. */
+const WITH_PASSAGE: CorrectedContent = {
+  id: "tst_1",
+  kind: "test",
+  title: "TOEFL ITP Level 1",
+  version: 2,
+  corrected_at: "2027-01-09T07:20:00Z",
+  items: [],
+  passages: ["Moons"],
+  leaves_engine_score: false,
+  differences: [],
+};
+
+/**
+ * The page of rescoring of an open examination, a passage of whose test was
+ * corrected, beside `others`, and the paths and the bodies it sends. Once the
+ * next version of the test is stored, `stored` stands in the place of the
+ * passage.
+ */
+async function open(
+  others: readonly CorrectedContent[] = [],
+  stored = WITH_PASSAGE,
+  scopes: readonly Scope[] = AUTHOR,
+) {
+  const sent: unknown[] = [];
+  let isStored = false;
+  history.replaceState(null, "", "/examinations/exm_1/results/rescoring");
+  onTestFinished(() => history.replaceState(null, "", "/"));
+  answerRequests((path, body) => {
+    if (body !== undefined) {
+      sent.push([path, JSON.parse(body)]);
+    }
+    if (path.endsWith("/corrected-content")) {
+      return { data: [isStored ? stored : PASSAGE, ...others] };
+    }
+    if (path === "/v1/tests/tst_1/assembly") {
+      return { id: "tst_1", version: 1, assembly: { parts: [] } };
+    }
+    if (path === "/v1/tests/tst_1/versions") {
+      isStored = true;
+      return { id: "tst_1", version: 2 };
+    }
+    return { ...CLOSED, state: "published" };
+  });
+  const { host } = showScreen(<Rescoring id="exm_1" scopes={scopes} />);
+  await expect.poll(() => host.textContent).toContain(PASSAGE.title);
+  return { host, sent };
+}
+
+/** The request that stores the test's next version. */
+const NEXT = ["/v1/tests/tst_1/versions", { parts: [] }];
+
+/** platform/staff-interface/results#Passage corrected in an open examination */
+test("one button stores the test with the corrected passage and asks why, saying who reads it", async () => {
+  const { host, sent } = await open();
+  expect(host.textContent).toContain(WORDS.correctedPassage);
+  expect(host.textContent).toContain(WORDS.passageReaches);
+  buttonOf(host, WORDS.usePassageOf(PASSAGE.title)).click();
+
+  const name = WORDS.asking.ofPassages("\u201cMoons\u201d");
+  const dialog = page.getByRole("dialog", { name });
+  await expect.element(dialog).toBeVisible();
+  settle();
+  expect(sent).toEqual([NEXT]);
+  expect(dialog.element().textContent).toContain(WORDS.passageReaches);
+  await userEvent.fill(
+    dialog.getByRole("textbox", { name: WORDS.reason }),
+    "Two moons, and not one",
+  );
+  await userEvent.click(dialog.getByRole("button", { name: WORDS.usePassage }));
+
+  await expect
+    .poll(() => location.pathname)
+    .toBe("/examinations/exm_1/results");
+  expect(sent).toEqual([
+    NEXT,
+    [
+      "/v1/examinations/exm_1/rescoring",
+      { test_version: 2, reason: "Two moons, and not one" },
+    ],
+  ]);
+});
+
+/** platform/staff-interface/results#Passage left half-way */
+test("once the test holds the passage its row names it and has its own button", async () => {
+  const { host, sent } = await open([], { ...WITH_PASSAGE, items: [HELD] });
+  buttonOf(host, WORDS.usePassageOf(PASSAGE.title)).click();
+
+  // The test brings a corrected question too, so that scores may change.
+  const name = WORDS.asking.title(WITH_PASSAGE.title);
+  const dialog = page.getByRole("dialog", { name });
+  await expect.element(dialog).toBeVisible();
+  settle();
+  const brought = [
+    WORDS.correctedWithIt(1),
+    WORDS.correctedPassages("\u201cMoons\u201d"),
+  ];
+  for (const said of brought) {
+    expect(dialog.element().textContent).toContain(said);
+  }
+  await userEvent.click(
+    dialog.getByRole("button", { name: ENGLISH.cancel, exact: true }),
+  );
+
+  await expect
+    .poll(() =>
+      [...host.querySelectorAll(".provatia-row-note p")].map(
+        ({ textContent }) => textContent,
+      ),
+    )
+    .toEqual([
+      `${WORDS.correctedTest} \u00b7 ${shownMoment(WITH_PASSAGE.corrected_at, "en")}`,
+      ...brought,
+    ]);
+  buttonOf(host, WORDS.rescoreWith(WITH_PASSAGE.title));
+  expect(sent).toEqual([NEXT]);
+});
+
+/** platform/staff-interface/results#Picture of the instructions */
+test.for([
+  [
+    "alone",
+    { ...WITH_PASSAGE, passages: [], other_files: true },
+    WORDS.asking.title(WITH_PASSAGE.title),
+  ],
+  [
+    "and a corrected passage",
+    { ...WITH_PASSAGE, other_files: true },
+    WORDS.asking.ofPassages("\u201cMoons\u201d"),
+  ],
+] as const)(
+  "a test that brings another picture of its instructions %s says so in its row and before the press",
+  async ([, content, name]) => {
+    const { host } = await shown([content]);
+    expect(host.textContent).toContain(WORDS.otherFiles);
+    buttonOf(host, WORDS.rescoreWith(WITH_PASSAGE.title)).click();
+    const dialog = page.getByRole("dialog", { name });
+    await expect.element(dialog).toBeVisible();
+    expect(dialog.element().textContent).toContain(WORDS.otherFiles);
+  },
+);
+
+/** platform/staff-interface/results#Question corrected beside its passage */
+test.for([
+  ["that waits for the test", PASSAGE],
+  ["that the test holds", WITH_PASSAGE],
+] as const)(
+  "whoever takes a question alone is told of a corrected passage %s",
+  async ([, passage]) => {
+    const { host } = await shown([passage, QUESTION]);
+    buttonOf(host, WORDS.rescoreWith(QUESTION.title)).click();
+    const name = WORDS.asking.title(QUESTION.title);
+    const dialog = page.getByRole("dialog", { name });
+    await expect.element(dialog).toBeVisible();
+    expect(dialog.element().textContent).toContain(
+      WORDS.asking.withoutPassages("\u201cMoons\u201d"),
+    );
+  },
+);
+
+/** platform/staff-interface/results#Passage read by an administrator who is no author */
+test("an administrator who writes no content is told who puts the passage into the test", async () => {
+  const { host } = await open([], WITH_PASSAGE, ADMINISTRATOR);
+  expect(host.querySelector(".provatia-row button")).toBeNull();
+  expect(host.textContent).toContain(EXAMINATIONS_WORDS.authorCorrects);
+});
+
+/** platform/staff-interface/results#Question taken out of a question set */
+test("a changed question set says that the open examination goes on without it, and leads to another like it", async () => {
+  const set: CorrectedContent = {
+    ...PASSAGE,
+    id: "sec_1",
+    kind: "section",
+    title: "Rings",
+    differences: [{ kind: "questions" }],
+  };
+  const { host } = await open([set], WITH_PASSAGE, [
+    ...AUTHOR,
+    "examinations:write",
+  ]);
+  for (const said of [
+    WORDS.correctedSet,
+    WORDS.cannotBeUsed("its questions"),
+    WORDS.goesOnWithEarlier,
+  ]) {
+    expect(host.textContent).toContain(said);
+  }
+  expect(linkTo(host, "/examinations/new?like=exm_1")).toBe(
+    EXAMINATIONS_WORDS.makeLike,
+  );
 });
 
 /** platform/staff-interface/results#Nothing corrected */

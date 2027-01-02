@@ -443,6 +443,59 @@ fn a_version_that_declares_an_outcome_otherwise_or_not_at_all_is_rejected() {
     }
 }
 
+/// qti/test-processing#Version without the explanation
+#[test]
+fn a_version_may_lack_the_outcome_that_shows_an_explanation_where_no_rule_reads_it() {
+    let explained = ITEM
+        .replace(
+            "<qti-item-body>",
+            r#"<qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier">
+                 <qti-default-value><qti-value>WHY</qti-value></qti-default-value>
+               </qti-outcome-declaration>
+               <qti-item-body>"#,
+        )
+        .replace(
+            "</qti-item-body>",
+            r#"<qti-feedback-block outcome-identifier="FEEDBACK" identifier="WHY" show-hide="show"><qti-content-body><p>3</p></qti-content-body></qti-feedback-block></qti-item-body>"#,
+        );
+    let version = item_from(&ITEM.replace("<qti-value>B<", "<qti-value>A<"));
+    let first = key("I1");
+    let sum = r#"<qti-sum><qti-test-variables variable-identifier="SCORE"/></qti-sum>"#;
+    let content = content_of(&explained, ["", "", sum]);
+    let mut session = TestSession::new(&content, at(0), 7);
+    session.begin(&content, at(0)).expect("I1 begins");
+    session
+        .respond(&content, at(0), &first, choice("A"))
+        .expect("I1 is open");
+    session.end_test(&content, at(0)).expect("the test ends");
+    session
+        .reevaluate(&content, at(0), &first, &version)
+        .expect("nothing but the explanation is gone");
+    let versioned = content
+        .with_item_version(&first.reference, version.clone())
+        .expect("no rule of the test reads the explanation");
+    assert_eq!(
+        session.outcome(&Identifier::from_static("TOTAL")),
+        Some(&VariableValue::Single(Single::Float(1.0)))
+    );
+    let restored = TestSession::restore(&versioned, &session.save(), Restored::All)
+        .expect("the session restores with the version");
+    assert_eq!(restored, session);
+
+    let shown = constant("identifier", "WHY");
+    let reading =
+        format!(r#"<qti-match><qti-variable identifier="I1.FEEDBACK"/>{shown}</qti-match>"#);
+    let content = content_of(
+        &explained,
+        ["", &rule("qti-pre-condition", "", &reading), sum],
+    );
+    let refused = content.with_item_version(&first.reference, version);
+    assert!(
+        matches!(refused, Err(ItemVersionError::Test(_))),
+        "{refused:?}"
+    );
+}
+
 #[test]
 fn a_session_reevaluated_against_a_version_with_another_outcome_runs_and_restores_with_it() {
     let content = individual();

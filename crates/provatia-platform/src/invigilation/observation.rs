@@ -30,12 +30,12 @@ use crate::examinations::entries::endpoints::{no_entry, readable_records};
 use crate::examinations::entries::{self, Entry, EntryQuery, EntryStanding, EntryState};
 use crate::examinations::{Examination, ExaminationState};
 use crate::id::{CandidateRecordId, EntryId, ExaminationId, OrganizationId};
-use crate::invigilation::interventions::terminated;
+use crate::invigilation::interventions::{self, Extent, Intervention, terminated};
 use crate::kernel::open_attempts::Attempts;
 use crate::records;
 use crate::staff::assignments;
 use crate::state::ApiState;
-use crate::text::deserialize_composed;
+use crate::text::deserialize_name;
 
 /// The time left in an active timed unit of an attempt.
 #[derive(Debug, Serialize, ToSchema)]
@@ -63,6 +63,19 @@ struct ObservedBreakView {
     seconds_left: Option<f64>,
 }
 
+/// The suspension that an attempt stands still by.
+#[derive(Debug, Serialize, ToSchema)]
+struct SuspendedBy {
+    /// Who asked for it: the identifier of a staff member or of a platform
+    /// credential, or `assessment_platform`.
+    actor: String,
+    /// When they did.
+    #[serde(with = "time::serde::rfc3339")]
+    asked_at: OffsetDateTime,
+    /// Whom it suspended the attempt with.
+    extent: Extent,
+}
+
 /// How far an open attempt is.
 #[derive(Debug, Serialize, ToSchema)]
 struct ObservedAttempt {
@@ -86,6 +99,9 @@ struct ObservedAttempt {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 0)]
     seconds_left: Option<f64>,
+    /// Whether the examination's `ends_at` comes before the first of its timed
+    /// units is over, with the time granted to it.
+    cut_short: bool,
     /// Why it is suspended, while it is for a reason:
     /// `safe_exam_browser_required`, for a request of its candidate from
     /// outside Safe Exam Browser, or `break`, for a break its candidate
@@ -97,6 +113,15 @@ struct ObservedAttempt {
     #[serde(rename = "break", skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     current_break: Option<ObservedBreakView>,
+    /// Whether its candidate was on a break as it was suspended. The
+    /// resumption of this entry ends that break, and one of the room or the
+    /// examination gives it back.
+    break_held: bool,
+    /// What suspended it, while it is suspended but for a break, and a request
+    /// of staff did, or the assessment platform by itself.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    suspended_by: Option<SuspendedBy>,
     /// Since when the CAT engine that chooses its next items fails, while its
     /// candidate waits for them.
     #[serde(
@@ -106,9 +131,9 @@ struct ObservedAttempt {
     #[schema(required = false, nullable = false)]
     cat_engine_failed_at: Option<OffsetDateTime>,
     /// Since when nothing has been heard of its candidate, while it is in
-    /// progress and that is more than 90 seconds: the page is closed, the
-    /// computer dead, or the network gone. It ends within 22 seconds of
-    /// their next request.
+    /// progress, or suspended but for a break, and that is more than 90
+    /// seconds: the page is closed, the computer dead, or the network gone. It
+    /// ends within 22 seconds of their next request.
     #[serde(
         with = "time::serde::rfc3339::option",
         skip_serializing_if = "Option::is_none"
@@ -137,11 +162,34 @@ fn seconds_left(limit: Option<f64>, until_end: Option<f64>) -> Option<f64> {
     }
 }
 
+/// Whether an examination that ends in `until_end` seconds ends before the
+/// first timed unit of `attempt` is over.
+fn is_cut_short(attempt: &Attempt, until_end: Option<f64>) -> bool {
+    let first = attempt.remaining_times.first();
+    first
+        .zip(until_end)
+        .is_some_and(|(unit, end)| unit.seconds > end)
+}
+
 impl ObservedAttempt {
     /// `attempt`, of an examination that ends in `until_end` seconds, if it
-    /// states an end.
-    fn new(attempt: Attempt, until_end: Option<f64>) -> Self {
+    /// states an end, and the last of whose suspensions is among `suspending`.
+    fn new(
+        attempt: Attempt,
+        until_end: Option<f64>,
+        suspending: &HashMap<AttemptId, Intervention>,
+    ) -> Self {
         let first = attempt.remaining_times.first().map(|unit| unit.seconds);
+        let suspended_by = (suspending.get(&attempt.id))
+            .filter(|_| holding_up(&attempt) == Some(EntryStanding::Suspended))
+            .and_then(|by| {
+                Some(SuspendedBy {
+                    actor: by.actor.to_string(),
+                    asked_at: by.asked_at,
+                    extent: by.act.extent()?,
+                })
+            });
+        let cut_short = is_cut_short(&attempt, until_end);
         Self {
             id: attempt.id,
             state: attempt.state,
@@ -156,11 +204,14 @@ impl ObservedAttempt {
                 })
                 .collect(),
             seconds_left: seconds_left(first, until_end),
+            cut_short,
             suspension_reason: attempt.suspension_reason,
             current_break: attempt.current_break.map(|taken| ObservedBreakView {
                 started_at: taken.started_at,
                 seconds_left: taken.seconds_left,
             }),
+            break_held: attempt.break_held,
+            suspended_by,
             cat_engine_failed_at: attempt.cat_engine_failed_at,
             last_heard_at: attempt.last_heard_at,
         }
@@ -182,8 +233,8 @@ pub(crate) struct ObservedEntry {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     reference: Option<String>,
-    /// The entry's number, drawn at random when its examination is
-    /// published, by which a page that names no candidate shows it.
+    /// The entry's number, by which a page that names no candidate shows it,
+    /// drawn at random with its first access code.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 1, maximum = 999_999)]
     entry_number: Option<i32>,
@@ -238,7 +289,7 @@ impl ObservedEntry {
 #[into_params(parameter_in = Query)]
 pub(crate) struct ObservationFilter {
     /// Only the entries in this room.
-    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[serde(default, deserialize_with = "deserialize_name")]
     #[param(nullable = false)]
     room: Option<String>,
     /// Only the entries that stand so.
@@ -246,7 +297,7 @@ pub(crate) struct ObservationFilter {
     standing: Option<String>,
     /// Only the entries whose candidate's name or reference starts with
     /// this text, compared without regard to case.
-    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[serde(default, deserialize_with = "deserialize_name")]
     #[param(nullable = false)]
     starts_with: Option<String>,
 }
@@ -277,7 +328,7 @@ impl ObservationFilter {
 #[into_params(parameter_in = Query)]
 pub(crate) struct RoomFilter {
     /// Only the entries in this room.
-    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[serde(default, deserialize_with = "deserialize_name")]
     #[param(nullable = false)]
     pub(super) room: Option<String>,
 }
@@ -328,11 +379,11 @@ async fn list_waiting(
     description = "Each entry of the examination, oldest first, a page at a time, with its state, since when it \
                    waits while it does, and, for an open attempt, where it stands, how many items were presented \
                    and responded to, the time left in each active timed unit, named by its QTI identifier, and \
-                   before the attempt ends, since when a CAT engine that its candidate waits for fails, and since \
-                   when nothing was heard of its candidate, once that is more than 90 seconds. It holds no content of the test, and each \
-                   candidate's name and reference only when the request also has `candidates:read`, and, only when it \
-                   also has `admission:write`, whether the record of who waits holds a photo. The attempts \
-                   are those the kernel held open at most 2 seconds before, so one completed since has no attempt. \
+                   before the attempt ends, who suspended it, since when a CAT engine that its candidate waits for \
+                   fails, and since when nothing was heard of its candidate, once that is more than 90 seconds. It \
+                   holds no content of the test, and each candidate's name and reference only when the request also \
+                   has `candidates:read`, and, only when it also has `admission:write`, whether the record of who \
+                   waits holds a photo. The attempts are those the kernel held open at most 2 seconds before, so one completed since has no attempt. \
                    It is limited to the entries of a room, to those that stand so, and to those whose candidate's \
                    name or reference starts with a text, when given; in an examination with rooms, an invigilator or \
                    a coordinator who is not an administrator observes the entries their assignments cover alone.",
@@ -396,6 +447,11 @@ pub(crate) async fn observe(
     let page = page.page(rows, |entry| entry.id.uuid().as_u128());
     let records = readable_records(&mut transaction, &held, &page.data).await?;
     let waiting = list_waiting(&mut transaction, &held, &page.data).await?;
+    let open: Vec<EntryId> = (page.data.iter())
+        .filter(|entry| entry.open_attempt)
+        .map(|entry| entry.id)
+        .collect();
+    let suspending = interventions::list_suspending(&mut transaction, &open).await?;
     // Read only for a page that has an open attempt, so that a draft or a
     // closed examination is observed without the kernel.
     let reading = match &held_in.delivery {
@@ -429,7 +485,7 @@ pub(crate) async fn observe(
             &entry,
             record,
             waiting.get(&entry.id),
-            attempt.map(|attempt| ObservedAttempt::new(attempt.clone(), until_end)),
+            attempt.map(|attempt| ObservedAttempt::new(attempt.clone(), until_end, &suspending)),
         )
     };
     Ok(Json(Page {
@@ -538,6 +594,11 @@ pub(crate) struct ObservationCounts {
     /// own.
     #[schema(minimum = 0)]
     may_start_again: i64,
+    /// Those not withdrawn whose candidate may still keep or cancel the result
+    /// of the last attempt they completed, which the close of the examination
+    /// keeps.
+    #[schema(minimum = 0)]
+    may_cancel_result: i64,
     /// Those withdrawn.
     #[schema(minimum = 0)]
     withdrawn: i64,
@@ -549,6 +610,9 @@ pub(crate) struct ObservationCounts {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 0)]
     longest_remaining_seconds: Option<f64>,
+    /// Those of an open attempt whose `cut_short` is true.
+    #[schema(minimum = 0)]
+    cut_short: i64,
     /// The QTI identifiers of the timed units active in the open attempts,
     /// each once, in the order the attempts give them.
     timed_units: Vec<String>,
@@ -620,6 +684,10 @@ async fn count_standings(
             Some((attempt.id.to_string(), seconds_left(first, until_end)?))
         })
         .unzip();
+    let cut_short: Vec<String> = (attempts.values())
+        .filter(|attempt| is_cut_short(attempt, until_end))
+        .map(|attempt| attempt.id.to_string())
+        .collect();
     let (of_units, units) = active_units(attempts);
     let mut statement = QueryBuilder::new(
         "WITH scope AS (
@@ -643,8 +711,10 @@ async fn count_standings(
     statement
         .push(", ")
         .push_bind(examination.holds_starts())
+        .push(" AS examination_suspended, count(*) FILTER (WHERE attempt_id = ANY(")
+        .push_bind(cut_short)
         .push(
-            " AS examination_suspended,
+            ")) AS cut_short,
                     (SELECT max(timed.seconds) FROM unnest(",
         )
         .push_bind(timed)
@@ -731,20 +801,27 @@ fn push_standings(
             " AND NOT bool_or(",
             terminated!("made"),
             ") FROM entry_attempts AS made WHERE made.entry_id = scope.entry_id))
-                        AS may_start_again",
-        ));
+                        AS may_start_again,
+                    count(*) FILTER (WHERE state <> 'withdrawn' AND "
+        ))
+        .push_bind(examination.choosing())
+        .push(
+            " AND (SELECT made.chosen IS NULL FROM entry_attempts AS made
+                   WHERE made.entry_id = scope.entry_id AND made.completed_at IS NOT NULL
+                   ORDER BY made.started_at DESC, made.attempt_id DESC LIMIT 1))
+                        AS may_cancel_result",
+        );
 }
 
 /// Adds to `statement` whether `examination`, as it was read, accepts the
 /// access code of an entry for a new attempt, by the hours of its `room`.
 fn push_accepted(statement: &mut QueryBuilder<Postgres>, examination: &Examination) {
-    let (settings, read_at) = (&examination.settings, examination.read_at);
-    let takes_candidates =
-        examination.state == ExaminationState::Published && settings.window.is_open_at(read_at);
+    let takes_candidates = examination.state == ExaminationState::Published
+        && examination.window_in(None).is_open_at(examination.read_at);
     statement
         .push_bind(takes_candidates)
         .push(" AND (room = ANY(")
-        .push_bind(settings.rooms_shut_at(read_at))
+        .push_bind(examination.rooms_shut())
         .push(")) IS NOT TRUE");
 }
 
@@ -795,6 +872,7 @@ pub(crate) async fn observe_entry(
     let until_end = seconds_until_end(&held_in);
     let records = readable_records(&mut transaction, &held, slice::from_ref(&entry)).await?;
     let waiting = list_waiting(&mut transaction, &held, slice::from_ref(&entry)).await?;
+    let suspending = interventions::list_suspending(&mut transaction, &[entry.id]).await?;
     let client = if entry.open_attempt {
         Some(kernel::client_in(&state, &mut transaction, organization).await?)
     } else {
@@ -811,7 +889,7 @@ pub(crate) async fn observe_entry(
         &entry,
         record,
         waiting.get(&entry.id),
-        attempt.map(|attempt| ObservedAttempt::new(attempt, until_end)),
+        attempt.map(|attempt| ObservedAttempt::new(attempt, until_end, &suspending)),
     )))
 }
 

@@ -7,6 +7,7 @@ import { shownAt } from "../../../../src/time/shown.ts";
 import {
   answerRequests,
   buttonOf,
+  drawn,
   press,
   showScreen,
 } from "../../../support.tsx";
@@ -63,6 +64,20 @@ test("staff told of time that may not fit take the later end offered, and are to
 
   await expect.poll(() => host.textContent).not.toContain(told);
   expect(changes).toEqual([{ ends_at: "2027-01-11T11:15:00.000Z" }]);
+});
+
+/** platform/staff-interface/examinations#More time than a published examination has left */
+test("a published examination says who may not finish before its end, and a closed one no more", async () => {
+  const { host } = shown(() => ({ ...ENDING, state: "published" }));
+  const told = WORDS.mayBeCutShort(1, shownAt(END, "en"));
+  await expect.poll(() => host.textContent).toContain(told);
+  buttonOf(host, WORDS.endLater(shownAt(LATER, "en")));
+
+  const other = shown(() => ({ ...DRAFT, state: "closed", ends_at: END }));
+  await expect.poll(() => other.host.querySelector("h1")).not.toBeNull();
+  await drawn();
+  expect(other.host.textContent).not.toContain(told);
+  expect(other.host.textContent).not.toContain(WORDS.cutShortUnchecked);
 });
 
 test("an end within a minute is offered as the minute after it", async () => {

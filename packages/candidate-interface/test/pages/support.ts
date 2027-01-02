@@ -279,6 +279,12 @@ export async function terminate(
   );
 }
 
+/** Erases the candidate record of the entry of `examination`. */
+export async function erase(examination: PublishedExamination): Promise<void> {
+  const { candidate_record: record } = await entryOf(examination);
+  await asStaff("DELETE", `/v1/candidate-records/${record}`);
+}
+
 /** Closes `examination`, which terminates an attempt in progress. */
 export async function close(examination: PublishedExamination): Promise<void> {
   await asStaff("POST", `/v1/examinations/${examination.id}/close`);

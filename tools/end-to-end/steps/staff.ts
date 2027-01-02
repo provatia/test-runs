@@ -588,10 +588,10 @@ export async function publish(
   await expect(rows).toHaveCount(count);
   const codes = new Map<string, string>();
   for (const row of await rows.all()) {
-    codes.set(
-      (await row.locator(".provatia-row-note").textContent()) ?? "",
-      (await row.locator("code").textContent()) ?? "",
-    );
+    const note = await row.locator(".provatia-row-note").textContent();
+    // The groups of the candidate stand behind the reference.
+    const [reference = ""] = note?.split(", ") ?? [];
+    codes.set(reference, (await row.locator("code").textContent()) ?? "");
   }
   return codes;
 }
@@ -851,7 +851,8 @@ export async function closeExamination(
       administrator.getByRole("link", {
         name: EXAMINATIONS.examinations.lookAndRelease,
       }),
-    ).toBeVisible();
+      // Cohort scores may take 60 seconds, and the page looks every 10.
+    ).toBeVisible({ timeout: 70_000 });
   }
 }
 

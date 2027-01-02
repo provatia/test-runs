@@ -4,6 +4,7 @@
 
 pub mod access_codes;
 pub(crate) mod awaited;
+pub(crate) mod changed_content;
 pub mod changes;
 pub mod closing;
 pub(crate) mod context;
@@ -30,6 +31,7 @@ mod settings;
 mod shared_items;
 mod storage;
 pub(crate) mod supports;
+mod suspension;
 pub(crate) mod taken_along;
 pub(crate) mod test_times;
 pub mod window;
@@ -61,8 +63,9 @@ pub(crate) use self::storage::{
     list_closing_by, list_published, list_published_deliveries, list_rescored_deliveries,
     load_any_awaiting_release, load_any_keeping_results, load_any_past_admission,
     load_safe_exam_browser_configuration, lock, lock_by_delivery, lock_each, lock_shared, update,
-    update_downloaded_config_key, update_end_changes, update_rescored, update_suspended,
+    update_downloaded_config_key, update_end_changes, update_rescored,
 };
+pub(crate) use self::suspension::{resume, suspend};
 
 provatia_api::named_values! {
     /// The state of an examination.
@@ -127,9 +130,9 @@ pub struct Examination {
     /// Why none of its results counts, where that is so
     /// ([`Standing`](crate::results::Standing)).
     pub(crate) held_back: Option<HeldBack>,
-    /// Whether every attempt of it is suspended, from an invigilator's
-    /// suspension until their resumption, so that no candidate starts one.
-    pub(crate) suspended: bool,
+    /// Since when every attempt of it is suspended, from an invigilator's
+    /// suspension until their resumption: no candidate starts one meanwhile.
+    pub(crate) suspended_at: Option<OffsetDateTime>,
     /// The Config Key of its configuration of Safe Exam Browser, once
     /// published.
     #[sqlx(rename = "safe_exam_browser_config_key")]
@@ -163,7 +166,7 @@ impl Examination {
 
     /// Whether it is published and suspended, so that it starts no attempt.
     pub(crate) fn holds_starts(&self) -> bool {
-        self.suspended && self.state == ExaminationState::Published
+        self.suspended_at.is_some() && self.state == ExaminationState::Published
     }
 
     /// The event of the type `kind` that a change of the examination

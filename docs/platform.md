@@ -40,6 +40,8 @@ Any number of instances serves one database. Each event of the kernel and each q
 | After an [outage](kernel.md#outages) of its own, which it finds by notes as the kernel does, the platform moves `closes_at` and `ends_at` of each examination and room it met, by as long as that was open meanwhile, and has the kernel move the end of the delivery; until then it refuses what those hours decide | Candidates who could not enter meanwhile enter after it, and have the time of those who had, but for a test part with hours of its own, which stay |
 | A close on request terminates every attempt the kernel holds open, one no entry names included | A start whose commit failed, or whose entry was refused meanwhile, leaves such an attempt, with which the delivery could not be deleted |
 | No attempt starts while every attempt of the examination is suspended | A candidate who presses Start during a fire alarm would otherwise begin as the others stop; a start that passed the check as the suspension began suspends its own attempt |
+| Meanwhile no admission ends that had not before, until 24 hours after its `closes_at` or the `ends_at`, and the resumption moves each `closes_at` as an [outage](kernel.md#outages) of that length would | Whoever had not started at a fire alarm would otherwise be shut out by it. The bound closes an examination that nobody resumes, since its candidates go on in another. A suspension of one room moves nothing: in the others candidates start |
+| Each suspension is kept with whom it suspended the attempt with: alone, its room, or the examination. A resumption of more leaves one that was suspended with fewer, before or since, unless nothing was suspended so widely | Whoever is held for a cause of their own, such as a telephone, would otherwise go on with the rest after a fire alarm. Of 28 suspended one by one, a resumption of the examination means each |
 | An entry token that a refusal, a withdrawal, a completion, or a later one ended says so until it expires, to any later request too | A phone sleeps and a connection drops. Refused with 401, as one that has expired is, the candidate of an attempt left open overnight would be told that somebody else entered their code |
 | From when a close is asked for, the examination takes no change that a closed one does not | A delivery once closed stays closed, so a window moved later would admit nobody |
 | An access code is stored sealed, and as a digest keyed by the secret key, by which the entry is found | It has 60 bits: a digest without a key would give every code back to who tries all 2^60. What is sealed can be read back, so an invigilator who lost the printed list prints it again, during an examination too, and replaces no code |
@@ -67,7 +69,8 @@ sequenceDiagram
 ```
 
 - A request repeated by its client has the effect of one: the kernel answers it as it answered the first.
-- The queue waits 2 minutes, `SETTLING_TIME`, since a request to the kernel is given up within 1: it is sent again after a 503, and once after an answer lost on its way, while the repeat begins within 30 seconds.
+- The queue waits 2 minutes, `SETTLING_TIME`, since a request to the kernel is given up within 1: it is sent again after a 503, and once after an answer lost on its way, while the repeat begins within 30 seconds. An import may take [10 minutes](#limits), and the queue waits 12, `IMPORT_SETTLING_TIME`.
+- The audit record that the queue writes for a request holds the time of the request, and stands at that time in the [audit trail](platform-api/audit.md), before what was recorded since. The deletion of an examination whose retention has passed, which the queue itself asks for until the kernel answers, holds the time at which it was made.
 - The queue asks for nothing that was not carried out, since an attempt suspended minutes after its request failed would surprise the room, but for what stands without the kernel's answer: a refusal outside Safe Exam Browser, a start in a suspension of its examination, a move, and the deletion of an examination whose retention has passed.
 
 | What is asked | Stored in | The kernel carried it out when |
@@ -147,11 +150,11 @@ flowchart LR
 | `erasures` | Asks the kernel to erase the attempts of an erased candidate record again | 1 minute after it began, and then after as long as has passed since | 1 minute |
 | `closes` | Ends the admission of an examination, closes it once no attempt is open, and settles the closes [asked of the kernel](#requests-to-the-kernel) | 10 seconds after `closes_at`, and when an attempt completes after it; 2 minutes after a request | 15 seconds |
 | `publications` | Deletes the deliveries that no examination names | 25 hours after the publication | 15 seconds |
-| `unconfirmed_records` | Moves into the audit trail what was [asked of the kernel](#requests-to-the-kernel) and whose outcome is not known | 2 minutes after it was asked | 15 seconds |
-| `cohort_scores` | Computes the cohort scores of an examination, once the end of every attempt is known, no response awaits a mark, and no score from elsewhere is on its way to the kernel, and writes each its results do not hold; after a rescoring it then compares what that changed. Once a result is released, a changed entry has its own computed alone, by the scale that stands | At the close, the completion of an attempt after it, a response that settles or awaits a mark again, the end of a rescoring, a corrected score, one from elsewhere as an entry is given it and as the kernel has taken it, a change of its cohort scores after the close, a request, and, while they are awaited, a withdrawal, a reinstatement, and an erasure | 15 seconds |
+| `unconfirmed_records` | Moves into the audit trail what was [asked of the kernel](#requests-to-the-kernel) and whose outcome is not known | 2 minutes after it was asked, and an import 12 | 15 seconds |
+| `cohort_scores` | Computes the cohort scores of an examination, once the end of every attempt is known, no response awaits a mark, and no score from elsewhere is on its way to the kernel, and writes each its results do not hold; after a rescoring it then compares what that changed. Once a result is released, a changed entry has its own computed alone, by the scale that stands | At the close, the completion of an attempt after it, a response that settles or awaits a mark again, the end of a rescoring, a corrected score, one from elsewhere as an entry is given it and as the kernel has taken it, a change of its cohort scores after the close, a termination lifted, a request, and, while they are awaited, a withdrawal, a reinstatement, and an erasure | 15 seconds |
 | `reports` | Checks the score reports of each entry queued against its results: issues those due, and withdraws those whose values changed or whose result is final no more, 100 entries a transaction, none of an examination while it is rescored or its cohort scores are computed | At a release, a [change of a result](#a-changed-result), a choice, a close that ends one, a change of a name or a reference, a withdrawal, a reinstatement, a move, a termination the kernel refused, and a change of the examination's title, outcomes read, or `score_reports` | 15 seconds |
 | `ranks` | Computes the ranks of each examination in which something they depend on changed | At a change, and no sooner than 15 seconds after the last computation | 15 seconds |
-| `right_answers` | Counts how often each question of an examination was answered right, and which keys the answers put in doubt, 100 candidates a request, for 10 seconds at a time. Each count begins with the first result again, so that an examination of 50,000 candidates that stays open asks the kernel 500 times a day | At the close, at the end of a rescoring, and, while an examination releases results at completion, a day after an attempt ended | 15 seconds |
+| `right_answers` | Counts how often each question of an examination was answered right, and which keys the answers put in doubt, 100 candidates a request, for 10 seconds at a time. Each count begins with the first result again, so that an examination of 50,000 candidates that stays open asks the kernel 500 times a day | At the close, at the end of a rescoring, and, while an examination releases results at completion or lets candidates cancel theirs, a day after an attempt ended | 15 seconds |
 | `photos` | Erases each photo of a candidate whose retention has passed since the later of its storage and the close of its record's last examination, the first 1,000 a transaction; a draft counts as closed at its `closes_at`. A photo whose record has a published examination is looked at again after the retention from then, and one whose entry or draft is deleted, or whose draft is changed, at once | When the first may be due: the retention after its storage, or after it was last looked at | 15 minutes |
 | `given_scores` | Gives the kernel the scores from elsewhere that the results of completed attempts do not hold yet, 100 entries a time | 30 seconds after a change, whose request gives them itself, and at once when a result is read that holds another | 15 seconds |
 | `marks` | Gives the kernel the scores that the marks and the corrections of a response give, which its result does not hold yet | 30 seconds after the mark or the correction, whose request gives them itself | 15 seconds |
@@ -170,7 +173,7 @@ Two transactions that change the same rows wait for each other, and the database
 | Order | What | Locked by, among others |
 |---|---|---|
 | 1 | The examination | Its change, its close, a release, an outage, an entry added, removed, moved, or given a room, the [follower](#following-the-kernel) for each result its events name, and, beside others like it, each score the kernel has taken |
-| 2 | The entry, and after it its entry tokens | An access code entered, an admission, the recording of a start, a move, a withdrawal, the same two for each [result they change](#a-changed-result), an erasure |
+| 2 | The entry, and after it its entry tokens | An access code entered, an admission, the recording of a start, a move, a withdrawal, a termination lifted, the same two for each [result they change](#a-changed-result), an erasure |
 | 3 | The candidate record | A change of a name, a list of candidates, a move, an erasure |
 | 4 | The attempt of the entry | Its completion, a candidate's choice |
 | 5 | The response to mark | A mark, a change of one, a correction, the [follower](#following-the-kernel) for each mark a rescoring let go |
@@ -203,11 +206,12 @@ Roles belong to the PostgreSQL cluster, so the platform's databases on one clust
 | Request | Statements | Requests to the kernel |
 |---|---|---|
 | Any, before its own | 5, which authenticate it and read its scopes | None |
-| A page of a list, members added to a group, the markers of an examination chosen, candidate records or staff members imported, what there is to mark | Constant | None |
+| A page of a list, members added to a group, the markers of an examination chosen, candidate records or staff members imported, what there is to mark, the marks one gave | Constant | None |
 | Candidate records entered | Constant | None, or 1 for the test version's description, as below, where they take along what the entries of an examination of another test state |
-| A publication | Constant | 1 for the delivery, 1 for the test version's description, 1 for the versions of its items, and, the first time an instance reads them, 1 for the description of each |
+| A publication | Constant | 1 for the delivery, 1 for the test version's description, 1 for the versions of its items, and, the first time an instance reads them, 1 for the description of each. Where a cohort score is an ability, 1 for the document of each item, and 1 for the test's where the score names `items_of`; and once it is published, for 1 second, those of what was corrected since an examination |
 | A change of an entry's settings, or of an examination's context or test | Constant | 1 for the test version's description, the first time an instance reads it, which it keeps, and 1 where the kernel did not answer the entry's start |
-| An examination read alone | Constant | 1 for the test version's description, the first time an instance reads it, which it keeps; of a draft, those that tell of questions annulled elsewhere, for 1 second; and once it was rescored, 1 for its delivery, and 1 for each question annulled by its last rescoring |
+| The additional times of a candidate record | Constant | 1 for the description of each test version its examinations with an `ends_at` offer, 8 at a time, for 1 second in all, the first time an instance reads it, which it keeps |
+| An examination read alone | Constant, one of which, until the close of one with an `ends_at`, reads each of its entries | 1 for the test version's description, the first time an instance reads it, which it keeps; of a draft, those that tell what became of its content, for 1 second; and once it was rescored, 1 for its delivery, and 1 for each question annulled by its last rescoring |
 | An observation of an examination, or its counts | Constant | Its open attempts, 100 a request, for all the observations of 2 seconds |
 | An access code | Constant | None |
 | A candidate's read of their entry | Constant, in one transaction | None |
@@ -220,33 +224,35 @@ Roles belong to the PostgreSQL cluster, so the platform's databases on one clust
 | A close | Constant | 1 for each open attempt, and the list of them |
 | A page of the tests an examination may offer | Constant | 1, and, the first time a list shows a test version, 1 for its outline, which is kept |
 | A page of results of an examination | Constant | 1 for each 100 completed attempts the page shows |
-| A result | Constant | 1 for the result, 1 for its answers, 1 for each of its revisions but the last, 8 at a time, and, the first time an instance reads them, 1 for the test's description and 1 for that of the version that scores the examination, where a rescoring put another in its place |
+| A result | Constant | 1 for the result, 1 for its answers, 1 for each of its revisions but the last, 8 at a time, and, the first time an instance reads them, 1 for the test's description and 1 for that of each version of the test or of a question that a rescoring put in place; and, of each question whose options have no labels, 1 for the document of the version delivered, and 1 for that of the version that scored it, where that is another |
 | A page of results of a candidate record | Constant | 1 for each examination the page shows |
 | An export of results | Constant | The results of the examination, 100 attempts a request |
 | An export of the answers | Constant | 2 for each attempt, 8 attempts at a time, and 1 for each version of an item they hold |
 | The export of what is held about a candidate | As many more for each entry, whose record it holds as that record is read alone: few candidates ask, and seldom | 1 for each attempt it holds |
 | The erasure of a candidate record | Constant | 1 |
-| A candidate's results | Constant | 1 for each 100 of the entry's completed attempts |
+| A candidate's results | Constant | 1 for each 100 of the entry's completed attempts, and, of each result that gained a revision since its release, 1 for each of its revisions, 8 at a time, and, the first time an instance reads it, 1 for the description of each version of the test that scored one |
+| Any of these while a cohort score that a result holds is to be computed again | As above | 1 more for the test's document, the first time an instance reads it, which it keeps |
 | A release | Constant | 2, and 1 for each attempt whose completion the follower has yet to apply, the first time |
 | A page of a score board | Constant, once in 5 seconds for all its pages, whoever asks, and they read every released entry | 1 for the 100 completed attempts the page shows, once in 5 seconds, and, the first time, 1 for the test's description |
 | A lookup of a score report, a download of its document, or a key set | Constant | None |
 | The document of an examination's score reports | Constant, and 1 for each 100 of its entries | None |
 | The items of an assembly, or of a question set | Constant | 1 for each item and each question set, once |
 | A page of the item bank, by kind and topic too, or of the topics | Constant | 1 |
-| The tests and examinations that hold a content object, or the examinations that hold a question | Constant, however many they are | 1 |
+| The tests and examinations that hold a content object, or the examinations that hold a question or a passage, or offer a test | Constant, however many they are | 1 |
 | What was corrected since an examination | Constant, one of which reads the marks of its settled responses | 1, and those that tell of questions annulled elsewhere, below; and once it has a settled response, 1 for what its test holds, and 1 for each version corrected, the first time an instance reads it, whose description it keeps |
 | The count of a release | Constant, and one that reads the entries with an attempt | None; and of a closed examination with a result to release, 1 for what was corrected, and those that tell of questions annulled elsewhere, for 1 second |
+| What became of the content of a draft | Constant | 1 for the latest version of its test, 1 for each 100 questions, passages, and question sets that it holds in an earlier version than there is, and those that tell of questions annulled elsewhere, below |
 | Which questions of an examination are annulled in another | Constant | 1 for what its test holds; and for each such question, 1 for each 100 of its deliveries, the latest first, until those of the examinations concerned are met, and 1 for its description, the first time an instance reads it |
 | Whom annulling a question reaches | Constant | 1 |
-| A rescoring | Constant, one of which copies the score and the rank of each completed attempt | 1 |
+| A rescoring | Constant, one of which copies the score and the rank of each completed attempt | 1; and where a cohort score is an ability, 1 for the delivery and, but for an annulment, those by which a publication reads its items |
 | A page of what a rescoring changed | Constant | 1 for the test version's description, as above |
 | A question or a passage read | Constant | 1 for its document, 1 for its version, and, of a question about a passage, 1 for the passage |
 | A question or a passage created | Constant | 1 for its root where it brings none, 1 for its document, 1 for the module where it is spoken, and 1 for the passage it is about |
-| A question or a passage changed | Constant | 2 to read what it replaces, 1 for its document, and 1 for the module where it is spoken |
+| A question or a passage changed | Constant | 2 to read the latest version, 2 more to read the one it changes where that is another, 1 for its document, and 1 for the module where it is spoken; and where an import stored the latest in another root, 2 for each file that its texts name, to compare those of both roots, and at most 2 more to store it |
 | A file of a question stored, or read | Constant | 1, and 1 more for a root where it is the first |
 | A question set created or changed | Constant | 1 for the root of its items, 1 for each version of an item whose description is not kept, and 1 for its document |
-| The questions of a test, read to exchange them | Constant | 1 for the test, 1 for its document, and, the first time an instance reads them, 1 for the test's description and 1 for that of each item version |
-| Questions of a test exchanged | Constant | As the read of the test and its document, 1 for the root, 1 for the test, 2 to answer with its latest version, and, the first time an instance reads them, 1 for the description of the version exchanged from and 1 for that of each item version exchanged |
+| The questions of a test, read to exchange them | Constant | 1 for the test, 1 for its document, 1 for each 100 questions, passages, and question sets that it holds in an earlier version than there is, and, the first time an instance reads them, 1 for the test's description and 1 for that of each item version |
+| Questions of a test exchanged | Constant | As the read of the test and its document, where no question or question set is named what that read asks of later versions, 1 for the root, 1 for the test, 2 to answer with its latest version, and, the first time an instance reads them, 1 for the description of the version exchanged from and 1 for that of each item version exchanged |
 | A test assembled, revised, or made from a template | Constant | 1 for the root, 1 for the test, 2 to answer with its latest version, 1 for each item version whose description the instance does not keep, and, where candidates read the score of each topic, 1 for each item; for one made from a template that has a page of instructions, 1 to find the page, and 2 to store it for the organisation's first |
 
 | Work | Statements | Requests to the kernel |
@@ -257,7 +263,7 @@ Roles belong to the PostgreSQL cluster, so the platform's databases on one clust
 | A queued row | As many for each thing due | As many for each thing due |
 | A check of the score reports of up to 100 queued entries | Constant for each examination they enter | 1 for the test's description and 1 for each 100 completed attempts, for each examination |
 | A computation of the ranks of an examination | Constant, and they read every attempt of it | None |
-| A computation of cohort scores, or of the abilities of one attempt as it is completed or its scores change | Constant, and after a rescoring 2 more for each 20 attempts | 1 for each page of results, of up to 20 attempts, twice after a rescoring; 1 for the test's description, and 1 for its document where a score names `items_of`; and 1 for each attempt written to, or for each 100 scores of one |
+| A computation of cohort scores, or of the abilities of one attempt as it is completed or its scores change | Constant, and after a rescoring 2 more for each 20 attempts | 1 for each page of results, of up to 20 attempts, twice after a rescoring; 1 for the test's description, and 1 for its document where a score names `items_of`; for an ability, the first time an instance reads them, 1 for the description of each item version, and 1 for the versions of the test's items where one is annulled; and 1 for each attempt written to, or for each 100 scores of one |
 | A count of the right answers of an examination | 2 for each 100 candidates, and constant beside them | 1 for each 100 candidates, 2 for the test's description and its document, 1 for the description of each question, and 1 for the document of each that 30 candidates opened and the platform scores |
 
 ## Memory
@@ -267,7 +273,7 @@ The memory of an instance adds up from its bounds:
 | For | Memory |
 |---|---|
 | The process, with nothing to do | 20 MiB |
-| Its caches of what the kernel describes | 20 MiB |
+| Its caches of what the kernel holds of tests and items | 21 MiB |
 | Its pages of score boards, each kept for 5 seconds | 16 MiB |
 | The rows of the score boards read in the last 5 seconds | 64 bytes each: 6 MiB for a board of 100,000 |
 | Candidates who wait for a change | 52 kB each, of which the HTTP library's two buffers are two fifths: 496 MiB for 10,000 |
@@ -317,7 +323,7 @@ The bounds that no spec states.
 | Limit | Value |
 |---|---|
 | A waiting request for an entry's state, and the kernel's waiting reads | 55 seconds, 5 less than the 60 after which a proxy closes an idle connection by default |
-| A request to the kernel | 10 seconds to connect and 30 seconds in all, a minute with its repeats, beyond the wait of a waiting read, and for a package or a file 30 seconds for its head; then the request it serves is answered with 503 and `kernel_unavailable` |
+| A request to the kernel | 10 seconds to connect and 30 seconds in all, a minute with its repeats, beyond the wait of a waiting read; for a package or a file read, 30 seconds for its head, and for one sent, 10 minutes in all, as long as the kernel gives it to [arrive](kernel.md#limits); then the request it serves is answered with 503 and `kernel_unavailable` |
 | Attempts of an examination that staff suspend or resume at once | None: one follows another, and 10,000 take some 16 seconds |
 | Requests to the kernel that one request, or one queued row, makes at once | 8, a quarter of the connections a kernel instance holds to its database by default |
 | The result of one attempt with its responses, or an item of it | 64 MiB; a longer one is not shown, and ends an export of the answers early, while its scores are read, listed, and exported from an answer of up to 1 GiB, of which the responses are passed over |
@@ -335,3 +341,6 @@ The bounds that no spec states.
 | Lists of results, exports of them, and documents of an examination's score reports, that an instance answers at once | 4, and 2 of one organisation, each until its last byte is taken, likewise (`specs/platform/results` "Turns of reading results") |
 | The time zone of a request for a document of a score report | 64 characters, twice the longest name of the time zone database |
 | Pictures of questions, and photos of candidates, made at once by an instance | One, since it takes the most memory of all requests; another waits 10 seconds for its turn, as for passwords, and counts meanwhile with the files being stored |
+| Access needs changed after a candidate started | How many entries the end of an examination may cut short (`specs/platform/attempt-settings` "Time that does not fit before the end") goes by the needs as they are now, not by those the attempt keeps from its start |
+| The rank that an entry had before another was withdrawn, reinstated, cleared of misconduct, or given another score | Not kept, nor whether it was within the cut: its result says when the rank last changed, and what moved it stands with the result of the other, or, for one cleared, in the report of the examination |
+| Versions of one question that rescorings put in place before the first of them reached a result | How the result came about names the last alone, the only one that scored it |

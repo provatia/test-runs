@@ -13,6 +13,7 @@ import {
   type ReactNode,
   type SyntheticEvent,
   useCallback,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -34,6 +35,7 @@ import {
   nameOf,
   referenceOf,
 } from "./observation.ts";
+import { usePausedWords } from "./paused.ts";
 import { Photo } from "./photo.tsx";
 import { useQueue } from "./queue.ts";
 
@@ -101,6 +103,7 @@ const Need = memo(function Need({
   const areaStrings = examinationsStrings.useStrings();
   const words = areaStrings.invigilation;
   const language = useLanguage();
+  const paused = usePausedWords();
   const serving = useOperation();
   // The observation says so too, up to 2 seconds later.
   const [served, setServed] = useState<{
@@ -113,6 +116,8 @@ const Need = memo(function Need({
   const isWaiting = entry.state === "waiting";
   const isWithoutEngine = minutesWithoutEngine(entry) !== undefined;
   const unheardSince = cutOffSince(entry);
+  const warning = useId();
+  const endsBreak = !isWaiting && entry.attempt?.break_held === true;
 
   const serve = async (service: Service) => {
     const done = await serving.send(
@@ -135,6 +140,7 @@ const Need = memo(function Need({
     <Button
       label={words.forCandidate(text, name, reference)}
       variant={variant}
+      describedBy={endsBreak ? warning : undefined}
       onPress={() => serve(service)}
     >
       {text}
@@ -179,13 +185,13 @@ const Need = memo(function Need({
       {entry.room === null ? null : `, ${entry.room}`}
       {!isOpen
         ? null
-        : `, ${isComingBack(entry) ? `${words.isPaused}, ` : ""}${
+        : `, ${isComingBack(entry) ? `${paused(entry)}, ` : ""}${
             unheardSince !== undefined
               ? words.isCutOff(shownClock(unheardSince, language))
               : isWithoutEngine
                 ? words.awaitsEngine(shownMinutes(minutes, language))
                 : !isWaiting
-                  ? words.isPaused
+                  ? paused(entry)
                   : minutes === 0
                     ? words.justCame
                     : words.waits(shownMinutes(minutes, language))
@@ -193,6 +199,7 @@ const Need = memo(function Need({
       {isOpen && isWaiting && entry.attempt !== undefined ? (
         <p>{words.isMoving}</p>
       ) : null}
+      {isOpen && endsBreak ? <p id={warning}>{words.breakHeld}</p> : null}
       {/* That an attempt is open is said already. */}
       {isOpen && reason !== undefined && reason.reason !== "attempt_open" ? (
         <Reason refusal={reason} />

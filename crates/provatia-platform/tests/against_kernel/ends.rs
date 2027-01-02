@@ -58,6 +58,19 @@ async fn recorded(published: &Published) -> (i64, i64, i64) {
     .expect("the records")
 }
 
+/// The fields that the last change of the examination of `published` names in
+/// the audit trail.
+async fn fields_changed(published: &Published) -> Value {
+    let (instance, examination) = (&published.instance, &published.examination);
+    let path = format!("/v1/audit-records?action=examination.update&resource={examination}");
+    let administrator = published
+        .staff_session("auditor@example.org", &[Role::Administrator])
+        .await;
+    let trail = instance.read(&path, &administrator).await;
+    let last = trail["data"].as_array().expect("the records").last();
+    last.expect("a record")["changes"].clone()
+}
+
 /// Settles the changes left unsettled, as the queue does, once each was
 /// asked for long enough ago, which no test may wait for.
 async fn settle(published: &Published) {
@@ -124,6 +137,24 @@ async fn an_attempt_goes_on_past_the_first_end_once_it_is_moved_later() {
     assert_eq!(recorded(&published).await, (2, 2, 0));
 }
 
+/// platform/audit#End moved by a colleague
+#[tokio::test]
+async fn the_trail_tells_the_end_before_and_after_and_names_the_title_alone() {
+    let published = Published::with_entries(1).await;
+    let [first, later] = [5, 6].map(|hours| from_now(time::Duration::hours(hours)));
+    let ending = published.change(&json!({ "ends_at": first })).await;
+    assert_eq!(ending.status(), StatusCode::OK, "{}", ending.text());
+
+    let moved = json!({ "ends_at": later, "title": "Algebra for Budi" });
+    let moved = published.change(&moved).await;
+
+    assert_eq!(moved.status(), StatusCode::OK, "{}", moved.text());
+    assert_eq!(
+        fields_changed(&published).await,
+        json!([{ "field": "/ends_at", "before": first, "after": later }, { "field": "/title" }])
+    );
+}
+
 /// platform/examinations#End moved after it has passed
 #[tokio::test]
 async fn an_end_that_has_passed_is_not_moved() {
@@ -139,9 +170,12 @@ async fn an_end_that_has_passed_is_not_moved() {
     })
     .await;
 
-    let refused = published
-        .change(&json!({ "ends_at": from_now(time::Duration::minutes(15)) }))
-        .await;
+    let later = json!({ "ends_at": from_now(time::Duration::minutes(15)) });
+    let mut refused = published.change(&later).await;
+    while refused.status() == StatusCode::PRECONDITION_FAILED {
+        // The platform took in the close between the reading and the change.
+        refused = published.change(&later).await;
+    }
 
     assert_eq!(refused.status(), StatusCode::CONFLICT);
     let problem: Value = refused.json();
@@ -201,8 +235,12 @@ async fn a_change_of_the_end_that_is_not_repeated_is_recorded_by_the_queue() {
     settle(&published).await;
 
     assert_eq!(examination_end(&published).await.as_ref(), Some(&end));
-    assert_eq!(delivery_end(&published).await, Some(end));
+    assert_eq!(delivery_end(&published).await.as_ref(), Some(&end));
     assert_eq!(recorded(&published).await, (1, 1, 0));
+    assert_eq!(
+        fields_changed(&published).await,
+        json!([{ "field": "/ends_at", "after": end }])
+    );
 }
 
 /// platform/examinations#Examination that ended by a change whose answer was lost

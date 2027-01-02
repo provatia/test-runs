@@ -216,12 +216,12 @@ async fn an_administrator_turns_photos_on_with_a_retention_of_1_to_1095_days() {
         assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY, "{days}");
     }
 
-    let trail = audit_trail(&instance).await;
-    let updates = trail
-        .iter()
-        .filter(|(_, action, _)| action == "organization.set_photo_retention")
-        .count();
-    assert_eq!(updates, 1, "{trail:?}");
+    let path = "/v1/audit-records?action=organization.set_photo_retention";
+    let trail = instance.read(path, &administrator).await;
+    let trail = trail["data"].as_array().expect("records");
+    let given = json!([{ "field": "/photo_retention_days", "after": 365 }]);
+    assert_eq!(trail.len(), 1, "{trail:?}");
+    assert_eq!(trail[0]["changes"], given);
 }
 
 /// platform/candidates#Photo stored

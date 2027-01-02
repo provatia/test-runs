@@ -16,7 +16,7 @@ use time::format_description::well_known::Rfc3339;
 use uuid::Uuid;
 
 use crate::instance::{Answer, Instance, PlatformDatabase, wait_for_locks};
-use crate::support::{KERNEL, audit_trail, published_entries, published_on, signed_in};
+use crate::support::{KERNEL, published_entries, published_on, signed_in};
 
 /// The answer to giving closed examinations the retention `days`, or with
 /// `None` taking it away, as `session`.
@@ -72,6 +72,7 @@ async fn days_until(pool: &PgPool, time: OffsetDateTime) -> f64 {
     (time - database_now(pool).await).as_seconds_f64() / 86_400.0
 }
 
+/// platform/audit#Retention of closed examinations changed
 /// platform/examinations#Retention of closed examinations out of range
 #[tokio::test]
 async fn an_administrator_gives_closed_examinations_a_retention_of_30_to_3650_days() {
@@ -107,12 +108,19 @@ async fn an_administrator_gives_closed_examinations_a_retention_of_30_to_3650_da
     );
 
     // One for each change, and none for the repeat.
-    let trail = audit_trail(&instance).await;
-    let changes = trail
-        .iter()
-        .filter(|(_, action, _)| action == "organization.set_examination_retention")
-        .count();
-    assert_eq!(changes, 3, "{trail:?}");
+    let path = "/v1/audit-records?action=organization.set_examination_retention";
+    let trail = instance.read(path, &administrator).await;
+    let trail = trail["data"].as_array().expect("records");
+    let changes: Vec<&Value> = trail.iter().map(|record| &record["changes"][0]).collect();
+    let field = "/examination_retention_days";
+    assert_eq!(
+        changes,
+        [
+            &json!({ "field": field, "after": 30 }),
+            &json!({ "field": field, "before": 30, "after": 3650 }),
+            &json!({ "field": field, "before": 3650 }),
+        ]
+    );
 }
 
 /// platform/examinations#Old examinations told of

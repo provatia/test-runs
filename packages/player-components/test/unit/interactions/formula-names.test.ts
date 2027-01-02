@@ -108,7 +108,14 @@ test.each<{
     content: `${PROMPT}${choices("qti-gap-text", ' match-max="1"')}<p>The side is <qti-gap identifier="G"/> and the area <qti-gap identifier="H"/>.</p>`,
     declaration: 'cardinality="multiple" base-type="directedPair"',
     response: { list: { directedPair: [["A", "G"]] } },
-    names: { button: ["x = √2 cm", "10²", "x = √2 cm", gapMatch.empty] },
+    names: {
+      button: [
+        "x = √2 cm",
+        "10²",
+        `${answer.place(1, 2)} x = √2 cm`,
+        `${answer.place(2, 2)} ${gapMatch.empty}`,
+      ],
+    },
   },
   {
     interaction: "hottext",

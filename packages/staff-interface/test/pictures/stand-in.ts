@@ -15,9 +15,9 @@ import type {
   Entry,
   EntryRecord,
   ExaminationInFull,
-  ExaminationOfQuestion,
+  ExaminationOfContent,
+  GivenMark,
   Group,
-  LastMark,
   ListedContent,
   ListedExamination,
   MarkersCompared,
@@ -44,6 +44,7 @@ import type {
 } from "@provatia/platform-client";
 import { type Answers, refusal } from "@provatia/platform-testing/stand-in";
 
+import { NO_RESULT } from "../release-counts.ts";
 import {
   CIVIL_SERVICE,
   ENGLISH_FOR_GUIDES,
@@ -126,7 +127,7 @@ export const INVIGILATOR: Me = {
 export const MARKER: Me = {
   ...ADMINISTRATOR,
   roles: ["marker"],
-  scopes: ["marks:read", "marks:write"],
+  scopes: ["marks:write"],
 };
 
 /** The candidates, one with a name that needs two lines. */
@@ -173,7 +174,7 @@ export const GROUPS: readonly Group[] = [
 }));
 
 /** The test the examinations are of. */
-const TEST: Test = {
+export const TEST: Test = {
   id: identifier("tst", 1),
   title: "Physics",
   version: 3,
@@ -297,15 +298,33 @@ export const DRAFT: ExaminationInFull = {
   entries_waiting: 0,
   rooms: [],
   without_room: { entries: 5, without_attempt: 5 },
+  latest_test_version: OPEN.test_version,
   shared_items: [
     {
       examination: OPEN.id,
       title: OPEN.title,
+      opens_at: OPEN.opens_at,
       same_test: false,
       items: 2,
       titles: ["Pendulum", "Free fall"],
       annulled: 1,
       annulled_titles: ["Pendulum"],
+    },
+  ],
+  superseded_content: [
+    {
+      id: identifier("itm", 1),
+      kind: "item",
+      title: "Free fall",
+      version: 1,
+      latest_version: 2,
+    },
+    {
+      id: identifier("stm", 1),
+      kind: "stimulus",
+      title: "The rivers of Mars",
+      version: 1,
+      latest_version: 2,
     },
   ],
 };
@@ -332,6 +351,7 @@ export const PRACTICE: ExaminationInFull = {
   id: identifier("exm", 4),
   title: "Practice test",
   admitted_by: "automatic",
+  results_released: "at_completion",
   opens_at: "2026-11-01T02:00:00Z",
   closes_at: "2027-05-31T10:00:00Z",
   entries_waiting: 0,
@@ -654,6 +674,7 @@ export const UNLIKE = itemOf("Two pendulums compared", 4, {
 /** The questions of the test in their places, where it was imported. */
 const HELD: QuestionsOfTest = {
   version: 3,
+  superseded_content: [],
   parts: TEST.parts.map(({ identifier: part, title, sections }, index) => ({
     identifier: part,
     title,
@@ -694,11 +715,11 @@ function foundIn(content: readonly ListedContent[]) {
     );
 }
 
-/** An examination whose test holds the question at version 1. */
+/** An examination whose test holds the question, or the passage, at version 1. */
 function examinationOfQuestion(
   { id, title, state, opens_at }: ExaminationInFull,
-  counts: Pick<ExaminationOfQuestion, "started" | "released">,
-): ExaminationOfQuestion {
+  counts: Pick<ExaminationOfContent, "started" | "released">,
+): ExaminationOfContent {
   return {
     id,
     title,
@@ -710,8 +731,8 @@ function examinationOfQuestion(
   };
 }
 
-/** The examinations that hold the question, the latest published first. */
-const HOLDING: readonly ExaminationOfQuestion[] = [
+/** The examinations that hold either, the latest published first. */
+const HOLDING: readonly ExaminationOfContent[] = [
   examinationOfQuestion(OPEN, { started: 0, released: 0 }),
   examinationOfQuestion(CLOSED, { started: 1240, released: 1236 }),
 ];
@@ -741,6 +762,11 @@ export const QUESTION_CORRECTED: Answers = {
       ],
     },
   ] satisfies readonly ReferringContent[]),
+};
+
+/** What is answered of the passage once its version 2 is stored. */
+export const PASSAGE_CORRECTED: Answers = {
+  [`GET /v1/content/${PASSAGE.id}`]: { ...PASSAGE, version: 2 },
 };
 
 /** What is answered of the test where it was imported and not assembled. */
@@ -846,6 +872,8 @@ const OBSERVED: readonly ObservedEntry[] = ENTRIES.map(
           attempt: {
             id: identifier("att", index),
             state: "in_progress",
+            break_held: false,
+            cut_short: false,
             items_presented: 12,
             items_responded: 7,
             remaining_times: [{ identifier: "physics", seconds: 4210 }],
@@ -889,6 +917,15 @@ export function underWay({ searchParams: sought }: URL): object {
               attempt: {
                 ...writing?.attempt,
                 state: isPaused ? "suspended" : "in_progress",
+                ...(isPaused
+                  ? {
+                      suspended_by: {
+                        actor: MEMBERS[1]?.id ?? "",
+                        asked_at: "2027-01-11T02:12:00Z",
+                        extent: "room",
+                      },
+                    }
+                  : {}),
               },
             },
           ]
@@ -909,6 +946,7 @@ const COUNTS: ObservationCounts = {
   not_started: 1,
   completed: 1,
   may_start_again: 0,
+  may_cancel_result: 0,
   absent: 0,
   still_to_come: 0,
   refused: 0,
@@ -916,6 +954,7 @@ const COUNTS: ObservationCounts = {
   examination_suspended: false,
   timed_units: ["physics"],
   longest_remaining_seconds: 4210,
+  cut_short: 0,
 };
 
 /** What happened to an entry. */
@@ -1055,25 +1094,36 @@ const CHANGES: readonly RescoringChange[] = RESULTS.slice(0, 3).map(
       },
     ],
     rank: { before: [22, 14, 9][index] ?? 1, after: [12, 15, 11][index] ?? 1 },
+    changed_since: index === 1,
   }),
 );
 
 /** What a release would release. */
 export const RELEASE: ReleaseCounts = {
+  ...NO_RESULT,
   not_final: 1,
   releasable: 3,
   releasable_entries: ENTRIES.slice(0, 3).map(({ id }) => id),
-  releasable_with_incidents: [],
-  released: 0,
   results: 5,
-  not_rescored: 0,
-  keys_to_check: [],
-  keys_unchecked: [],
-  keys_counted: true,
-  wrong_options_lead: false,
   corrected_content: [
-    { id: ITEM.id, kind: "item", title: ITEM.title, annulled: true },
+    {
+      id: ITEM.id,
+      kind: "item",
+      title: ITEM.title,
+      annulled: true,
+      restored: false,
+      was_replaced: false,
+    },
   ],
+};
+
+/** The same, where a colleague holds one of them back. */
+export const ONE_HELD: ReleaseCounts = {
+  ...RELEASE,
+  releasable: 2,
+  releasable_entries: RELEASE.releasable_entries.slice(1),
+  held: 1,
+  held_entries: RELEASE.releasable_entries.slice(0, 1),
 };
 
 /** The same, where most candidates chose another option than the key names. */
@@ -1144,13 +1194,25 @@ const RESPONSES = {
 };
 
 /** The mark that the marker gave last. */
-const LAST_MARK: LastMark = {
+const LAST_MARK: GivenMark = {
   response: identifier("rsp", 2),
   item: "sky",
   number: 12,
   title: "Why the sky is blue",
   values: { SCORE: 3 },
+  marked_at: "2027-01-11T02:18:00Z",
 };
+
+/** Those the marker gave, the last first. */
+const OWN_MARKS: readonly GivenMark[] = [
+  LAST_MARK,
+  {
+    ...LAST_MARK,
+    response: identifier("rsp", 1),
+    values: { SCORE: 5 },
+    marked_at: "2027-01-10T09:36:00Z",
+  },
+];
 
 /** The response taken. */
 export const TAKEN: TakenResponse = {
@@ -1183,6 +1245,7 @@ export const RESULT: ResultOfOneAttempt = {
   reference: referenceOf(3),
   attempts: [{ attempt: ATTEMPT, number: 1, ranked: false }],
   completed_at: "2027-01-08T03:31:00Z",
+  terminated: false,
   withdrawn: false,
   withdrawals: [],
   status: "final",
@@ -1199,6 +1262,7 @@ export const RESULT: ResultOfOneAttempt = {
       given: [],
       changed: [],
       annulled: [],
+      rescorings: [],
     },
   ],
   items: [
@@ -1267,7 +1331,6 @@ const PROGRESS: MarkingProgress = {
       },
     },
   ],
-  last_mark: LAST_MARK,
 };
 
 /** The markers of its essay beside each other. */
@@ -1278,7 +1341,7 @@ const COMPARED: MarkersCompared = {
       item: "sky",
       title: "Why the sky is blue",
       number: 12,
-      means: { SCORE: 3.24 },
+      means: { SCORE: 3.8 },
       markers: [
         {
           marker: identifier("stf", 1),
@@ -1300,12 +1363,13 @@ const COMPARED: MarkersCompared = {
 };
 
 /** The access codes of the entries. */
-const CODES: readonly DisclosedAccessCode[] = ENTRIES.map(
+export const CODES: readonly DisclosedAccessCode[] = ENTRIES.map(
   ({ id, name = "", reference = "", room }, index) => ({
     entry: id,
     name,
     reference,
     room,
+    groups: GROUPS.slice(index % 2, (index % 2) + 1).map((group) => group.name),
     access_code: `7K3M9QX2T4H${String(index)}`,
     entry_url: `https://platform.example/candidate/#7K3M9QX2T4H${String(index)}`,
     has_photo: false,
@@ -1360,6 +1424,7 @@ export const MARKERS = {
 /** What staff did. */
 const AUDITED: readonly AuditRecord[] = (
   [
+    ["examination.update", OPEN.id],
     ["examination.publish", OPEN.id],
     ["group.update", GROUPS[0]?.id],
     ["staff.change_email_address", MEMBERS[1]?.id],
@@ -1370,6 +1435,18 @@ const AUDITED: readonly AuditRecord[] = (
   resource,
   actor: ADMINISTRATOR.id,
   recorded_at: `2027-01-11T01:${String(50 - index * 7)}:00Z`,
+  ...(action === "examination.update"
+    ? {
+        changes: [
+          {
+            field: "/ends_at",
+            before: "2027-01-11T03:00:00Z",
+            after: "2027-01-11T03:30:00Z",
+          },
+          { field: "/title" },
+        ],
+      }
+    : {}),
 }));
 
 /** The addresses of each of `resources`, answered with it. */
@@ -1432,7 +1509,15 @@ export const CORRECTED: readonly CorrectedContent[] = [
     corrected_at: "2027-01-09T07:20:00Z",
     corrected_by: ADMINISTRATOR.display_name,
     scoring: ["conversion_table", "pass_mark"],
-    items: 1,
+    items: [
+      {
+        id: ITEM.id,
+        title: ITEM.title,
+        version: 2,
+        changes: ["key"],
+        was_replaced: false,
+      },
+    ],
     marks_out_of_range: 12,
     leaves_engine_score: false,
     differences: [],
@@ -1444,8 +1529,85 @@ export const CORRECTED: readonly CorrectedContent[] = [
     version: 2,
     corrected_at: "2027-01-09T06:05:00Z",
     corrected_by: "Fajar Nugroho",
+    changes: ["key", "explanation"],
     leaves_engine_score: false,
     differences: [],
+  },
+];
+
+/**
+ * Later versions of questions since the closed examination: one that is
+ * reworded, one whose right answer candidates did not have, one that is an
+ * earlier version again, and one with another title.
+ */
+export const REWORDED: readonly CorrectedContent[] = (
+  [
+    { title: "Free fall", changes: ["key", "text"] },
+    {
+      title: "Speed of sound",
+      changes: ["key", "text"],
+      differences: [{ kind: "choice_missing" }],
+    },
+    {
+      title: "Period of a pendulum",
+      changes: ["key"],
+      restored_version: 1,
+      taken_back: {
+        asked_at: "2027-01-09T06:40:00Z",
+        asked_by: "Fajar Nugroho",
+        reason: "The key was B, and C is right",
+      },
+    },
+    { title: "Friction on a slope", changes: [] },
+  ] as const
+).map((question, index) => ({
+  id: identifier("itm", index + 1),
+  kind: "item",
+  version: 3,
+  corrected_at: "2027-01-09T07:20:00Z",
+  corrected_by: ADMINISTRATOR.display_name,
+  leaves_engine_score: false,
+  differences: [],
+  ...question,
+}));
+
+/**
+ * What was changed since the open examination: its test, which holds a passage
+ * as it was corrected; another passage, which it does not hold so yet; and a
+ * question set.
+ */
+export const CHANGED_WHILE_OPEN: readonly CorrectedContent[] = [
+  {
+    id: TEST.id,
+    kind: "test",
+    title: TEST.title,
+    version: 4,
+    corrected_at: "2027-01-11T01:52:00Z",
+    corrected_by: ADMINISTRATOR.display_name,
+    items: [],
+    passages: [PASSAGE.title],
+    leaves_engine_score: false,
+    differences: [],
+  },
+  {
+    id: identifier("stm", 2),
+    kind: "stimulus",
+    title: "How a pendulum clock keeps time",
+    version: 2,
+    corrected_at: "2027-01-11T01:40:00Z",
+    corrected_by: "Fajar Nugroho",
+    leaves_engine_score: false,
+    differences: [{ kind: "passage" }],
+  },
+  {
+    id: QUESTION_SET.id,
+    kind: "section",
+    title: QUESTION_SET.title,
+    version: 3,
+    corrected_at: "2027-01-10T08:15:00Z",
+    corrected_by: "Fajar Nugroho",
+    leaves_engine_score: false,
+    differences: [{ kind: "questions" }],
   },
 ];
 
@@ -1461,11 +1623,12 @@ function ofExamination(id: string): Answers {
     [`${at}/report`]: ({ searchParams }: URL) =>
       reportIn(searchParams.get("room")),
     [`${at}/marking-progress`]: PROGRESS,
+    [`${at}/own-marks`]: page(OWN_MARKS),
     [`${at}/markers`]: { markers: [] },
     [`${at}/markers/comparison`]: COMPARED,
     [`${at}/results`]: page(RESULTS),
     [`${at}/release`]: RELEASE,
-    [`${at}/corrected-content`]: page(CORRECTED),
+    [`${at}/corrected-content`]: page(id === CLOSED.id ? CORRECTED : []),
     [`${at}/rescoring/changes`]: page(CHANGES),
     [`${at}/start-code`]: {
       code: "K7M2QX",
@@ -1523,6 +1686,9 @@ export const ORGANIZATION: Answers = {
       responses: PROGRESS.items[0]?.responses,
     },
   ]),
+  "GET /v1/examinations-marked": page([
+    { id: PRACTICE.id, title: PRACTICE.title },
+  ]),
   ...each("/v1/examinations", EXAMINATIONS),
   ...ofExamination(OPEN.id),
   ...ofExamination(DRAFT.id),
@@ -1544,6 +1710,7 @@ export const ORGANIZATION: Answers = {
   "GET /v1/tests": page([TEST]),
   ...each("/v1/tests", [TEST]),
   [`GET /v1/tests/${TEST.id}/assembly`]: ASSEMBLY,
+  [`GET /v1/content/${TEST.id}/examinations`]: page([]),
   "GET /v1/content": foundIn([...CONTENT, QUESTION_SET]),
   [`GET /v1/content/${ITEM.id}/versions/1`]: FILES.pendulum,
   [`GET /v1/questions/${ITEM.id}`]: QUESTION,
@@ -1557,6 +1724,7 @@ export const ORGANIZATION: Answers = {
     outcomes: [],
   },
   [`GET /v1/passages/${PASSAGE.id}`]: STORED_PASSAGE,
+  [`GET /v1/content/${PASSAGE.id}/examinations`]: page(HOLDING),
   [`GET /v1/content/${PASSAGE.id}/references`]: page([
     {
       id: identifier("itm", 7),
@@ -1611,6 +1779,12 @@ export const ORGANIZATION: Answers = {
   ),
   "GET /v1/candidate-records": page(RECORDS),
   ...each("/v1/candidate-records", RECORDS),
+  ...Object.fromEntries(
+    RECORDS.map(({ id }) => [
+      `GET /v1/candidate-records/${id}/additional-times`,
+      page([]),
+    ]),
+  ),
   ...Object.fromEntries(
     RECORDS.map(({ id }) => [
       `GET /v1/candidate-records/${id}/results`,

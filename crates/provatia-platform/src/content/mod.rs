@@ -21,6 +21,7 @@ pub(crate) mod readings;
 pub(crate) mod references;
 mod storing;
 mod structure;
+pub(crate) mod superseded;
 pub mod test_assembly;
 pub(crate) mod test_templates;
 pub(crate) mod topics;

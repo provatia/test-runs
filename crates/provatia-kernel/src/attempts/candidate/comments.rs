@@ -12,7 +12,6 @@ use super::authentication::Candidate;
 use super::changes::{Change, ItemPath, SavedResponses, record};
 use crate::api::body::Members;
 use crate::api::problem::{ApiError, CandidateSessionTokenProblems};
-use crate::attempts::rejections::{Input, input_rejected};
 use crate::content::cache::ContentCache;
 use crate::id::AttemptId;
 use crate::timestamps::timestamp;
@@ -79,7 +78,7 @@ impl SaveComment {
     responses(
         (status = 200, description = "The comment is saved, or was saved before", body = SavedResponses),
         (status = 404, description = "Not the attempt of the candidate session token, an identifier of another type, or no item the attempt presents: `not_found`"),
-        (status = 409, description = "The revision is not current, the item is not presented, its session control allows no comment, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `comment_not_allowed`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`"),
+        (status = 409, description = "The revision is not current, the item is not presented, its session control allows no comment, or the attempt is completed, or suspended but not by a client without a reason within the last 90 seconds, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `comment_not_allowed`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`"),
         CandidateSessionTokenProblems,
     ),
     security(("candidate_session_token" = [])),
@@ -104,15 +103,9 @@ pub(crate) async fn comment(
         item,
         change,
         |attempt, item, at| {
-            attempt
-                .session
-                .comment(
-                    &attempt.record.content,
-                    timestamp(at),
-                    item,
-                    &request.comment,
-                )
-                .map_err(|rejection| input_rejected(Input::Save(item), &rejection))
+            attempt.change_item(item, |session, content| {
+                session.comment(content, timestamp(at), item, &request.comment)
+            })
         },
     )
     .await?;

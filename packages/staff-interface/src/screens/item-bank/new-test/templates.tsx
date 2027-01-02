@@ -61,7 +61,10 @@ function TemplateRows({
   );
 }
 
-/** Those of `templates` that a search for `sought` finds, by their groups. */
+/**
+ * Those of `templates` that a search for `sought` finds, by their groups, or
+ * each of them where it finds none.
+ */
 function Found({
   templates,
   sought,
@@ -70,8 +73,12 @@ function Found({
   readonly sought: string;
 }): ReactNode {
   const { ways, templates: words } = newTestStrings.useStrings();
-  const found = templates.filter((template) => has(template, sought));
-  const groups = [...new Set(found.map(({ group }) => group))];
+  const found =
+    sought === ""
+      ? templates
+      : templates.filter((template) => has(template, sought));
+  const shown = found.length === 0 ? templates : found;
+  const groups = [...new Set(shown.map(({ group }) => group))];
   return (
     <>
       <p role="status">
@@ -87,14 +94,14 @@ function Found({
         </div>
       )}
       {groups.map((group) => {
-        const of = found.filter((template) => template.group === group);
+        const of = shown.filter((template) => template.group === group);
         const rows = (
           <TemplateRows group={words.groups[group]} templates={of} />
         );
         return (
           <section key={group} className="staff-section">
             <h2>{words.groups[group]}</h2>
-            {group === "school_subject" && sought === "" ? (
+            {group === "school_subject" && shown === templates ? (
               // Nearly as many as the others, which would stand far below them.
               <details className="staff-details">
                 <summary>{words.subjects(of.length)}</summary>

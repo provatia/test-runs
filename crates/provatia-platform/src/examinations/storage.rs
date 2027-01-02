@@ -13,7 +13,7 @@ use time::OffsetDateTime;
 
 use super::awaited::Awaiting;
 use super::closing::ADMISSION_AT_WORK;
-use super::entries::unreleased;
+use super::entries::to_release;
 use super::settings::{CandidatesRead, ExaminationSettings, ResultsReleased, SolutionsShown};
 use super::{Examination, ExaminationState};
 use crate::candidates::photos;
@@ -76,7 +76,7 @@ macro_rules! examination_columns {
     ($examination:literal, $rooms:literal, $context_values:literal, $outages:literal) => {
         concat!(
             "examination_id, state, delivery_id, end_changes, rescorings_ended,
-             scored_test_version, suspended, safe_exam_browser_config_key,
+             scored_test_version, suspended_at, safe_exam_browser_config_key,
              downloaded_config_key, keys_config_key, created_at, closed_at,
              (SELECT provatia_time()) AS read_at, ",
             held_back!($examination),
@@ -184,6 +184,21 @@ pub async fn load(
     ))
     .bind(examination)
     .fetch_optional(transaction)
+    .await
+}
+
+/// Each of `examinations`, as [`load`] reads it.
+pub(crate) async fn load_each(
+    transaction: &mut PgConnection,
+    examinations: &[ExaminationId],
+) -> Result<Vec<Examination>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT ",
+        examination_columns!(),
+        " FROM examinations WHERE examination_id = ANY($1)"
+    ))
+    .bind(examinations)
+    .fetch_all(transaction)
     .await
 }
 
@@ -327,24 +342,28 @@ pub(crate) async fn lock_each(
     Ok(rows.into_iter().collect())
 }
 
-/// The first `closes_at` of the published examinations of the organisation
-/// `transaction` acts for, and of their rooms, that is after `time`, or that
-/// of a room whose admission has still to end for an entry, given the room
-/// since: it waits or is admitted, with no open attempt. `None` when there is
-/// none.
+/// The first end of the admission of the published examinations of the
+/// organisation `transaction` acts for, and of their rooms, that is after
+/// `time`, or that of a room whose admission has still to end for an entry,
+/// given the room since: it waits or is admitted, with no open attempt. `None`
+/// when there is none.
 pub(super) async fn load_closes_after(
     transaction: &mut PgConnection,
     time: OffsetDateTime,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
     sqlx::query_scalar(
-        "SELECT min(ends_at)
-         FROM (SELECT closes_at AS ends_at FROM examinations
-               WHERE state = 'published' AND closes_at > $1
+        "SELECT min(ended_at)
+         FROM (SELECT ended_at
+               FROM examinations,
+                    provatia_admission_end(closes_at, ends_at, suspended_at) AS ended_at
+               WHERE state = 'published' AND ended_at > $1
                UNION ALL
-               SELECT (named->>'closes_at')::timestamptz
-               FROM examinations AS examination, jsonb_array_elements(rooms) AS named
+               SELECT ended_at
+               FROM examinations AS examination, jsonb_array_elements(rooms) AS named,
+                    provatia_admission_end((named->>'closes_at')::timestamptz, ends_at,
+                                           suspended_at) AS ended_at
                WHERE examination.state = 'published' AND named ? 'closes_at'
-                 AND ((named->>'closes_at')::timestamptz > $1
+                 AND (ended_at > $1
                       OR EXISTS (
                           SELECT FROM entries AS entry
                           WHERE entry.examination_id = examination.examination_id
@@ -360,13 +379,15 @@ pub(super) async fn load_closes_after(
 }
 
 /// The published examinations of the organisation `transaction` acts for
-/// whose `closes_at` is at or before `time`.
+/// whose admission ended at or before `time`.
 pub(crate) async fn list_closing_by(
     transaction: &mut PgConnection,
     time: OffsetDateTime,
 ) -> Result<Vec<ExaminationId>, sqlx::Error> {
     sqlx::query_scalar(
-        "SELECT examination_id FROM examinations WHERE state = 'published' AND closes_at <= $1",
+        "SELECT examination_id FROM examinations
+         WHERE state = 'published'
+           AND provatia_admission_end(closes_at, ends_at, suspended_at) <= $1",
     )
     .bind(time)
     .fetch_all(transaction)
@@ -382,9 +403,10 @@ pub(super) async fn list_ending_by(
     sqlx::query_scalar(
         "SELECT examination_id FROM examinations
          WHERE state = 'published'
-           AND (closes_at <= $1
+           AND (provatia_admission_end(closes_at, ends_at, suspended_at) <= $1
                 OR EXISTS (SELECT FROM jsonb_array_elements(rooms) AS named
-                           WHERE (named->>'closes_at')::timestamptz <= $1))",
+                           WHERE provatia_admission_end((named->>'closes_at')::timestamptz,
+                                                        ends_at, suspended_at) <= $1))",
     )
     .bind(time)
     .fetch_all(transaction)
@@ -545,7 +567,7 @@ macro_rules! awaits_release_at_completion {
              AND (examination.state = 'closed' OR NOT examination.candidates_may_cancel)
              AND EXISTS (SELECT FROM entries
                          WHERE entries.examination_id = examination.examination_id AND ",
-            unreleased!(),
+            to_release!(),
             ")"
         )
     };
@@ -659,26 +681,19 @@ pub(crate) async fn update_rescored(
     Ok(())
 }
 
-/// Records whether every attempt of the examination `examination` is
-/// `suspended`, and returns whether that changed it. It is locked either way,
-/// so that a start comes before or after.
-pub(crate) async fn update_suspended(
+/// Records since when every attempt of the examination `examination` is
+/// suspended, `None` once they are resumed.
+pub(super) async fn update_suspended(
     transaction: &mut PgConnection,
     examination: ExaminationId,
-    suspended: bool,
-) -> Result<bool, sqlx::Error> {
-    let changed: Option<bool> = sqlx::query_scalar(
-        "UPDATE examinations AS examination SET suspended = $2
-         FROM (SELECT suspended FROM examinations WHERE examination_id = $1 FOR NO KEY UPDATE)
-             AS held
-         WHERE examination.examination_id = $1
-         RETURNING held.suspended <> $2",
-    )
-    .bind(examination)
-    .bind(suspended)
-    .fetch_optional(transaction)
-    .await?;
-    Ok(changed.unwrap_or(false))
+    suspended_at: Option<OffsetDateTime>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE examinations SET suspended_at = $2 WHERE examination_id = $1")
+        .bind(examination)
+        .bind(suspended_at)
+        .execute(transaction)
+        .await?;
+    Ok(())
 }
 
 /// Counts a change of the end, the schedule, or the Browser Exam Keys of the
