@@ -32,6 +32,8 @@ export const INDONESIAN: typeof ENGLISH = {
   toImport: (count) => `${shown(count)} peserta akan dimasukkan`,
   import: (count) => `Masukkan ${shown(count)} peserta`,
   notYet: (file) => `Belum ada yang dimasukkan dari ${file}.`,
+  changedSince:
+    "Seseorang mengubah peserta di daftar ini setelah Anda membukanya, jadi belum ada yang dimasukkan. Periksa apa yang kini akan diubah daftar ini, lalu lanjutkan.",
   wouldImport: {
     created: (count) => `${shown(count)} baru.`,
     renamed: (count) => `${shown(count)} berganti nama.`,

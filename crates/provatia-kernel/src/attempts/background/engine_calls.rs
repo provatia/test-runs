@@ -250,7 +250,9 @@ impl CatEngineCalls {
         let is_refused = matches!(failure, CallError::Call(error) if error.is_refusal());
         let next = queued.next_try(now, is_refused);
         let held = match next {
-            Some(due) => calls::requeue(&mut transaction, lease, &queued, (now, due)).await?,
+            Some(due) => {
+                calls::requeue(&mut transaction, lease, (&queued, is_refused), (now, due)).await?
+            }
             None => lease.delete(&mut transaction).await?,
         };
         if held {

@@ -371,7 +371,7 @@ impl<'a> EveryEndpoint<'a> {
             "create_root" => json!({ "items": [{ "item": resources["itm"] }] }),
             "create_delivery" => json!({ "test": resources["tst"], "test_version": 1 }),
             "start_attempt" | "erase_candidate" => json!({ "candidate": "cand-other" }),
-            "issue_candidate_session_token" | "suspend_attempt" => json!({}),
+            "issue_candidate_session_token" | "suspend_attempt" | "resume_attempt" => json!({}),
             "grant_time" => json!({ "unit": "test", "seconds": 60 }),
             "rescore_delivery" => json!({ "item": resources["itm"], "version": 1 }),
             "supply_external_scores" => {
@@ -492,7 +492,7 @@ impl Setup<'_> {
                     .await
             }
             "list_deliveries" | "list_events" => self.deliver(&self.resources["tst"]).await,
-            "list_item_deliveries" => self.deliver(&self.of_item).await,
+            "list_content_deliveries" => self.deliver(&self.of_item).await,
             "list_attempts" => {
                 self.client
                     .post_attempt(
@@ -648,7 +648,7 @@ async fn fill_lists(setup: &Setup<'_>) {
         "list_content_references",
         "list_topics",
         "list_deliveries",
-        "list_item_deliveries",
+        "list_content_deliveries",
         "list_attempts",
         "get_attempt_trail",
         "list_results",

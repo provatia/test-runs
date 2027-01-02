@@ -7,7 +7,7 @@ Defines the delivery, a test version made available to candidates: what it fixes
 ## Requirements
 
 ### Requirement: Fixed content
-A delivery SHALL be created from one test version and SHALL deliver exactly that version and the content it pins. Rescoring (`specs/kernel/results` "Rescoring a delivery" and "Corrected scoring of a test") is the only operation that replaces a pinned item version or the scoring of the test.
+A delivery SHALL be created from one test version and SHALL deliver exactly that version and the content it pins. Rescoring (`specs/kernel/results` "Rescoring a delivery", "Corrected scoring of a test", and "Stimuli that a corrected test brings") is the only operation that replaces a pinned item or stimulus version or the scoring of the test.
 
 #### Scenario: Test updated after the delivery is created
 - **WHEN** a new version of the test is created after a delivery was created from an earlier version

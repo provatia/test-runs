@@ -56,6 +56,13 @@ Where a review gives the correct response of an item, the kernel SHALL say wheth
 - **WHEN** the correct pair of an associate item is Antonio and Prospero, and a candidate chooses Prospero first, completes the attempt, and reviews it with its solutions
 - **THEN** the review says that the answer is right
 
+### Requirement: Greatest score in review
+Where a review gives the outcomes of an item, the kernel SHALL give beside them the greatest `SCORE` that the item declares, where it declares one, and of an annulled item the points that everyone has, so that a candidate learns what their points are out of.
+
+#### Scenario: Wrong answer beside its greatest score
+- **WHEN** a candidate answers a question worth 1 point wrong and reviews the attempt with its solutions, before and after the question is annulled
+- **THEN** both reviews give 1 as the greatest score, the first with 0 points and the second with 1
+
 ### Requirement: Annulled item in review
 Where a review gives the outcomes of an item, the kernel SHALL say whether the item is annulled (`specs/kernel/results` "Annulling an item"). Of an annulled one it SHALL give no correct response, and only the feedback that the item shows before any answer: what it was annulled for may be the answer that the rest names.
 
@@ -134,7 +141,7 @@ Wherever the review policy returns item feedback, the review of an adaptive item
 - **THEN** the review of that item contains the integrated feedback the outcomes of the second attempt at the item make visible, and none shown after the first
 
 ### Requirement: Explanation of each question
-The explanation of a question SHALL be its item feedback, which the kernel shows as QTI 3.0.1 states: after the end of the item's last attempt only where its effective `show-feedback` is true, in the review as well ("Review bounded by the test"). A review under `responses_and_solutions` SHALL give it for each item the attempt presented, answered or not.
+The explanation of a question SHALL be its item feedback, which the kernel shows as QTI 3.0.1 states: after the end of the item's last attempt only where its effective `show-feedback` is true, in the review as well ("Review bounded by the test"). A review under `responses_and_solutions` SHALL give it for each item the attempt presented, answered or not. That of a rescored item is the one of the version that scored it (`specs/kernel/results` "Explanations of a rescored item").
 
 #### Scenario: Explanation after the test
 - **WHEN** a test part with simultaneous submission and `show-feedback="true"` holds two items whose response processing sets `FEEDBACK` to `EXPLANATION`, which shows the feedback block "Mars has two moons", and a candidate answers the first, opens the second, and ends the attempt, in a delivery whose review policy is `responses_and_solutions`

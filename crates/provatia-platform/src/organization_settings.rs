@@ -7,6 +7,7 @@
 use axum::extract::State;
 use provatia_api::{EntityTag, IfMatch, MergePatch, Tagged, member};
 use serde::Serialize;
+use serde_json::Value;
 use sqlx::{PgConnection, PgPool};
 use utoipa::ToSchema;
 
@@ -18,6 +19,7 @@ use crate::api::problem::{ApiError, NO_ADMINISTRATOR};
 use crate::candidates::photos;
 use crate::database::Database;
 use crate::examinations::retention::{self, NextExaminationDeletion};
+use crate::records::field_change::FieldChange;
 use crate::records::{AuditRecord, StaffActor};
 
 /// What the administrators of an organisation set for the whole of it.
@@ -110,6 +112,16 @@ pub(crate) async fn get_organization(
     Ok(Tagged::of::<UpdateOrganization>(organization))
 }
 
+/// The change of the retention `field` from the days `before` to those
+/// `after`.
+fn days_changed(field: &str, before: Option<i32>, after: Option<i32>) -> FieldChange {
+    FieldChange {
+        field: field.to_owned(),
+        before: before.map(Value::from),
+        after: after.map(Value::from),
+    }
+}
+
 #[utoipa::path(
     patch,
     path = "/organization",
@@ -155,21 +167,23 @@ pub(crate) async fn update_organization(
             let held = load(transaction).await?;
             if_match.check(&EntityTag::of::<UpdateOrganization>(&held))?;
             let mut records = Vec::new();
-            if let Some(days) = request.photo_retention_days
-                && photos::update_retention(transaction, days.into_value()).await?
-            {
-                records.push(AuditRecord::new(
-                    "organization.set_photo_retention",
-                    &organization,
-                ));
+            if let Some(days) = request.photo_retention_days {
+                let (before, days) = (held.photo_retention_days, days.into_value());
+                if photos::update_retention(transaction, days).await? {
+                    let record =
+                        AuditRecord::new("organization.set_photo_retention", &organization);
+                    let days = days_changed("/photo_retention_days", before, days);
+                    records.push(record.naming(vec![days]));
+                }
             }
-            if let Some(days) = request.examination_retention_days
-                && retention::update(transaction, days.into_value(), administrator).await?
-            {
-                records.push(AuditRecord::new(
-                    "organization.set_examination_retention",
-                    &organization,
-                ));
+            if let Some(days) = request.examination_retention_days {
+                let (before, days) = (held.examination_retention_days, days.into_value());
+                if retention::update(transaction, days, administrator).await? {
+                    let record =
+                        AuditRecord::new("organization.set_examination_retention", &organization);
+                    let days = days_changed("/examination_retention_days", before, days);
+                    records.push(record.naming(vec![days]));
+                }
             }
             let changed = Tagged::of::<UpdateOrganization>(load(transaction).await?);
             Ok(Changed::of_each(changed, records, Vec::new()))

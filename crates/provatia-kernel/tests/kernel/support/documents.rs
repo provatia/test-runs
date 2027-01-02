@@ -392,6 +392,16 @@ pub(crate) const MATERIALS: &str = r#"<qti-calculator><qti-calculator-type>scien
 /// The files of a package whose manifest declares each of `resources`, a
 /// resource type, the path of its one file, and the file's text.
 pub(crate) fn package(resources: &[(&str, String, String)]) -> Vec<(String, Vec<u8>)> {
+    let manifest = r#"<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="planets"><metadata><schema>QTI Package</schema><schemaversion>3.0.0</schemaversion></metadata><organizations/><resources></resources></manifest>"#;
+    let empty = vec![("imsmanifest.xml".to_owned(), manifest.into())];
+    with_resources(empty, resources)
+}
+
+/// `files`, those of a package, and `resources` as [`package`] declares them.
+pub(crate) fn with_resources(
+    mut files: Vec<(String, Vec<u8>)>,
+    resources: &[(&str, String, String)],
+) -> Vec<(String, Vec<u8>)> {
     let mut declared = String::new();
     for (number, (resource_type, path, _)) in resources.iter().enumerate() {
         write!(
@@ -400,16 +410,17 @@ pub(crate) fn package(resources: &[(&str, String, String)]) -> Vec<(String, Vec<
         )
         .expect("writing to a string succeeds");
     }
-    let manifest = format!(
-        r#"<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="planets"><metadata><schema>QTI Package</schema><schemaversion>3.0.0</schemaversion></metadata><organizations/><resources>{declared}</resources></manifest>"#
-    );
-    std::iter::once(("imsmanifest.xml".to_owned(), manifest.into_bytes()))
-        .chain(
-            resources
-                .iter()
-                .map(|(_, path, text)| (path.clone(), text.clone().into_bytes())),
-        )
-        .collect()
+    declared.push_str("</resources>");
+    for (_, manifest) in files
+        .iter_mut()
+        .filter(|(path, _)| path == "imsmanifest.xml")
+    {
+        let text = String::from_utf8_lossy(manifest);
+        *manifest = text.replace("</resources>", &declared).into_bytes();
+    }
+    let texts = resources.iter();
+    files.extend(texts.map(|(_, path, text)| (path.clone(), text.clone().into_bytes())));
+    files
 }
 
 /// A package of a test of the item at `items/half.xml`, which `template`, at

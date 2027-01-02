@@ -325,12 +325,21 @@ fn an_item_never_reached_is_scored_and_one_without_a_correct_response_never_wron
     );
 }
 
-/// `I3` gives its integer `POINTS` under the name of the floats the other items score.
+/// `I3` gives its integer `POINTS` under the name of the floats the other items
+/// score, and not its `SCORE`, to which a second mapping gives the same name.
+///
+/// The test of interpretation INT-160 of the conformance suite.
 #[test]
 fn integers_among_floats_are_summed_as_floats() {
     let all = declared("float", &["ALL"], "").replace("single", "multiple");
     let rules = set("SUM", &format!("<qti-sum>{SCORES}</qti-sum>")) + &set("ALL", SCORES);
-    let mapping = r#"<qti-variable-mapping source-identifier="POINTS" target-identifier="SCORE"/>"#;
+    let mapping = &["POINTS", "SCORE"]
+        .map(|outcome| {
+            format!(
+                r#"<qti-variable-mapping source-identifier="{outcome}" target-identifier="SCORE"/>"#
+            )
+        })
+        .concat();
     let test = test(&(declared("float", &["SUM"], "") + &all), "", &rules).to_xml();
     let test = test.replace(
         r#"identifier="I3" href="item.xml"/>"#,

@@ -17,6 +17,7 @@ use std::time::Duration;
 
 use axum::extract::State;
 use axum::http::StatusCode;
+use provatia_api::IfMatch;
 use provatia_kernel_client::{Client, DeliveryId, ProblemCode, RequestError};
 use provatia_service::log;
 use serde_json::json;
@@ -24,9 +25,10 @@ use sqlx::PgConnection;
 use time::OffsetDateTime;
 use tokio::time::Instant;
 
+use super::changes::entity_tag;
 use super::endpoints::unknown;
 use super::kernel_requests::{self, Asked, KernelRequest};
-use super::{ExaminationState, closing, entries, retention};
+use super::{Examination, ExaminationState, closing, entries, retention};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, change, held_scopes};
@@ -279,6 +281,11 @@ async fn settle(tenant: &Tenant, request: &KernelRequest) -> Result<(), TenantEr
     if super::lock(&mut transaction, examination).await?.is_some()
         && let Some((audited, event)) = deletion.insert(&mut transaction, organization).await?
     {
+        let audited = if deletion.expired {
+            audited
+        } else {
+            audited.asked_at(request.asked_at)
+        };
         records::write(
             &mut transaction,
             organization,
@@ -311,8 +318,12 @@ async fn is_held(client: &Client, delivery: &DeliveryId) -> Result<bool, Request
                    `records:delete`, with its entries, access codes, and marks, and with its delivery in the \
                    kernel, whose attempts and results go with it. Its audit records and events stay. In \
                    an examination with rooms, an invigilator or a coordinator who is not an administrator deletes it \
-                   only with an assignment to the whole of it.",
-    params(("examination" = ExaminationId, Path, description = "The examination")),
+                   only with an assignment to the whole of it. With `If-Match`, it is deleted only as its client \
+                   read it: neither changed since, nor published and closed.",
+    params(
+        ("examination" = ExaminationId, Path, description = "The examination"),
+        ("If-Match" = Option<String>, Header, nullable = false, description = "The `ETag` of the examination as the client read it; without it, the examination is deleted as it is"),
+    ),
     responses(
         (status = 204, description = "The examination is deleted"),
         (status = 403, description = "the staff session or the platform credential lacks `examinations:write`, or for a closed examination `records:delete`: `missing_scope`; or no assignment of the staff member covers every room, in an examination with rooms: `not_assigned`"),
@@ -325,7 +336,9 @@ pub(crate) async fn delete(
     State(state): State<ApiState>,
     authenticated: Authenticated,
     PathId(examination): PathId<ExaminationId>,
+    if_match: IfMatch,
 ) -> Result<StatusCode, ApiError> {
+    let read = if_match.given();
     let organization = authenticated.organization();
     let actor = authenticated.actor();
     let pool = state.pool();
@@ -347,8 +360,17 @@ pub(crate) async fn delete(
     transaction.commit().await?;
     assignments::authorize_whole(pool, organization, actor, scope, examination).await?;
     let found = found.ok_or_else(|| unknown(examination))?;
+    let refuse_changed = |held: &Examination| {
+        read.as_ref()
+            .map_or(Ok(()), |read| read.check(&entity_tag(held)))
+    };
+    refuse_changed(&found)?;
     if let (ExaminationState::Closed, Some(delivery)) = (found.state, &found.delivery) {
         let mut transaction = organization_transaction(pool, organization).await?;
+        let locked = super::lock(&mut transaction, examination)
+            .await?
+            .ok_or_else(|| unknown(examination))?;
+        refuse_changed(&locked)?;
         kernel_requests::insert(
             &mut transaction,
             organization,
@@ -377,6 +399,11 @@ pub(crate) async fn delete(
             let locked = super::lock(transaction, examination)
                 .await?
                 .ok_or_else(|| unknown(examination))?;
+            // The results of a closed one are gone by now, whatever a colleague
+            // changed since the kernel was asked.
+            if found.state != ExaminationState::Closed {
+                refuse_changed(&locked)?;
+            }
             if locked.state == ExaminationState::Published || locked.state != found.state {
                 return Err(ApiError::new(
                     Code::ExaminationPublished,

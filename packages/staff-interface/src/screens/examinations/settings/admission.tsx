@@ -15,6 +15,7 @@ import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { QuitPassword } from "../quit-password.tsx";
 import { type FieldsProps, SettingsGroup } from "./group.tsx";
 import { EACH_KEY, KEYS } from "./rules.ts";
+import { keysOf } from "./settings.ts";
 
 /**
  * Whether the examination is taken in Safe Exam Browser, unless that
@@ -39,6 +40,8 @@ export function SafeExamBrowserField({
   readonly saved?: {
     readonly id: string;
     readonly configKey?: string;
+    /** The Browser Exam Keys that its candidates enter by, once published. */
+    readonly keysInUse: readonly string[];
     readonly showsQuitPassword: boolean;
   };
 }): ReactNode {
@@ -49,6 +52,7 @@ export function SafeExamBrowserField({
   const refused = [KEYS, ...EACH_KEY]
     .map((pointer) => errorAt(refusal, rules, pointer))
     .find(({ errorMessage }) => errorMessage !== undefined);
+  const listed = keysOf(settings.browserExamKeys.toLowerCase());
   return (
     <SettingsGroup title={words.safeExamBrowser}>
       {isFixed ? null : (
@@ -79,6 +83,11 @@ export function SafeExamBrowserField({
       ) : null}
       {saved === undefined ? null : (
         <>
+          <p role="status">
+            {saved.keysInUse.every((key) => listed.includes(key))
+              ? null
+              : words.browserExamKeyTakenOut}
+          </p>
           {saved.configKey === undefined ? null : (
             <CopyField
               label={words.configKey}

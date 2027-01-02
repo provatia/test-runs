@@ -135,7 +135,7 @@ async fn a_sign_in_sends_what_its_end_needs() {
 
 /// What stores elements of a list for the organisation of an examination,
 /// the number of them `$1`.
-const ELEMENTS: [&str; 10] = [
+const ELEMENTS: [&str; 12] = [
     "INSERT INTO candidate_groups (organization_id, group_id, name)
      SELECT organization_id, gen_random_uuid(), 'Class ' || number
      FROM organizations, generate_series(1, $1) AS number",
@@ -185,6 +185,38 @@ const ELEMENTS: [&str; 10] = [
             '{"SCORE": {"base": {"float": 3}}}', now()
      FROM marked JOIN staff_members USING (organization_id)
      WHERE email_address = 'rina@example.org'"#,
+    // In each other examination, one response, which is marked.
+    r#"WITH entered AS (
+         INSERT INTO entries
+             (organization_id, entry_id, examination_id, candidate_record_id, state)
+         SELECT organization_id, gen_random_uuid(), examination_id,
+                (SELECT min(candidate_record_id::text)::uuid FROM candidate_records), 'completed'
+         FROM examinations
+         WHERE examination_id NOT IN (SELECT examination_id FROM entries) LIMIT $1
+         RETURNING organization_id, examination_id, entry_id),
+     marked AS (
+         INSERT INTO responses
+             (organization_id, response_id, examination_id, entry_id, attempt_id, item_key,
+              item_title, outcomes, state)
+         SELECT organization_id, gen_random_uuid(), examination_id, entry_id, entry_id::text,
+                'ESSAY', 'Red planet, essay', '{SCORE}', 'settled'
+         FROM entered
+         RETURNING organization_id, response_id, examination_id)
+     INSERT INTO marks
+         (organization_id, mark_id, response_id, examination_id, marked_by, marked_by_id,
+          outcome_values, marked_at)
+     SELECT organization_id, gen_random_uuid(), response_id, examination_id, 'staff_member',
+            staff_member_id, '{"SCORE": {"base": {"float": 3}}}', now()
+     FROM marked JOIN staff_members USING (organization_id)
+     WHERE email_address = 'rina@example.org'"#,
+    // The candidate of these entries has a time of their own in each, and the
+    // kernel is asked whether the end leaves it.
+    r#"WITH given AS (
+         UPDATE entries SET additional_seconds = '{"P1": 600}'
+         WHERE entry_id IN (SELECT entry_id FROM entries WHERE state = 'completed' LIMIT $1)
+         RETURNING examination_id)
+     UPDATE examinations SET ends_at = closes_at + interval '1 hour'
+     WHERE examination_id IN (SELECT examination_id FROM given)"#,
     "INSERT INTO audit_records
          (organization_id, audit_record_id, recorded_at, actor, actor_id, action, resource)
      SELECT organization_id, gen_random_uuid(), now(), 'staff_member', gen_random_uuid(),
@@ -206,8 +238,17 @@ struct List {
     texts: usize,
 }
 
-/// Each list in an organisation of `examination` and `group`.
-fn lists(examination: ExaminationId, group: GroupId) -> Vec<List> {
+/// Each list in the organisation of `examination`, the one of `instance`, once
+/// [`ELEMENTS`] are stored.
+async fn lists(instance: &Instance, examination: ExaminationId) -> Vec<List> {
+    let (group, record): (Uuid, Uuid) = sqlx::query_as(
+        "SELECT (SELECT DISTINCT group_id FROM group_members),
+                (SELECT min(candidate_record_id::text)::uuid FROM candidate_records)",
+    )
+    .fetch_one(&instance.database.pool)
+    .await
+    .expect("the group with members, and the candidate of every examination");
+    let (group, record) = (GroupId::from(group), CandidateRecordId::from(record));
     let list = |name, path: &str, members, texts| List {
         name,
         path: path.to_owned(),
@@ -231,6 +272,12 @@ fn lists(examination: ExaminationId, group: GroupId) -> Vec<List> {
             &format!("/v1/candidate-records?group={group}"),
             "data",
             name + reference,
+        ),
+        list(
+            "the additional times of a candidate record",
+            &format!("/v1/candidate-records/{record}/additional-times"),
+            "data",
+            name,
         ),
         list("examinations", "/v1/examinations", "data", name + 4_096),
         list(
@@ -273,6 +320,18 @@ fn lists(examination: ExaminationId, group: GroupId) -> Vec<List> {
             name,
         ),
         list(
+            "examinations marked",
+            "/v1/examinations-marked",
+            "data",
+            name,
+        ),
+        list(
+            "the marks of a marker",
+            &format!("/v1/examinations/{examination}/own-marks"),
+            "data",
+            4_096,
+        ),
+        list(
             "the progress of marking",
             &format!("/v1/examinations/{examination}/marking-progress"),
             "items",
@@ -295,12 +354,8 @@ async fn a_page_of_a_list_sends_the_same_statements_for_one_element_as_for_a_hun
                 .await
                 .unwrap_or_else(|error| panic!("{statement}: {error}"));
         }
-        let group: Uuid = sqlx::query_scalar("SELECT DISTINCT group_id FROM group_members")
-            .fetch_one(&instance.database.pool)
-            .await
-            .expect("the group with members");
         let mut of_lists = BTreeMap::new();
-        for list in lists(examination, GroupId::from(group)) {
+        for list in lists(&instance, examination).await {
             let (listed, statements) = read(&instance, &session, &list.path).await;
             assert!(listed[list.members].is_array(), "{}: {listed}", list.name);
             of_lists.insert(list.name.to_owned(), statements);
@@ -316,7 +371,8 @@ const AT_BOUNDS: [&str; 7] = [
     "UPDATE candidate_groups SET name = rpad(group_id::text, 200, '𝄞')",
     "UPDATE candidate_records
      SET name = rpad(name, 200, '𝄞'), reference = rpad(reference, 100, '𝄞'),
-         pnp_document = repeat('a', 65536)",
+         pnp_document = '<access-for-all-pnp xmlns=\"http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0\">'
+                        || repeat(' ', 65000) || '</access-for-all-pnp>'",
     r#"UPDATE examinations
        SET title = rpad(title, 200, '𝄞'),
            context_values = '{"V":{"base":{"string":"' || repeat('a', 65000) || '"}}}'"#,
@@ -349,11 +405,7 @@ async fn a_page_of_a_list_carries_the_texts_of_its_screens_and_512_bytes_an_elem
     .execute(&instance.database.pool)
     .await
     .expect("the title of the test");
-    let group: Uuid = sqlx::query_scalar("SELECT DISTINCT group_id FROM group_members")
-        .fetch_one(&instance.database.pool)
-        .await
-        .expect("the group with members");
-    for list in lists(examination, GroupId::from(group)) {
+    for list in lists(&instance, examination).await {
         let (listed, _) = read(&instance, &session, &list.path).await;
         let elements = listed[list.members].as_array().map_or(0, Vec::len);
         assert!(elements > 0, "{}: {listed}", list.name);

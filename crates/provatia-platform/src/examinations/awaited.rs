@@ -11,7 +11,7 @@ use sqlx::{PgConnection, Postgres, QueryBuilder};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::entries::unreleased;
+use super::entries::to_release;
 use super::{ExaminationState, entries};
 use crate::access::Scope;
 use crate::cohort_scoring;
@@ -40,9 +40,9 @@ pub(crate) struct Awaited {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 0)]
     responses_to_mark: Option<i64>,
-    /// The entries whose attempts are completed and whose results are not
-    /// released, without those whose every result is cancelled, for a request
-    /// with `results:read`.
+    /// The entries whose attempts are completed and whose results are neither
+    /// released nor held back, without those whose every result is cancelled,
+    /// for a request with `results:read`.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 0)]
     entries_unreleased: Option<i64>,
@@ -144,7 +144,7 @@ macro_rules! awaits_release {
             "examination.state = 'closed' AND examination.candidates_read <> 'nothing'
              AND EXISTS (SELECT FROM entries
                          WHERE entries.examination_id = examination.examination_id AND ",
-            unreleased!(),
+            to_release!(),
             ")"
         )
     };

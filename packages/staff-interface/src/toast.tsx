@@ -108,6 +108,8 @@ export function Toasts({
             {said.undo === undefined || said === settled ? null : (
               <Button
                 onPress={() => {
+                  setSaid(undefined);
+                  // It may say something in its turn.
                   said.undo?.();
                   // The button goes, and the focus with it.
                   if (
@@ -118,7 +120,6 @@ export function Toasts({
                   } else {
                     focusHeading({ preventScroll: true });
                   }
-                  setSaid(undefined);
                   release();
                 }}
               >

@@ -78,7 +78,7 @@ async fn answer_and_end(attempt: &CandidateAttempt, answer: Option<&str>) {
 }
 
 /// An attempt of a delivery of the planets test, completed with `answer`.
-async fn answered(answer: Option<&str>) -> CandidateAttempt {
+pub(crate) async fn answered(answer: Option<&str>) -> CandidateAttempt {
     let attempt = CandidateAttempt::start().await;
     answer_and_end(&attempt, answer).await;
     attempt
@@ -352,7 +352,8 @@ async fn a_corrected_answer_key_revises_every_result_that_holds_the_item() {
         delivered["replacements"],
         json!([{ "item": item, "version": 2 }])
     );
-    let change = json!({ "kind": "rescoring", "replacements": [{ "item": item, "version": 2 }] });
+    let taken_in = json!([{ "number": 1, "replacements": [{ "item": item, "version": 2 }] }]);
+    let change = json!({ "kind": "rescoring", "rescorings": taken_in });
     for (attempt, score) in [(&right, 0.0), (&wrong, 1.0)] {
         let revised = result(&reader, attempt).await;
         let scored = &revised["items"][0];
@@ -1619,10 +1620,16 @@ async fn a_rescoring_while_one_runs_restarts_its_progress_and_shares_its_job() {
         assert_eq!(
             (
                 &revised["revision"],
+                &revised["change"]["rescorings"],
                 &revised["items"][0]["scored_version"],
                 &revised["test_outcomes"]["SCORE"]
             ),
-            (&json!(revision), &json!(scored_version), &float(score)),
+            (
+                &json!(revision),
+                &json!([{ "number": 2, "replacements": [{ "item": item, "version": restored }] }]),
+                &json!(scored_version),
+                &float(score)
+            ),
             "{}",
             attempt.id
         );

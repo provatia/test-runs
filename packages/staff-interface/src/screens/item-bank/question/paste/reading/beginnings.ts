@@ -22,6 +22,8 @@ export interface Reading extends Written {
   step?: number | undefined;
   /** Whether options begin in its text, which are not read. */
   hasUnread?: boolean;
+  /** Whether it is of a part that asks to match, and no question. */
+  isToMatch?: boolean;
 }
 
 /** Where the first of `lines` from the one at `index` is that `isIt`, if any. */
@@ -157,17 +159,19 @@ function countsQuestions(
 /**
  * Whether the line `index` of `lines` ends the explanation or the model answer
  * of `current` as another question. What stands there may itself be counted,
- * or go through the options by their letters. So a question that has a number
- * is followed by the next number, but for a step of the explanation; by
- * another, only where an answer or an explanation of its own shows it to be a
- * question. One without a number is followed by what stands after an empty
- * line, but for the line of its answer, or by the line before the next options
- * or before a table.
+ * or go through the options by their letters. So a question that has a number,
+ * or stands behind the one with the number `last`, is followed by the next
+ * number, but for a step of the explanation; by another, only where options,
+ * an answer, or an explanation of its own show it to be a question, and no
+ * step. One without a number is followed by what stands after an empty line,
+ * but for the line of its answer, or by the line before the next options or
+ * before a table.
  */
 export function endsExplanation(
   lines: readonly Line[],
   index: number,
   current: Reading,
+  last: number | undefined,
 ): boolean {
   const { [index]: line, [index + 1]: following } = lines;
   const { number, letter, answer, options, followsBlank = false } = line ?? {};
@@ -205,15 +209,16 @@ export function endsExplanation(
     const next = nextOf(lines, index + 1, (each) => each.number !== undefined);
     return next < lines.length && lines[next]?.number !== number;
   };
-  if (number === (current.number ?? NaN) + 1) {
-    return (
-      current.step !== current.number ||
-      closingOptions(lines, index) !== undefined ||
-      isShown()
-    );
+  const own = current.number ?? last;
+  const hasOptions = closingOptions(lines, index) !== undefined;
+  if (number === (own ?? NaN) + 1) {
+    return current.step !== own || hasOptions || isShown();
   }
   const isStep = number === (current.step ?? NaN) + 1;
-  return isOwn() || (!isStep && isShown());
+  // Its name or a colon announces the steps of an explanation.
+  const isFirstStep =
+    number === 1 && /(?:^|:)$/.test(current.ending?.at(-1) ?? "");
+  return isOwn() || (!isStep && ((hasOptions && !isFirstStep) || isShown()));
 }
 
 /**
@@ -228,7 +233,7 @@ export function beginsNext(
 ): boolean {
   const { number, followsBlank = false } = lines[index] ?? {};
   if (current.ending !== undefined) {
-    return endsExplanation(lines, index, current);
+    return endsExplanation(lines, index, current, last);
   }
   if (current.answers.length > 0 || isChosen(current)) {
     return true;

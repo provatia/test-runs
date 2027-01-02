@@ -128,7 +128,7 @@ test("a hottext chosen by the space bar stays so while the key is held", async (
   expect(reported.get("RESPONSE")).toEqual({ list: { identifier: ["W1"] } });
 });
 
-test("read-only, checkbox hottexts refuse the pointer, touch, and the keyboard without a word of the maximum, keep the response, and are marked aria-readonly", async () => {
+test("read-only, checkbox hottexts refuse the pointer, touch, and the keyboard without a word of the maximum, keep the response, and are marked aria-readonly and aria-disabled", async () => {
   const responses = { RESPONSE: { list: { identifier: ["W1", "W3"] } } };
   const { component, hottext, reported } = await placeHottexts(
     passage("multiple", 2),
@@ -146,15 +146,16 @@ test("read-only, checkbox hottexts refuse the pointer, touch, and the keyboard w
     ["W2", "W1", "W3"].map((identifier) => [
       hottext(identifier).getAttribute("aria-checked"),
       hottext(identifier).getAttribute("aria-readonly"),
+      hottext(identifier).getAttribute("aria-disabled"),
     ]),
   ).toEqual([
-    ["false", "true"],
-    ["true", "true"],
-    ["true", "true"],
+    ["false", "true", "true"],
+    ["true", "true", "true"],
+    ["true", "true", "true"],
   ]);
 });
 
-test("read-only, radio hottexts refuse the pointer, touch, and the keyboard, whose arrow keys move only the focus, and their group is read-only", async () => {
+test("read-only, radio hottexts refuse the pointer, touch, and the keyboard, whose arrow keys move only the focus, are marked aria-disabled, and their group is read-only", async () => {
   const responses = { RESPONSE: { base: { identifier: "W2" } } };
   const { component, hottext, reported } = await placeHottexts(
     passage("single", 1),
@@ -168,6 +169,7 @@ test("read-only, radio hottexts refuse the pointer, touch, and the keyboard, who
   expect(reported).toEqual(new Map());
   expect(hottext("W2").getAttribute("aria-checked")).toBe("true");
   expect(hostReadOnly(component)).toBe("true");
+  expect(hottext("W2").getAttribute("aria-disabled")).toBe("true");
 });
 
 test("in an interaction of the class qti-unselected-hidden, a hottext shows nothing until selected", async () => {

@@ -6,7 +6,7 @@ How Provatia is versioned, what a release may change in each surface clients dep
 
 | Command | Does |
 |---|---|
-| `pnpm build-release` | Writes the artefacts of the current version to `target/release-artifacts/<version>/`. Fails before building anything if the crates and packages do not share [one version](#one-version), if the host's target is not one `deny.toml` lists, or while another build is at work in the checkout. A build that fails leaves the artefacts of an earlier one as they were. Needs jq, and Docker with Buildx for the images |
+| `pnpm build-release` | Writes the artefacts of the current version to `target/release-artifacts/<version>/`. Fails before building anything if the crates and packages do not share [one version](#one-version), if the host's target is not one `deny.toml` lists, or while another build is at work in the checkout. A build that fails leaves the artefacts of an earlier one as they were. Needs jq, and for the images Docker with Buildx and containerd's image store, which `docker info` shows as `driver-type: io.containerd.snapshotter.v1` |
 
 ## Artefacts
 
@@ -64,11 +64,12 @@ Before the first release there is no installed base to upgrade, so every surface
 | Surface | What a release may change, from the first release |
 |---|---|
 | HTTP API under `/v1` | Frozen. A release may add endpoints, optional request members, response members, event types, and error codes. A change that would make a working client fail is made under a new path prefix. Clients ignore response members and event types they do not know |
-| Database schema and stored attempt state | Two consecutive releases of a service serve one database, so that instances are replaced one at a time, no attempt is interrupted (`specs/kernel/operations` "Upgrades without interrupting attempts"), and the earlier release serves again when an upgrade fails. A migration therefore only adds, as [Migrations](../crates/provatia-kernel/migrations/README.md) says, and a later one removes what no supported release uses. A stored form that the release before cannot read is read by one release, and written from the next on |
+| Database schema and stored attempt state | Two consecutive releases of a service serve one database, so that instances are replaced one at a time, no attempt is interrupted (`specs/kernel/operations` "Upgrades without interrupting attempts"), and the earlier release serves again when an upgrade fails. A migration therefore only adds, as [Migrations](../crates/provatia-kernel/migrations/README.md) says, and a later one removes what no supported release uses. A stored form that the release before cannot read, or a kind of queued work that its workers do not know, is read by one release, and written from the next on |
 | JSON the assessment platform stores in the form its API returns, such as the assembly of a test | It may gain an optional member. It never loses or renames one, since what customers have stored holds it |
 | [Test templates](staff-guide.md#make-a-test-from-a-template) | It may add one, and change the parts, times, points, and scoring of one. It never drops or renames one, nor changes which outcomes its cohort scores name: an examination of a test made from it by an earlier release takes these scores, whose outcomes that test must have. Another form is another template |
 | Crates and npm packages | Semantic Versioning, applied to their documented public items |
 | The PostgreSQL that [an installation on one machine](installing.md#on-one-machine) runs | Its minor version, until `upgrade` can move the data. A server of the next major version opens neither that nor a [backup](operating.md#backup) of it (PostgreSQL 17 documentation, "Upgrading a PostgreSQL Cluster"). Dependabot proposes none |
+| What that PostgreSQL and the proxy are started with | Anything, but its services also serve with that of the release before: `upgrade` replaces these two last, once the new services are ready. What a service needs more, the release before brings |
 
 ## Making a release
 

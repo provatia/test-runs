@@ -5,14 +5,19 @@
 use axum::Json;
 use axum::extract::State;
 use futures_util::{StreamExt, TryStreamExt, stream};
+use provatia_api::json_pointer;
 use provatia_kernel_client::{
-    AttemptId, EventActor, QtiIdentifier, SuspensionReason, TrailEntry, TrailKind,
+    AttemptId, EventActor, QtiIdentifier, QtiValue, SuspensionReason, TrailEntry, TrailKind,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use sqlx::PgConnection;
+use sqlx::types::Json as Stored;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::incidents::{self, Incident, IncidentQuery};
+use super::interventions::liftings::{self, Lifting};
 use super::interventions::{self, Cause, Intervention};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
@@ -28,9 +33,9 @@ use crate::examinations::moves::{self, Move};
 use crate::examinations::offered_test::numbering_of;
 use crate::examinations::withdrawals::{self, Withdrawal};
 use crate::id::{EntryId, ExaminationId};
-use crate::kernel::REQUESTS_AT_ONCE;
+use crate::kernel::{REQUESTS_AT_ONCE, if_held};
 use crate::records::event_type::EventType;
-use crate::records::{self, Actor, RecordedAdmission};
+use crate::records::{self, Actor, AuditQuery, RecordedAdmission, RecordedAudit};
 use crate::staff::assignments;
 use crate::state::ApiState;
 
@@ -44,9 +49,11 @@ struct Happening {
     occurred_at: OffsetDateTime,
     /// What: `entry.waiting` for an access code that made the entry wait,
     /// `entry.admitted`, `entry.refused`, `incident.recorded`,
-    /// `entry.withdrawn`, `entry.reinstated`, `entry.moved`,
-    /// `examination.closed` for a close on request that ended the attempt, or
-    /// a kind of the kernel's activity trail, such as `item_viewed`.
+    /// `entry.additional_time_set` for the additional time of a timed unit,
+    /// `entry.score_given` for a score from elsewhere, `entry.withdrawn`,
+    /// `entry.reinstated`, `entry.moved`, `attempt.termination_lifted`,
+    /// `examination.closed` for a close on request that ended the attempt, or a
+    /// kind of the kernel's activity trail, such as `item_viewed`.
     #[serde(rename = "type")]
     kind: String,
     /// Who: the identifier of a staff member or of a platform credential;
@@ -74,13 +81,33 @@ struct Happening {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     unit: Option<String>,
-    /// The seconds granted.
+    /// The seconds granted, or, for `entry.additional_time_set`, those that
+    /// the entry adds to the unit from then on, unless it adds none of its own.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     seconds: Option<u32>,
-    /// Why the attempt was suspended, if for a reason, or, for a resumption,
-    /// `break` where it ended a break, and `outage` at the end of an outage of
-    /// the kernel.
+    /// For `entry.additional_time_set`, the seconds that the entry added to
+    /// the unit until then, if any.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    former_seconds: Option<u32>,
+    /// The identifier of the test outcome that a score was given of.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    outcome: Option<String>,
+    /// That score, unless it says that the candidate has none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    score: Option<f64>,
+    /// The title, as it was then, of the examination from which the entry took
+    /// that score along, if from one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    taken_along_from: Option<String>,
+    /// Why the attempt was suspended, if for a reason, such as `break` for one
+    /// that its candidate took or that whoever resumed everyone gave back to
+    /// them, or, for a resumption, `break` where it ended a break, and
+    /// `outage` at the end of an outage of the kernel.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(value_type = Option<String>, required = false, nullable = false)]
     reason: Option<SuspensionReason>,
@@ -93,8 +120,8 @@ struct Happening {
     )]
     #[schema(required = false, nullable = false)]
     last_heard_at: Option<OffsetDateTime>,
-    /// Why the entry was withdrawn or reinstated, if the request said so, or
-    /// its attempt terminated.
+    /// Why the entry was withdrawn, reinstated, or given a score, if the
+    /// request said so, or its attempt terminated or that lifted.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     stated_reason: Option<String>,
@@ -120,12 +147,34 @@ impl Happening {
             number: None,
             unit: None,
             seconds: None,
+            former_seconds: None,
+            outcome: None,
+            score: None,
+            taken_along_from: None,
             reason: None,
             last_heard_at: None,
             stated_reason: None,
             incident: None,
             moved: None,
         }
+    }
+
+    /// Each unit to which `record`, of [`entries::SET_ADDITIONAL_TIME`], gave
+    /// other seconds.
+    fn of_additional_time(record: RecordedAudit) -> impl Iterator<Item = Self> {
+        let (at, actor) = (record.recorded_at, record.actor);
+        let of_units = json_pointer(&[entries::ADDITIONAL_SECONDS, ""]);
+        let seconds = |held: Option<Value>| held.and_then(|held| u32::deserialize(held).ok());
+        (record.changes.into_iter().flatten()).map(move |change| Self {
+            unit: change.field.strip_prefix(&of_units).map(str::to_owned),
+            seconds: seconds(change.after),
+            former_seconds: seconds(change.before),
+            ..Self::new(
+                at,
+                "entry.additional_time_set".to_owned(),
+                actor.to_string(),
+            )
+        })
     }
 
     /// `entry` of the trail of `attempt`, which a client of the kernel made
@@ -191,6 +240,35 @@ impl From<Withdrawal> for Happening {
     }
 }
 
+impl From<Lifting> for Happening {
+    fn from(lifting: Lifting) -> Self {
+        Self {
+            attempt: Some(lifting.attempt),
+            stated_reason: Some(lifting.reason),
+            ..Self::new(
+                lifting.lifted_at,
+                EventType::AttemptTerminationLifted.to_string(),
+                lifting.actor.to_string(),
+            )
+        }
+    }
+}
+
+impl From<Move> for Happening {
+    fn from(moved: Move) -> Self {
+        let happening = Self::new(
+            moved.moved_at,
+            "entry.moved".to_owned(),
+            moved.actor.to_string(),
+        );
+        Self {
+            attempt: moved.completed_attempt.clone(),
+            moved: Some(moved),
+            ..happening
+        }
+    }
+}
+
 /// The name the kernel's API gives `kind`.
 fn trail_kind(kind: TrailKind) -> String {
     serde_json::to_value(kind)
@@ -204,8 +282,8 @@ fn trail_kind(kind: TrailKind) -> String {
 pub(crate) struct EntryRecord {
     /// The entry.
     entry: EntryId,
-    /// The entry's number, drawn at random when its examination is
-    /// published, by which a page that names no candidate shows it.
+    /// The entry's number, by which a page that names no candidate shows it,
+    /// drawn at random with its first access code.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 1, maximum = 999_999)]
     entry_number: Option<i32>,
@@ -220,11 +298,13 @@ pub(crate) struct EntryRecord {
     tag = "invigilation",
     summary = "Retrieve the record of an entry",
     description = "What happened to the entry, in order of time, each with its time and its actor: the access codes \
-                   that made it wait, its admissions and refusals, its incidents, those of its room and of the whole examination, its withdrawals and \
-                   reinstatements, its move to another examination or from one, each with the reason, and the \
-                   entries of the kernel's activity trail of each of its attempts, in which an intervention names \
-                   who asked for it. The termination that completed the attempt of a move is left out, and that of \
-                   a close on request is `examination.closed`, with who closed the examination.",
+                   that made it wait, its admissions and refusals, each change of its additional time, each score from \
+                   elsewhere that it was given, its incidents, those of its room and of the whole \
+                   examination, its withdrawals and reinstatements, the lifting of a termination, its move to another \
+                   examination or from one, each with the reason, and the entries of the kernel's activity trail of \
+                   each of its attempts, in which an intervention names who asked for it. The termination that \
+                   completed the attempt of a move is left out, and that of a close on request is \
+                   `examination.closed`, with who closed the examination.",
     params(
         ("examination" = ExaminationId, Path, description = "The examination"),
         ("entry" = EntryId, Path, description = "The entry"),
@@ -252,8 +332,9 @@ pub(crate) async fn get(
         .filter(|held| held.examination == examination)
         .ok_or_else(|| no_entry(examination, entry))?;
     assignments::require_entry(&mut transaction, actor, &held).await?;
-    let entry_number = held.number;
     let admissions = records::list_admissions(&mut transaction, entry).await?;
+    let timed = list_additional_times(&mut transaction, entry).await?;
+    let scored = list_scores(&mut transaction, entry).await?;
     let mut incidents = incidents::list(
         &mut transaction,
         &IncidentQuery {
@@ -273,6 +354,7 @@ pub(crate) async fn get(
         .collect();
     let asked = interventions::list(&mut transaction, entry).await?;
     let withdrawn = withdrawals::list(&mut transaction, &[entry]).await?;
+    let lifted = liftings::list(&mut transaction, &[entry]).await?;
     let moved = moves::list_of_entry(&mut transaction, entry).await?;
     let closed_by = closing::load_asked(&mut transaction, examination)
         .await?
@@ -286,6 +368,8 @@ pub(crate) async fn get(
     let mut happenings: Vec<Happening> = admissions.into_iter().map(Happening::from).collect();
     happenings.extend(incidents.into_iter().map(Happening::from));
     happenings.extend(withdrawn.into_iter().map(Happening::from));
+    happenings.extend(lifted.into_iter().map(Happening::from));
+    happenings.extend(timed.into_iter().chain(scored));
     // The kernel's trail says "terminated" of an attempt a move completed,
     // which the move stands for (`specs/platform/entries` "Moving an entry
     // whose attempt is open").
@@ -295,19 +379,12 @@ pub(crate) async fn get(
         .map(|intervention| &intervention.attempt)
         .collect();
     let terminated = trail_kind(TrailKind::Terminated);
-    happenings.extend(moved.iter().map(|moved| Happening {
-        attempt: moved.completed_attempt.clone(),
-        moved: Some(moved.clone()),
-        ..Happening::new(
-            moved.moved_at,
-            "entry.moved".to_owned(),
-            moved.actor.to_string(),
-        )
-    }));
+    happenings.extend(moved.into_iter().map(Happening::from));
     if let Some(client) = client {
         let trails: Vec<Vec<Happening>> = stream::iter(attempts)
             .map(async |attempt| {
-                let trail = interventions::trail(&client, &attempt).await?;
+                let trail = if_held(interventions::trail(&client, &attempt).await)?;
+                let trail = trail.unwrap_or_default();
                 let told = of_attempt(&attempt, trail, &asked, closed_by);
                 Ok::<_, provatia_kernel_client::RequestError>(told)
             })
@@ -338,9 +415,56 @@ pub(crate) async fn get(
     happenings.sort_by_key(|happening| happening.occurred_at);
     Ok(Json(EntryRecord {
         entry,
-        entry_number,
+        entry_number: held.number,
         happenings,
     }))
+}
+
+/// Each unit of which the additional time of `entry` was changed.
+async fn list_additional_times(
+    transaction: &mut PgConnection,
+    entry: EntryId,
+) -> Result<Vec<Happening>, sqlx::Error> {
+    let query = AuditQuery {
+        action: Some(entries::SET_ADDITIONAL_TIME),
+        resource: Some(&entry.to_string()),
+        ..AuditQuery::default()
+    };
+    let changed = records::list(transaction, &query, None).await?;
+    Ok(changed
+        .into_iter()
+        .flat_map(Happening::of_additional_time)
+        .collect())
+}
+
+/// Each score from elsewhere that `entry` was given.
+async fn list_scores(
+    transaction: &mut PgConnection,
+    entry: EntryId,
+) -> Result<Vec<Happening>, sqlx::Error> {
+    type Given = (
+        OffsetDateTime,
+        String,
+        String,
+        Stored<QtiValue>,
+        Option<String>,
+        Option<String>,
+    );
+    let given: Vec<Given> = sqlx::query_as(
+        "SELECT given_at, given_by, outcome, value, reason, taken_along_from FROM entry_scores
+         WHERE entry_id = $1",
+    )
+    .bind(entry)
+    .fetch_all(transaction)
+    .await?;
+    let happening = |(at, by, outcome, value, stated_reason, from): Given| Happening {
+        outcome: Some(outcome),
+        score: value.number(),
+        taken_along_from: from,
+        stated_reason,
+        ..Happening::new(at, "entry.score_given".to_owned(), by)
+    };
+    Ok(given.into_iter().map(happening).collect())
 }
 
 /// The entries `trail` of the activity trail of `attempt`, each made for

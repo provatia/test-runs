@@ -29,6 +29,11 @@
           <qti-null/>
         </qti-pre-condition>
       </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="I5" href="item.xml">
+        <qti-pre-condition>
+          <qti-base-value base-type="boolean">true</qti-base-value>
+        </qti-pre-condition>
+      </qti-assessment-item-ref>
     </qti-assessment-section>
   </qti-test-part>
 </qti-assessment-test>

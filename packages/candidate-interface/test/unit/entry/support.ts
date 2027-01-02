@@ -36,11 +36,13 @@ export const CLOSED: CandidateEntry = {
 export const ASKING = {
   page: "entry",
   refusal: undefined,
-  isEntering: false,
 } as const;
 
-/** The entry page once the entry token has expired. */
-export const EXPIRED = { ...ASKING, refusal: { reason: "expired" } } as const;
+/** The entry page once the entry token is not known any more. */
+export const UNKNOWN_TOKEN = {
+  ...ASKING,
+  refusal: { reason: "unknownToken" },
+} as const;
 
 /** What an entry token reads that another browser's replaced. */
 export const REPLACED: EndedEntryToken = { ...REFUSED, ended: "replaced" };
@@ -52,7 +54,7 @@ export const MOVED_TO = {
 } as const;
 
 /** The entry page while an access code is checked. */
-export const CHECKING = { ...ASKING, isEntering: true };
+export const CHECKING = { ...ASKING, entering: "7K3M9QX2T4HW" };
 
 /** What the player takes an attempt with. */
 export const ACCESS: AttemptAccess = {
@@ -195,6 +197,9 @@ export function tab(entryToken?: string) {
       complete(way, change, allSaved),
     downloadReport: (number: string, printed: ReportDocumentRequest) =>
       downloadReport(way, number, printed),
+    press: () => {
+      way.hasActed = true;
+    },
     enter: (typed: string) => enter(way, typed),
     retake: () => retake(way),
     retry: () => retry(way),

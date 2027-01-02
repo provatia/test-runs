@@ -39,7 +39,7 @@ fn main() -> Result<(), DocumentError> {
 
 | Document | Type | Read from | Beside `to_xml`, it gives |
 |---|---|---|---|
-| Item | `AssessmentItem` | Text, tree | `view`, `describe`, `vendor_extensions`, `answer_scores`, `penalty`, `unmatched_keys`, `scores_nobody`, `rewrite_asset_references`, `catalog_cards`, `portable_custom_interactions` |
+| Item | `AssessmentItem` | Text, tree | `view`, `describe`, `vendor_extensions`, `answer_scores`, `penalty`, `unmatched_keys`, `options_missing_in`, `hidden_entries`, `changes_to`, `scores_nobody`, `rewrite_asset_references`, `explained_by`, `catalog_cards`, `portable_custom_interactions` |
 | Shared stimulus | `AssessmentStimulus` | Text, tree | `describe`, `rewrite_asset_references`, `catalog_cards` |
 | Test | `AssessmentTest` | Text; a tree with its section documents, and with the `DeclaredVariables` of its items | `describe`, `vendor_extensions`, `item_refs`, `section_refs`, `rubric_blocks_at` |
 | Section document | `AssessmentSection` | Text, tree | `describe`, `vendor_extensions`, `item_refs`, `section_refs` |
@@ -103,6 +103,8 @@ Where the XSD of the PNP profile, its information model, and the Best Practices 
 
 Inspection reads a checked model and runs none of it. `view` gives an item as one QTI role is to see it: the rubric blocks whose `view` names the role, and for the candidate no correct response, mapping, processing, outcome, template, or context declaration, or feedback. Of a view, `catalog_cards` gives the cards whose support a PNP document activates or offers and does not prohibit (INT-023, INT-025).
 
+What a wrong answer costs is said too often rather than too seldom. `penalty`, and the description of a test, say that one may take points where a lookup table gives the score, whatever the table holds, and where a question takes some that its test does not count. Two rules of a test it does not tell: one that sets the whole score to 0 for a wrong answer, and one that multiplies the score by an outcome that a wrong answer lowers to a share. Nor does it tell of an item that gives no answer points and whose rules for the others it cannot read.
+
 ```rust
 use provatia_qti::pnp::PnpDocument;
 use provatia_qti::{AssessmentItem, DocumentError, View};
@@ -158,9 +160,10 @@ The library resolves no file. `describe`, and reading a test with its documents,
 | `test`, `stimulus`, `content`, `interaction`, `catalog`, `companion`, `include` | Reading and the round trip of each construct, in documents written for one check |
 | `catalog_cards` | The catalog cards a PNP document selects, and the catalogs of an item, a rubric block, and the feedback of a test they are found in |
 | `vendor_extensions` | The custom interactions and custom operators of items, tests, and section documents, and the selections and orderings a vendor extends, each with its position |
-| `answer_scores` | What one answer gives the score of an item, from the worst to the best |
+| `answer_scores` | What one answer gives the score of an item, from the worst to the best, whether an item scores in part, and whether a wrong answer or none costs points |
 | `value_types` | The rejection of a rule whose expression gives no value its variable holds and of a comparison of values of two types, each with what to write, and the type of each expression |
 | `unmatched_keys` | The keys that no candidate can give and those of more answers than a candidate can give, the items that score nobody, and which items of `qti-examples`, the conformance fixtures, and `content/` are reported: nine examples, each a gap match whose key has more pairs than its interaction takes |
+| `hidden_entries` | The entries of a mapping that no answer reaches, and which items of `qti-examples`, the conformance fixtures, and `content/` have any: two examples, and the fixture of INT-159 |
 | `out_of_place` | That an element out of place is reported once, and nothing on its account |
 | `unsafe_markup` | The rejection of markup that would run script |
 | `element_ids` | The IDs of a document, and the references to them |

@@ -211,7 +211,7 @@ async fn an_intervention_says_of_each_entry_it_leaves_why_and_no_more() {
         assert!(!detail.contains(DETAIL), "{detail}");
         assert_eq!(
             answer,
-            json!({ "changed": 0, "not_changed": [refused(entry, reason, detail)] })
+            json!({ "changed": 0, "on_break": 0, "still_suspended": 0, "not_changed": [refused(entry, reason, detail)] })
         );
     }
 

@@ -17,13 +17,13 @@
 use std::collections::BTreeMap;
 
 use axum::extract::State;
-use provatia_api::{InvalidField, MergePatch, RequestError, json_pointer, member};
+use provatia_api::{InvalidField, MergePatch, RequestError, changed_members, json_pointer, member};
 use provatia_authoring::CohortScore;
 use provatia_kernel_client::{
     ANY_TAG, Client, Delivery, DeliveryId, DeliveryState, ProblemCode, UpdateDelivery,
     UpdateSafeExamBrowser,
 };
-use serde_json::Value;
+use serde_json::{Value, json};
 use sqlx::{PgConnection, PgPool};
 use thiserror::Error;
 use time::OffsetDateTime;
@@ -34,6 +34,7 @@ use super::context::{self, ContextError, values_patch_schema};
 use super::endpoints::{ExaminationView, closed, found, unknown, viewed};
 use super::held;
 use super::kernel_requests::{self, Asked, KernelRequest};
+use super::offered_test::scored_by;
 use super::part_schedule::{self, ScheduledPart};
 use super::practice::ReleaseNeeds;
 use super::rank::{self, UpdateRank};
@@ -54,6 +55,7 @@ use crate::api::change::{Access, Changed, authorize, change};
 use crate::api::kernel;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, Code, KernelProblems};
+use crate::cohort_scoring::ability_items::list_unfit;
 use crate::cohort_scoring::{self, settings as cohort_settings};
 use crate::content::deletion;
 use crate::content::test_templates::made_tests;
@@ -63,6 +65,7 @@ use crate::kernel::{Tenant, TenantError, if_held, unless_empty};
 use crate::marking::settings::{self, SettingsChange, SettingsError};
 use crate::queue::Kind;
 use crate::records::event_type::EventType;
+use crate::records::field_change::{self, FieldChange};
 use crate::records::{self, Actor, AuditRecord};
 use crate::results::ranks;
 use crate::safe_exam_browser;
@@ -80,11 +83,86 @@ fn context_values_schema() -> Object {
     )
 }
 
-/// The entity tag of `examination`, of what a change of it changes: of its
-/// rooms those it names, whoever is in them.
+/// The entity tag of `examination`, of its state, which decides what goes with
+/// it when it is deleted, and of what a change of it changes: of its rooms
+/// those it names, whoever is in them.
 pub(crate) fn entity_tag(examination: &Examination) -> EntityTag {
+    EntityTag::of_value(&(examination.state, changeable(examination)))
+}
+
+/// The members of `examination` that a change of it changes, by their names.
+fn changeable(examination: &Examination) -> BTreeMap<String, Value> {
     let named = ExaminationView::new(examination.clone(), BTreeMap::new());
-    EntityTag::of::<ExaminationChange>(&named)
+    changed_members::<ExaminationChange>(&named)
+}
+
+/// The fields of an examination whose values an audit record tells: the times,
+/// the numbers, and the choices. A text and a list are named alone.
+const TOLD: [&str; 30] = [
+    "admitted_by",
+    "attempt_limit",
+    "break_minutes",
+    "candidates_may_cancel",
+    "candidates_read",
+    "closes_at",
+    "device_check",
+    "end_waits_for_answers",
+    "ends_at",
+    "marker_comments_shown",
+    "marking/markers",
+    "marking/resolution",
+    "marking/tolerance",
+    "opens_at",
+    "part_schedule/closes_at",
+    "part_schedule/opens_at",
+    "rank/cut/multiple",
+    "rank/cut/places",
+    "rank/shown_to_candidates",
+    "results_released",
+    "rooms/closes_at",
+    "rooms/opens_at",
+    "safe_exam_browser",
+    "score_board",
+    "score_reports",
+    "solutions_shown",
+    "start_code_minutes",
+    "test",
+    "test_version",
+    "time_warning_minutes",
+];
+
+/// The audit record of the change of the examination `before` to `after`,
+/// which names `renamed`, the new names of its rooms, beside what differs.
+pub(super) fn audited(
+    before: &Examination,
+    after: &Examination,
+    renamed: Vec<FieldChange>,
+) -> AuditRecord {
+    let mut changes = renamed;
+    changes.extend(field_change::between(
+        &json!(changeable(before)),
+        &json!(changeable(after)),
+        &|name| TOLD.contains(&name),
+    ));
+    AuditRecord::new("examination.update", &after.id).naming(changes)
+}
+
+/// Renames the rooms that `asked` renames, and returns the audit record of the
+/// change it made of the examination `before` to `after`: of its rooms, all
+/// that it had and has, those that its entries alone state included.
+async fn audited_change(
+    transaction: &mut PgConnection,
+    (mut before, mut after): (Examination, Examination),
+    asked: &ExaminationChange,
+) -> Result<AuditRecord, sqlx::Error> {
+    let mut renamed = Vec::new();
+    if let Some(given) = &asked.rooms {
+        rooms::name_each(transaction, &mut before).await?;
+        rooms::rename(transaction, after.id, given).await?;
+        rooms::name_each(transaction, &mut after).await?;
+        renamed = rooms::take_names(&mut before.settings.rooms, given);
+    }
+    Ok(audited(&before, &after, renamed))
 }
 
 /// `examination`, as `transaction` holds it, with its entity tag.
@@ -201,7 +279,8 @@ pub(crate) struct ExaminationChange {
     #[schema(schema_with = context_values_schema)]
     pub(crate) context_values: Option<Value>,
     /// The cohort scores it states, each of a test outcome of its own, in the
-    /// place of those it stated, until the first release. The score from
+    /// place of those it stated, until the first release. Once an attempt of
+    /// it has started, they leave out no `target` of those. The score from
     /// elsewhere that an entry holds of a `target` they add is removed.
     #[schema(nullable = false)]
     pub(crate) cohort_scores: Option<Vec<CohortScore>>,
@@ -336,9 +415,9 @@ impl ExaminationSettings {
     ///
     /// # Errors
     ///
-    /// Refuses times that do not make a window, marking settings that do
-    /// not go together, values of context variables that are none, and a
-    /// rank at fault.
+    /// Refuses times that do not make a window, marking settings that do not go
+    /// together, values of context variables that are none, a rank at fault,
+    /// and access needs that make no document of offered supports.
     fn changed_by(&self, change: &ExaminationChange) -> Result<Self, ChangeError> {
         let (mut given, change) = (self.clone(), change.clone());
         set(&mut given.title, change.title);
@@ -496,15 +575,15 @@ async fn settle(tenant: &Tenant, request: &KernelRequest) -> Result<(), TenantEr
         let locked = super::lock(&mut transaction, request.examination).await?;
         let given = locked
             .filter(|locked| locked.end_changes == read.end_changes)
-            .and_then(|locked| locked.settings.changed_by(&change).ok());
-        let Some(given) = given else {
+            .and_then(|locked| Some((locked.settings.changed_by(&change).ok()?, locked)));
+        let Some((given, locked)) = given else {
             continue;
         };
         if let Some(changed) =
             record(&mut transaction, request.examination, &given, request.id).await?
         {
             let audited = (request.actor != Actor::AssessmentPlatform)
-                .then(|| AuditRecord::new("examination.update", &changed.id));
+                .then(|| audited(&locked, &changed, Vec::new()).asked_at(request.asked_at));
             records::write(
                 &mut transaction,
                 tenant.organization,
@@ -573,8 +652,8 @@ fn end(ends_at: Option<OffsetDateTime>) -> member::Change<OffsetDateTime> {
             ("ETag" = String, description = "The entity tag of what a change of the examination changes"),
         )),
         (status = 403, description = "the staff session or the platform credential lacks `examinations:write`; or, to release results `at_completion` where an invigilator admits, or where candidates read the solutions and `content:read` is lacking too, or to set `candidates_may_cancel` or `score_reports` to true, or `score_board`, `results:release`; or, to state cohort scores, `content:read`: `missing_scope`; or no assignment of the staff member covers every room, in an examination with rooms: `not_assigned`"),
-        (status = 409, description = "The change is none a published examination takes, as a schedule removed: `examination_published`; none a closed one takes, or of an end that has passed: `examination_closed`; of the schedule, after an attempt of it started: `attempt_started`; or of what candidates read, the rank, or the cohort scores, after the first release: `results_released`"),
-        (status = 422, description = "A member is unknown or invalid, the times changed make no window, or one that does not hold the hours of a room, named as `/rooms/0/closes_at`, a room renamed is none of the examination, named as `/rooms/0/renamed_from`, or takes the name of another, named as `/rooms/0/name`, a Browser Exam Key of a draft was listed before another configuration was downloaded, named as `/browser_exam_keys/0`, the marking settings changed do not go together, a value of a context variable is none or one the test does not take, as after a change of the test, named as `/context_values/COHRT`, the schedule of test parts is not one of each part of the test in its order, a part it does not hold named as `/part_schedule/0/test_part`, the test given is being deleted from the item bank, named as `/test`, or the kernel refuses the end, as one not in the future: `invalid_request`"),
+        (status = 409, description = "The change is none a published examination takes, as a schedule removed: `examination_published`; none a closed one takes, or of an end that has passed: `examination_closed`; of the schedule, or cohort scores without the target of one it states, after an attempt of it started: `attempt_started`; or of what candidates read, the rank, or the cohort scores, after the first release: `results_released`"),
+        (status = 422, description = "A member is unknown or invalid, the times changed make no window, or one that does not hold the hours of a room, named as `/rooms/0/closes_at`, a room renamed is none of the examination, named as `/rooms/0/renamed_from`, or takes the name of another, named as `/rooms/0/name`, a Browser Exam Key of a draft was listed before another configuration was downloaded, named as `/browser_exam_keys/0`, the marking settings changed do not go together, a value of a context variable is none or one the test does not take, as after a change of the test, named as `/context_values/COHRT`, the schedule of test parts is not one of each part of the test in its order, a part it does not hold named as `/part_schedule/0/test_part`, the test given is being deleted from the item bank, named as `/test`, the item bank lacks the version of it that a setting is checked against, named as `/test_version`, or the kernel refuses the end, as one not in the future: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"])),
@@ -658,11 +737,9 @@ pub(crate) async fn update(
                 }
                 Ok(match updated {
                     Some(updated) => {
-                        let mut records =
-                            vec![AuditRecord::new("examination.update", &examination)];
-                        if let Some(given) = &asked.rooms {
-                            records.extend(rooms::rename(transaction, examination, given).await?);
-                        }
+                        let change = (locked, updated.clone());
+                        let record = audited_change(transaction, change, &asked).await?;
+                        let mut records = vec![record];
                         let removed = scores_removed.iter();
                         records
                             .extend(removed.map(|entry| AuditRecord::new("outcome.remove", entry)));
@@ -887,6 +964,21 @@ async fn check_with_test(
     // has a score.
     if states_scores || test_changed && !given.cohort_scores.is_empty() {
         cohort_settings::check(state, organization, &given, states_scores).await?;
+    }
+    // The publication checks the questions of a draft.
+    if states_scores && let Some(delivery) = &read.delivery {
+        let client = kernel::client(state, organization).await?;
+        let delivery = client.get_delivery(delivery).await;
+        let replaced = delivery
+            .map_err(|error| kernel::failure(&error))?
+            .replacements;
+        let (test, version) = scored_by(&read);
+        let unfit = list_unfit(&client, &given.cohort_scores, (&test, version), &replaced).await;
+        let unfit = unfit.map_err(|error| kernel::failure(&error))?;
+        if !unfit.is_empty() {
+            let faults = cohort_settings::faults(unfit).collect();
+            return Err(RequestError::Invalid(faults).into());
+        }
     }
     held::check(state, organization, &given).await
 }
@@ -1161,5 +1253,68 @@ async fn permitted(
             ),
         ));
     }
+    refuse_taken_out(transaction, examination, &given.cohort_scores).await?;
     Ok(given)
+}
+
+/// Refuses `given` where they leave out the target of a cohort score that
+/// `examination` states and an attempt of it has started: a result may hold
+/// that score, and would await no other.
+async fn refuse_taken_out(
+    transaction: &mut PgConnection,
+    examination: &Examination,
+    given: &[CohortScore],
+) -> Result<(), ApiError> {
+    let taken_out = examination
+        .settings
+        .cohort_scores
+        .iter()
+        .find(|held| given.iter().all(|given| given.target != held.target));
+    if let Some(score) = taken_out
+        && entries::load_any_started(transaction, examination.id).await?
+    {
+        return Err(ApiError::new(
+            Code::AttemptStarted,
+            format!(
+                "an attempt of the examination {} has started, so the cohort score of {} is not \
+                 taken out",
+                examination.id, score.target
+            ),
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use std::collections::BTreeSet;
+
+    use utoipa::PartialSchema;
+    use utoipa::openapi::{RefOr, Schema};
+
+    #[test]
+    fn a_change_names_alone_only_what_is_a_text_or_a_list() {
+        let RefOr::T(Schema::Object(change)) = ExaminationChange::schema() else {
+            panic!("a change is an object");
+        };
+        let members: BTreeSet<&str> = change.properties.keys().map(String::as_str).collect();
+        let told: BTreeSet<&str> = (TOLD.iter())
+            .filter_map(|name| name.split('/').next())
+            .collect();
+
+        assert_eq!(told.difference(&members).next(), None);
+        assert_eq!(
+            members.difference(&told).copied().collect::<Vec<_>>(),
+            [
+                "browser_exam_keys",
+                "cohort_scores",
+                "context_values",
+                "offered_needs",
+                "offered_supports",
+                "title",
+            ]
+        );
+    }
 }

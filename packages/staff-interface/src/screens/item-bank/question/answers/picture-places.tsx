@@ -3,7 +3,6 @@
  * pointer, by the arrow keys, or by its position in percent, and each has a
  * name, by which a screen reader calls it.
  */
-import { useStableCallback } from "../../../../stable-callback.ts";
 import "../question.css";
 import "./picture-places.css";
 import { directionOf } from "@provatia/player-components/direction";
@@ -39,6 +38,7 @@ import {
   questionStrings,
   textEditorStrings,
 } from "../../../../locales/part-strings.ts";
+import { useStableCallback } from "../../../../stable-callback.ts";
 import type { Faults } from "../faults.ts";
 import { useAddressOf, useStoring } from "../files.tsx";
 import {

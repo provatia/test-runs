@@ -230,6 +230,7 @@ fn support_given(entry: &PnpEntry) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::access_needs::Need;
 
     /// A PNP document of `content`.
     fn pnp(content: &str) -> String {
@@ -285,6 +286,26 @@ mod tests {
              <prohibit-set><high-contrast/></prohibit-set>",
         );
         assert_eq!(contrast_and_text().added_to(Some(&own)), own);
+    }
+
+    /// platform/attempt-settings#Screen reader of a candidate offered reading aloud
+    #[test]
+    fn the_reading_type_a_candidate_has_holds_over_the_one_the_examination_offers() {
+        for (had, offered) in [
+            (Need::ScreenReader, Need::Spoken),
+            (Need::Spoken, Need::ScreenReader),
+        ] {
+            let own = AccessNeeds {
+                active: vec![SupportNeed::of(had)],
+                ..AccessNeeds::default()
+            }
+            .written_into(None)
+            .expect("a document that states a need");
+            let offered = OfferedSupports::offering(None, vec![SupportNeed::of(offered)])
+                .expect("a document that only offers")
+                .expect("a document that offers one");
+            assert_eq!(offered.added_to(Some(&own)), own);
+        }
     }
 
     #[test]

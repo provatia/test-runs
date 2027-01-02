@@ -520,6 +520,7 @@ async fn an_empty_picker_says_whether_there_is_nothing_or_nothing_matches() {
 }
 
 /// lti/deep-linking#Deep linking request of a learner
+/// lti/deep-linking#Deep linking request of an institution's student
 #[tokio::test]
 async fn a_learners_deep_linking_request_is_refused_and_shows_nothing_of_the_tenant() {
     let (kernel, requests) = kernel().await;
@@ -528,22 +529,24 @@ async fn a_learners_deep_linking_request_is_refused_and_shows_nothing_of_the_ten
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .len();
-    let request = DeepLinkingRequest {
-        user: "learner-1".to_owned(),
-        role: Role::Learner,
-        locale: None,
-        files_only: false,
-    };
-    let page = Browser::new()
-        .open(tool.platform.deep_linking_url(&request))
-        .await
-        .expect("a page");
-    assert_eq!(page.status, StatusCode::FORBIDDEN, "{}", page.body);
-    assert!(
-        page.body.contains("A learner cannot link an assessment."),
-        "{}",
-        page.body
-    );
+    for role in [Role::Learner, Role::InstitutionLearner] {
+        let request = DeepLinkingRequest {
+            user: "learner-1".to_owned(),
+            role,
+            locale: None,
+            files_only: false,
+        };
+        let page = Browser::new()
+            .open(tool.platform.deep_linking_url(&request))
+            .await
+            .expect("a page");
+        assert_eq!(page.status, StatusCode::FORBIDDEN, "{role:?} {}", page.body);
+        assert!(
+            page.body.contains("A learner cannot link an assessment."),
+            "{role:?} {}",
+            page.body
+        );
+    }
     let requested = requests.lock().unwrap_or_else(PoisonError::into_inner)[before..].to_vec();
     assert_eq!(requested, Vec::<String>::new());
 }

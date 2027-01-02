@@ -10,11 +10,13 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::batches;
+use super::presented::presented;
 use super::reading::{PackagedDocument, Reached, ReadPackage, StoredText};
 use crate::api::blocking;
 use crate::api::problem::ApiError;
 use crate::content::assets::{self, NewAsset};
 use crate::content::pins::{self, PinnedItem, Pins};
+use crate::content::presented::Presented;
 use crate::content::roots::PathHolder;
 use crate::content::versions::{self, NewObject, NewVersion, NumberedVersion};
 use crate::content::{Location, modules, roots, section_files, test_content, topics};
@@ -37,6 +39,9 @@ type Stored<'p> = (
     &'p BTreeMap<PackagePath, (Uuid, i32)>,
     &'p BTreeSet<&'p PackagePath>,
 );
+
+/// A document of a package, and what it presents.
+type Presenting<'p> = (&'p PackagedDocument, Presented);
 
 /// The storing of a package in a new root.
 pub(super) struct Storing {
@@ -67,7 +72,8 @@ impl Storing {
             assets::insert(transaction, tenant, root, batch).await?;
         }
         let next = self.number_documents(transaction, &read.documents).await?;
-        let unchanged = self.unchanged(transaction, read, &next).await?;
+        let presented = presented(read, &next);
+        let unchanged = self.unchanged(transaction, read, &next, &presented).await?;
         let versions = next.into_iter().enumerate().map(|(place, (id, next))| {
             let unchanged = unchanged.get(&place).copied();
             (id, unchanged.unwrap_or(next))
@@ -92,9 +98,8 @@ impl Storing {
         for batch in statements(&holders, |(path, _)| path.len()) {
             roots::insert_paths(transaction, tenant, root, batch).await?;
         }
-        let new: Vec<(&PackagedDocument, (Uuid, i32))> = read
-            .documents
-            .iter()
+        let documents = read.documents.iter().zip(presented);
+        let new: Vec<(Presenting<'_>, (Uuid, i32))> = documents
             .zip(versions.iter().copied())
             .enumerate()
             .filter(|(place, _)| !unchanged.contains_key(place))
@@ -102,7 +107,8 @@ impl Storing {
             .collect();
         self.store_versions(transaction, &read.package, &new)
             .await?;
-        let new: BTreeSet<&PackagePath> = new.iter().map(|(document, _)| &document.path).collect();
+        let new = new.iter().map(|((document, _), _)| &document.path);
+        let new: BTreeSet<&PackagePath> = new.collect();
         let topics: Vec<(Uuid, &str)> = read
             .documents
             .iter()
@@ -154,41 +160,44 @@ impl Storing {
         Ok(versions.into_values().collect())
     }
 
-    /// Stores each of `documents`, of `package`, as the version of the content
-    /// object beside it.
+    /// Stores each of `documents`, of `package`, with what it presents, as the
+    /// version of the content object beside it.
     async fn store_versions(
         &self,
         transaction: &mut Transaction,
         package: &Package,
-        documents: &[(&PackagedDocument, (Uuid, i32))],
+        documents: &[(Presenting<'_>, (Uuid, i32))],
     ) -> Result<(), ApiError> {
-        let size = |(document, _): &(&PackagedDocument, (Uuid, i32))| {
+        let size = |((document, _), _): &(Presenting<'_>, (Uuid, i32))| {
             let text = document.path.as_str().len() + document.text.length();
             ROW_BYTES + u64::try_from(text).unwrap_or(u64::MAX - ROW_BYTES)
         };
         for batch in batches(documents, MAX_STATEMENT_BYTES, size) {
-            let texts = batch.iter().map(|(document, _)| document.text.clone());
+            let texts = batch.iter().map(|((document, _), _)| document.text.clone());
             let texts = stored_texts(texts.collect()).await?;
             let stored: Vec<NumberedVersion<'_>> = batch
                 .iter()
                 .zip(&texts)
-                .map(|((document, (id, version)), text)| NumberedVersion {
-                    id: *id,
-                    version: *version,
-                    path: document.path.as_str(),
-                    new: NewVersion {
-                        title: &document.title,
-                        item: document.item.clone(),
-                        scorers: document.scorers.clone(),
-                        document: text,
-                        measure: document.measure,
-                        references: references(package, &document.path)
-                            .into_iter()
-                            .map(|path| path.as_str().to_owned())
-                            .collect(),
-                        imported: true,
+                .map(
+                    |(((document, presented), (id, version)), text)| NumberedVersion {
+                        id: *id,
+                        version: *version,
+                        path: document.path.as_str(),
+                        new: NewVersion {
+                            title: &document.title,
+                            item: document.item.clone(),
+                            scorers: document.scorers.clone(),
+                            document: text,
+                            presented: presented.clone(),
+                            measure: document.measure,
+                            references: references(package, &document.path)
+                                .into_iter()
+                                .map(|path| path.as_str().to_owned())
+                                .collect(),
+                            imported: true,
+                        },
                     },
-                })
+                )
                 .collect();
             versions::insert_versions(transaction, self.tenant, self.root, &stored).await?;
         }

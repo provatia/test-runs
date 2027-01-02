@@ -1,6 +1,6 @@
 import type { SupportStrings } from "./locale.js";
 
-/** The names of the supports, in English. */
+/** The names of the supports, and the words of their cards, in English. */
 export const ENGLISH_SUPPORTS: SupportStrings = {
   "high-contrast": "High contrast",
   "layout-single-column": "Single column",
@@ -21,6 +21,13 @@ export const ENGLISH_SUPPORTS: SupportStrings = {
   tactile: "Tactile guidance",
   transcript: "Transcripts",
   spoken: "Read-aloud",
+  "screen-reader": "Start recordings myself",
   "spell-checker-on-screen": "Spell checking",
   "note-taking-on-screen": "Notes",
+  cards: {
+    download: (file) => `Download ${file}`,
+    downloadFailed: (file) =>
+      `The file “${file}” could not be downloaded. Try again.`,
+    glossary: (term) => ["Definition of ", term],
+  },
 };

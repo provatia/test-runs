@@ -5,22 +5,37 @@
 import type {
   ExaminationInFull,
   ObservationCounts,
+  ObservedEntry,
 } from "@provatia/platform-client";
 import type { ComponentProps, ReactNode } from "react";
 
+import { useEvery } from "../../api/lists.ts";
 import { useLoaded } from "../../api/loading.ts";
 import type { Operation } from "../../api/operation.ts";
 import { ConfirmedButton } from "../../forms/confirmed-button.tsx";
 import { examinationsStrings } from "../../locales/part-strings.ts";
 import { ActionLink } from "../../navigation/routing.tsx";
-import { OBSERVED_AFTER_MILLISECONDS } from "./invigilation/observation.ts";
-import { comingLater } from "./rooms/rooms.ts";
+import {
+  OBSERVED_AFTER_MILLISECONDS,
+  standingPath,
+} from "./invigilation/observation.ts";
+import { Unsaved } from "./invigilation/unsaved.tsx";
+import { comingLater, isInstant } from "./rooms/rooms.ts";
 
-/** How many candidates of the examination `id` stand each way, followed. */
-function useCounts(id: string): ObservationCounts | undefined {
+/** What is asked for beside the page, and followed. */
+const FOLLOWED = {
+  isAside: true,
+  followedAfter: OBSERVED_AFTER_MILLISECONDS,
+} as const;
+
+/**
+ * How many candidates of the examination `id` stand each way, followed; none
+ * while it is `undefined`.
+ */
+function useCounts(id: string | undefined): ObservationCounts | undefined {
   return useLoaded<ObservationCounts>(
-    `/v1/examinations/${id}/observation/counts`,
-    { isAside: true, followedAfter: OBSERVED_AFTER_MILLISECONDS },
+    id === undefined ? id : `/v1/examinations/${id}/observation/counts`,
+    FOLLOWED,
   ).value;
 }
 
@@ -38,7 +53,8 @@ function openIn(counts: ObservationCounts): number {
 
 /**
  * What the close of `examination` does, to how many at this moment: whoever
- * has the test open, and whoever may still start it, now or later.
+ * has the test open, whoever may still start it, now or later, and whoever may
+ * still cancel their result.
  */
 function CloseConsequences({
   examination,
@@ -47,6 +63,18 @@ function CloseConsequences({
 }): ReactNode {
   const words = examinationsStrings.useStrings().examinations;
   const counts = useCounts(examination.id);
+  const cutOff = useEvery<ObservedEntry>(
+    counts === undefined || counts.cut_off === 0
+      ? undefined
+      : standingPath(examination.id, "cut_off", undefined),
+    FOLLOWED,
+  );
+  const paused = useEvery<ObservedEntry>(
+    counts === undefined || counts.suspended === 0
+      ? undefined
+      : standingPath(examination.id, "suspended", undefined),
+    FOLLOWED,
+  );
   const starting =
     counts === undefined
       ? 0
@@ -56,14 +84,54 @@ function CloseConsequences({
         counts.not_started +
         counts.may_start_again +
         comingLater(examination);
+  const choosing = counts?.may_cancel_result ?? 0;
   return (
     <>
       <p role="status">
         {words.closeEnds(counts && openIn(counts))}
         {starting === 0 ? null : ` ${words.closeKeepsOut(starting)}`}
+        {choosing === 0 ? null : ` ${words.closeKeepsResults(choosing)}`}
       </p>
+      <Unsaved
+        entries={[cutOff, paused].flatMap(({ isRead, entries }) =>
+          isRead ? entries : [],
+        )}
+      />
       <p>{words.closeConsequences}</p>
     </>
+  );
+}
+
+/**
+ * What `examination` loses its candidates once nobody starts after `closesAt`,
+ * entered in place of a later time that they were told: a further attempt, and
+ * with the close the choice to cancel their result.
+ */
+export function EarlierEnd({
+  examination: { id, state, closes_at: told },
+  closesAt,
+}: {
+  readonly examination: ExaminationInFull;
+  readonly closesAt: string;
+}): ReactNode {
+  const words = examinationsStrings.useStrings().examinations;
+  const isEarlier =
+    state === "published" &&
+    isInstant(closesAt) &&
+    Date.parse(closesAt) < Date.parse(told);
+  const counts = useCounts(isEarlier ? id : undefined);
+  const again = counts?.may_start_again ?? 0;
+  const choosing = counts?.may_cancel_result ?? 0;
+  return (
+    <p role="status">
+      {isEarlier && again + choosing > 0
+        ? [
+            ...(again === 0 ? [] : [words.endKeepsOut(again)]),
+            ...(choosing === 0 ? [] : [words.closeKeepsResults(choosing)]),
+            words.tellEarlierEnd,
+          ].join(" ")
+        : null}
+    </p>
   );
 }
 

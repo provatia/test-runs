@@ -12,7 +12,7 @@ import { valueList } from "../../page/value-list.ts";
 import { boardOf, type ViewOf } from "../views.ts";
 import type { PlayerLocale } from "./player-pages.ts";
 import { boardAddress, type ResultActions, resultsOf } from "./results.ts";
-import { aboutTime, allowed } from "./told.ts";
+import { aboutTime, allowed, awaitedBy, toldOffline } from "./told.ts";
 
 /** The styles of the link to the score board in what the page says. */
 export const BEFORE_START_STYLES = css`
@@ -89,12 +89,12 @@ export function waitingPage(
     locale,
     [
       waiting.heading(entry.name),
-      entry.attempt_open ? waiting.resumes : waiting.explanation,
+      awaitedBy(entry, locale.strings),
       waiting.identity(entry.name, entry.reference),
     ],
     view,
     actions,
-    view.isOffline ? waiting.offline : undefined,
+    view.isOffline ? toldOffline(entry, locale) : undefined,
   );
 }
 
@@ -196,7 +196,7 @@ export function startPage(
     ],
     view,
     actions,
-    isOffline ? waiting.offline : undefined,
+    isOffline ? toldOffline(entry, locale) : undefined,
     entry.device_check === "none"
       ? action
       : html`<provatia-device-check

@@ -145,17 +145,57 @@ pub(crate) async fn export(
 /// How the answers to an item are written.
 struct Names {
     /// Each response the item asks for, in the order of its text, with its
-    /// options; none of an item whose document is too long to be read.
+    /// options.
     responses: Vec<(String, Options)>,
     /// Whether every candidate saw the same options in one order, so that a
     /// label names one of them.
     in_one_order: bool,
 }
 
-/// What the options of a response are called, and the places that an answer
-/// puts them in, each with where it stands among them, by its identifier;
-/// none of a response that offers no options.
-type Options = HashMap<String, (usize, String)>;
+/// The options of a response, and the places that an answer puts them in, by
+/// their identifiers; none of a response that offers no options.
+type Options = HashMap<String, Named>;
+
+/// What an option, or a place, is called.
+struct Named {
+    /// Where it stands among the others.
+    place: usize,
+    /// The label or the number before it, where every candidate saw the same.
+    label: Option<String>,
+    /// Its first words, or its name.
+    words: String,
+}
+
+/// How a value of one response names its options: by the label that `seen`,
+/// those of the version delivered, give, and otherwise by the words that
+/// `worded` give.
+#[derive(Clone, Copy)]
+struct Naming<'a> {
+    seen: &'a Options,
+    worded: &'a Options,
+}
+
+impl<'a> Naming<'a> {
+    /// The place and the name of the option `id`.
+    fn of(self, id: &str) -> Option<(usize, &'a str)> {
+        let label = self.seen.get(id).and_then(|option| {
+            let label = option.label.as_deref()?;
+            Some((option.place, label))
+        });
+        label.or_else(|| {
+            let option = self.worded.get(id)?;
+            Some((option.place, option.words.as_str()))
+        })
+    }
+}
+
+impl Names {
+    /// The options of the response `response`.
+    fn options_of(&self, response: &str) -> Option<&Options> {
+        let mut responses = self.responses.iter();
+        responses.find_map(|(asked, options)| (asked == response).then_some(options))
+    }
+}
 
 /// The names of each item version.
 type NamesOfVersions = HashMap<(kernel_client::ItemId, u32), Names>;
@@ -203,13 +243,13 @@ impl Written {
 
     /// The row of `item`, which `answered` was given.
     fn row(&self, answered: &AnsweredAttempt, item: &ItemOfResult) -> Option<[String; 16]> {
-        let names = self.names.get(&(item.item.clone(), item.version));
-        let shown = |labels: &Option<Vec<String>>, values: &Option<_>| {
-            names.map_or_default(|names| match (labels, values) {
-                // The version that scored may have them in another order than
-                // the one the candidate was given.
-                (Some(labels), _) if names.in_one_order => text(&labels.join(", ")),
-                (_, Some(values)) => shown_all(values, names),
+        let of_version = |version| self.names.get(&(item.item.clone(), version));
+        let delivered = of_version(item.delivered_version);
+        let shown = |version, labels: &Option<Vec<String>>, values: &Option<_>| {
+            let names = delivered.zip(of_version(version));
+            names.map_or_default(|(delivered, worded)| match (labels, values) {
+                (Some(labels), _) if delivered.in_one_order => text(&labels.join(", ")),
+                (_, Some(values)) => shown_all(values, delivered, worded),
                 (_, None) => String::new(),
             })
         };
@@ -226,8 +266,8 @@ impl Written {
             item.version.to_string(),
             item.opened.to_string(),
             item.annulled.to_string(),
-            shown(&item.chosen_labels, &item.responses),
-            shown(&item.correct_labels, &item.correct_responses),
+            shown(item.delivered_version, &item.chosen_labels, &item.responses),
+            shown(item.version, &item.correct_labels, &item.correct_responses),
             item.correct.map_or_default(|correct| correct.to_string()),
             written(item.points()),
             written(item.maximum),
@@ -235,14 +275,18 @@ impl Written {
     }
 }
 
-/// Reads into `names` those of each version of `items` not met before.
+/// Reads into `names` those of each version that `items` were delivered in, or
+/// that scored them, not met before.
 async fn read_names(
     client: &Client,
     names: &mut NamesOfVersions,
     items: impl Iterator<Item = &ItemOfResult>,
 ) -> Result<(), ApiError> {
     let mut unread: Vec<(kernel_client::ItemId, u32)> = items
-        .map(|item| (item.item.clone(), item.version))
+        .flat_map(|item| {
+            let versions = [item.delivered_version, item.version];
+            versions.map(|version| (item.item.clone(), version))
+        })
         .filter(|version| !names.contains_key(version))
         .collect();
     unread.sort();
@@ -250,11 +294,7 @@ async fn read_names(
     let read: Vec<_> = stream::iter(unread)
         .map(async |(item, version)| {
             let document = client.read_content_version(&item, version).await?;
-            let document = document.unwrap_or_default();
-            Ok((
-                (item, version),
-                names_in(&String::from_utf8_lossy(&document)),
-            ))
+            Ok(((item, version), names_in(&document)))
         })
         .buffer_unordered(REQUESTS_AT_ONCE)
         .try_collect()
@@ -265,7 +305,9 @@ async fn read_names(
 }
 
 /// Gives each of `items` that asks to choose, and whose options have no
-/// labels, the names of its options in the place of labels.
+/// labels, the names of its options in the place of labels: of those chosen
+/// as the candidate read them, of the right ones as the version that scored it
+/// has them.
 pub(super) async fn name_choices(
     client: &Client,
     items: &mut [ItemOfResult],
@@ -279,19 +321,26 @@ pub(super) async fn name_choices(
         .collect();
     read_names(client, &mut names, unnamed.iter().map(|item| &**item)).await?;
     for item in &mut unnamed {
-        let names = names.get(&(item.item.clone(), item.version));
+        let of_version = |version| names.get(&(item.item.clone(), version));
+        let names = of_version(item.delivered_version).zip(of_version(item.version));
         // Those of several responses are not told apart in one list.
-        let Some([(response, options)]) = names.map(|names| names.responses.as_slice()) else {
+        let Some(([(response, seen)], scored)) =
+            names.map(|(delivered, scored)| (delivered.responses.as_slice(), scored))
+        else {
             continue;
         };
-        if options.is_empty() {
+        let Some(scored) = scored.options_of(response) else {
+            continue;
+        };
+        if seen.is_empty() || scored.is_empty() {
             continue;
         }
-        let labels = |values: &Option<BTreeMap<String, Value>>| {
-            Some(shown_each(values.as_ref()?.get(response)?, options))
+        let labels = |values: &Option<BTreeMap<String, Value>>, worded| {
+            let value = values.as_ref()?.get(response)?;
+            Some(shown_each(value, Naming { seen, worded }))
         };
-        item.chosen_labels = labels(&item.responses);
-        item.correct_labels = labels(&item.correct_responses);
+        item.chosen_labels = labels(&item.responses, seen);
+        item.correct_labels = labels(&item.correct_responses, scored);
     }
     Ok(())
 }
@@ -349,7 +398,7 @@ fn options_of(
 ) -> Options {
     let labels = asked.look.labels.filter(|_| in_one_order);
     let words = asked.text.marks();
-    let named: Vec<(&str, String)> = match answers {
+    let named: Vec<(&str, Option<String>, String)> = match answers {
         Answers::OneAnswer(one) => called(one.options.iter().map(|scored| &scored.option), labels),
         Answers::SeveralAnswers(several) => called(&several.options, labels),
         Answers::Statements(asked) => {
@@ -372,15 +421,15 @@ fn options_of(
             Filled::Typed { .. } => Vec::new(),
         },
         Answers::Words(_) => (words.iter())
-            .filter_map(|word| Some((word.id, word.title()?)))
+            .filter_map(|word| Some((word.id, None, word.title()?)))
             .collect(),
         Answers::Places(asked) => (asked.places.iter())
-            .map(|place| (place.id.as_str(), place.name.clone()))
+            .map(|place| (place.id.as_str(), None, place.name.clone()))
             .collect(),
         Answers::Labels(asked) => {
             let places = asked.places.iter().map(|labelled| &labelled.place);
             let mut named: Vec<_> = places
-                .map(|place| (place.id.as_str(), place.name.clone()))
+                .map(|place| (place.id.as_str(), None, place.name.clone()))
                 .collect();
             named.extend(called(asked.bank.iter().map(|word| &word.word), None));
             named
@@ -394,15 +443,27 @@ fn options_of(
     };
     let named = named.into_iter().enumerate();
     named
-        .map(|(place, (id, name))| (id.to_owned(), (place, name)))
+        .map(|(place, (id, label, words))| {
+            let named = Named {
+                place,
+                label,
+                words,
+            };
+            (id.to_owned(), named)
+        })
         .collect()
 }
 
-/// Each of `ids` with its number.
-fn numbered<'a>(ids: impl Iterator<Item = &'a Identifier>) -> Vec<(&'a str, String)> {
+/// Each of `ids` with its number, which a candidate sees before it.
+fn numbered<'a>(
+    ids: impl Iterator<Item = &'a Identifier>,
+) -> Vec<(&'a str, Option<String>, String)> {
     (1..)
         .zip(ids)
-        .map(|(number, id): (usize, _)| (id.as_str(), number.to_string()))
+        .map(|(number, id): (usize, _)| {
+            let number = number.to_string();
+            (id.as_str(), Some(number.clone()), number)
+        })
         .collect()
 }
 
@@ -418,40 +479,49 @@ fn asks_for(part: &Part, response: &Identifier) -> bool {
 }
 
 /// Each of `options` by its identifier, with the one of `labels` that stands
-/// before it, or else its first words; and with its number where another
-/// begins with the same.
+/// before it, and its first words, with its number where another begins with
+/// the same.
 fn called<'a>(
     options: impl IntoIterator<Item = &'a AnswerOption>,
     labels: Option<OptionLabels>,
-) -> Vec<(&'a str, String)> {
-    let mut called: Vec<(&str, String)> = (options.into_iter().enumerate())
+) -> Vec<(&'a str, Option<String>, String)> {
+    let mut called: Vec<(&str, Option<String>, String)> = (options.into_iter().enumerate())
         .map(|(place, option)| {
             let id = option.id.as_str();
             let label = labels.and_then(|labels| labels.label(place));
-            let name = label.or_else(|| option.text.title());
-            (id, name.unwrap_or_else(|| id.to_owned()))
+            (
+                id,
+                label,
+                option.text.title().unwrap_or_else(|| id.to_owned()),
+            )
         })
         .collect();
-    let names: Vec<String> = called.iter().map(|(_, name)| name.clone()).collect();
-    for (place, (_, name)) in called.iter_mut().enumerate() {
-        if names.iter().filter(|other| *other == name).count() > 1 {
-            *name = format!("{name} ({})", place + 1);
+    let begun: Vec<String> = called.iter().map(|(.., words)| words.clone()).collect();
+    for (place, (.., words)) in called.iter_mut().enumerate() {
+        if begun.iter().filter(|other| *other == words).count() > 1 {
+            *words = format!("{words} ({})", place + 1);
         }
     }
     called
 }
 
 /// The values of the variables `values` as a cell holds them, in the order
-/// that `names` gives, each option as it calls it.
-fn shown_all(values: &BTreeMap<String, Value>, names: &Names) -> String {
-    let each: Vec<String> = if names.responses.is_empty() {
-        let none = Options::new();
-        values.values().map(|value| shown(value, &none)).collect()
+/// that `delivered`, the names of the version delivered, gives, each option
+/// by the label that it has there, or else by the words that `worded` gives.
+fn shown_all(values: &BTreeMap<String, Value>, delivered: &Names, worded: &Names) -> String {
+    let none = Options::new();
+    let each: Vec<String> = if delivered.responses.is_empty() {
+        let naming = Naming {
+            seen: &none,
+            worded: &none,
+        };
+        values.values().map(|value| shown(value, naming)).collect()
     } else {
-        (names.responses.iter())
-            .map(|(response, options)| {
+        (delivered.responses.iter())
+            .map(|(response, seen)| {
+                let worded = worded.options_of(response).unwrap_or(&none);
                 let value = values.get(response);
-                value.map_or_default(|value| shown(value, options))
+                value.map_or_default(|value| shown(value, Naming { seen, worded }))
             })
             .collect()
     };
@@ -462,14 +532,14 @@ fn shown_all(values: &BTreeMap<String, Value>, names: &Names) -> String {
 }
 
 /// `value`, in the JSON binding of QTI values, as a person reads it.
-fn shown(value: &Value, options: &Options) -> String {
-    shown_each(value, options).join(", ")
+fn shown(value: &Value, naming: Naming<'_>) -> String {
+    shown_each(value, naming).join(", ")
 }
 
-/// Each single value of `value`, in the order of `options`.
-fn shown_each(value: &Value, options: &Options) -> Vec<String> {
+/// Each single value of `value`, in the order that `naming` gives.
+fn shown_each(value: &Value, naming: Naming<'_>) -> Vec<String> {
     let mut singles: Vec<(Vec<usize>, String)> = (singles(value).into_iter())
-        .map(|single| single_shown(single, options))
+        .map(|single| single_shown(single, naming))
         .collect();
     // Whoever chose the same options gave the same answer.
     singles.sort_by(|(place, _), (other, _)| place.cmp(other));
@@ -497,20 +567,20 @@ fn singles(value: &Value) -> Vec<&Value> {
     typed("base").chain(listed).chain(recorded).collect()
 }
 
-/// The single value `single`, after where it stands among `options`: a file by
+/// The single value `single`, after the place that `naming` gives: a file by
 /// its name, a pair by its two options in their order, and a point by its two
 /// numbers.
-fn single_shown(single: &Value, options: &Options) -> (Vec<usize>, String) {
+fn single_shown(single: &Value, naming: Naming<'_>) -> (Vec<usize>, String) {
     let beside = |shown: String| (vec![usize::MAX], shown);
     match single {
-        Value::String(text) => match options.get(text) {
-            Some((place, name)) => (vec![*place], name.clone()),
+        Value::String(text) => match naming.of(text) {
+            Some((place, name)) => (vec![place], name.to_owned()),
             None => beside(text.clone()),
         },
         Value::Array(parts) => {
             let mut parts: Vec<(Vec<usize>, String)> = parts
                 .iter()
-                .map(|part| single_shown(part, options))
+                .map(|part| single_shown(part, naming))
                 .collect();
             parts.sort_by(|(place, _), (other, _)| place.cmp(other));
             let (places, shown): (Vec<_>, Vec<_>) = parts.into_iter().unzip();
@@ -528,14 +598,35 @@ fn single_shown(single: &Value, options: &Options) -> (Vec<usize>, String) {
 mod tests {
     use super::*;
 
+    /// The options that `named` gives by their identifiers and their words.
+    fn options<'a>(named: impl IntoIterator<Item = (&'a str, &'a str)>) -> Options {
+        let named = named.into_iter().enumerate();
+        named
+            .map(|(place, (id, words))| {
+                let named = Named {
+                    place,
+                    label: None,
+                    words: words.to_owned(),
+                };
+                (id.to_owned(), named)
+            })
+            .collect()
+    }
+
+    /// `value` as a person reads it who saw `options`.
+    fn written(value: &Value, options: &Options) -> String {
+        let naming = Naming {
+            seen: options,
+            worded: options,
+        };
+        shown(value, naming)
+    }
+
     #[test]
     fn an_answer_is_written_as_a_person_reads_it() {
-        let options = [("S1", "1"), ("S2", "2"), ("ChoiceA", "A"), ("ChoiceC", "C")];
-        let options: Options = (options.into_iter().enumerate())
-            .map(|(place, (id, name))| (id.to_owned(), (place, name.to_owned())))
-            .collect();
+        let options = options([("S1", "1"), ("S2", "2"), ("ChoiceA", "A"), ("ChoiceC", "C")]);
         let none = Options::new();
-        for (value, options, written) in [
+        for (value, options, expected) in [
             (
                 json!({ "base": { "identifier": "ChoiceC" } }),
                 &options,
@@ -575,19 +666,19 @@ mod tests {
             ),
             (json!({ "base": null }), &none, ""),
         ] {
-            assert_eq!(shown(&value, options), written, "{value}");
+            assert_eq!(written(&value, options), expected, "{value}");
         }
     }
 
     #[test]
     fn statements_are_written_in_the_order_of_their_numbers() {
-        let statements = (1..=10).map(|place| (format!("S{place}"), (place, place.to_string())));
-        let options: Options = statements
-            .chain([("T".to_owned(), (11, "True".to_owned()))])
-            .collect();
+        let numbers = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"];
+        let ids = numbers.map(|number| format!("S{number}"));
+        let statements = ids.iter().map(String::as_str).zip(numbers);
+        let options = options(statements.chain([("T", "True")]));
         let pairs = json!([["S10", "T"], ["S2", "T"], ["S1", "T"]]);
         assert_eq!(
-            shown(&json!({ "list": { "directedPair": pairs } }), &options),
+            written(&json!({ "list": { "directedPair": pairs } }), &options),
             "1 True, 2 True, 10 True"
         );
     }
@@ -627,7 +718,7 @@ mod tests {
                     .zip(values)
                     .collect();
             values.insert("PLAYS".to_owned(), json!({ "base": { "integer": 2 } }));
-            shown_all(&values, &names)
+            shown_all(&values, &names, &names)
         };
         let typed = |text: &str| json!({ "base": { "string": text } });
         let none = || json!({ "base": null });
@@ -687,7 +778,7 @@ mod tests {
         );
         let shown = |id: &str| {
             let answered = json!({ "base": { "identifier": id } });
-            shown_all(&[("RESPONSE".to_owned(), answered)].into(), &names)
+            shown_all(&[("RESPONSE".to_owned(), answered)].into(), &names, &names)
         };
         let begins = "word ".repeat(20);
         let begins = begins.trim_end();
@@ -699,5 +790,49 @@ mod tests {
                 format!("{begins} (3)")
             ]
         );
+    }
+
+    #[test]
+    fn a_right_option_has_the_label_seen_or_the_words_of_the_version_that_scored() {
+        let version = |attributes: &str, options: [(&str, &str); 2]| {
+            let options = options.map(|(id, text)| {
+                format!(r#"<qti-simple-choice identifier="{id}">{text}</qti-simple-choice>"#)
+            });
+            names(
+                "",
+                &format!(
+                    r#"<qti-choice-interaction response-identifier="RESPONSE" max-choices="1" {attributes}><qti-prompt>Which?</qti-prompt>{}</qti-choice-interaction>"#,
+                    options.concat()
+                ),
+            )
+        };
+        let labelled = r#"class="qti-labels-upper-alpha""#;
+        let shuffled = r#"class="qti-labels-upper-alpha" shuffle="true""#;
+        let seen = [("A", "Venus"), ("B", "Mercury")];
+        let corrected = [("B", "Mars"), ("A", "Venus")];
+        for (delivered, scored, expected) in [
+            (labelled, labelled, ["B", "B"]),
+            (labelled, shuffled, ["B", "B"]),
+            (shuffled, labelled, ["Mercury", "Mars"]),
+            ("", labelled, ["Mercury", "Mars"]),
+            ("", "", ["Mercury", "Mars"]),
+        ] {
+            let delivered_names = version(delivered, seen);
+            let scored_names = version(scored, corrected);
+            let values = [(
+                "RESPONSE".to_owned(),
+                json!({ "base": { "identifier": "B" } }),
+            )];
+            let values = values.into();
+            assert_eq!(
+                [&delivered_names, &scored_names].map(|worded| shown_all(
+                    &values,
+                    &delivered_names,
+                    worded
+                )),
+                expected,
+                "{delivered}, then {scored}"
+            );
+        }
     }
 }

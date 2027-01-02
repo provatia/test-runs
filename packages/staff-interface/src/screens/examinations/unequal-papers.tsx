@@ -7,7 +7,6 @@
  */
 import type {
   AssembledTest,
-  Examination,
   ExaminationInFull,
   Test,
 } from "@provatia/platform-client";
@@ -19,21 +18,23 @@ import { Button, Notice } from "../../components/index.ts";
 import { UnequalPapers } from "../../forms/unequal-papers.tsx";
 import { useStrings } from "../../locales/localization.tsx";
 import { useNavigate } from "../../navigation/routing.tsx";
+import { giveVersion } from "./next-version.ts";
 import { offeredPath } from "./offered.ts";
 import { hasPassMark } from "./outcomes.ts";
 
 /**
  * The notice of the draft `examination`, read as `read`: where every paper is
- * worth the same, only of a draw that decides. One who `evens` them, as an
- * author who may change the examination, has the next version of the test
- * scored out of 100 and given to the draft, or, where that would leave out a
- * later version or turn points to pass into a share of 100, is led to the
- * change of the test.
+ * worth the same, only of a draw that decides, and of that only to one who
+ * `changes` the draft. One who `evens` the papers, as an author who may change
+ * the examination, has the next version of the test scored out of 100 and given
+ * to the draft, or, where that would leave out a later version or turn points
+ * to pass into a share of 100, is led to the change of the test.
  */
 export function UnequalPapersNotice({
   examination,
   read,
   evening,
+  changes,
   evens,
   onEvened,
 }: {
@@ -41,6 +42,7 @@ export function UnequalPapersNotice({
   readonly read: Read;
   /** Evens them, and is held by the page, which this notice may leave. */
   readonly evening: Operation;
+  readonly changes: boolean;
   readonly evens: boolean;
   /** Is told once the draft offers the version scored out of 100. */
   readonly onEvened: () => void;
@@ -51,14 +53,15 @@ export function UnequalPapersNotice({
   // began again would take the version stored for that of a colleague. What
   // was done of another test, which the draft had before, counts no more.
   const done = useRef<{ test?: string; body?: object; version?: number }>({});
-  const { id, test, test_version: offered, paper_points: points } = examination;
+  const { test, test_version: offered, paper_points: points } = examination;
   const { value: outline, refusal: unread } = useLoaded<Test>(
     offeredPath(test, offered),
     { isAside: true },
   );
   const decides = () =>
-    examination.rank !== undefined ||
-    (outline !== undefined && hasPassMark(outline));
+    changes &&
+    (examination.rank !== undefined ||
+      (outline !== undefined && hasPassMark(outline)));
   if (points === undefined) {
     return outline?.draws_items === true && decides() ? (
       <Notice>
@@ -101,16 +104,10 @@ export function UnequalPapersNotice({
       }
       begun.version = stored.value.version;
     }
-    const given = await evening.send<Examination>(
-      "PATCH",
-      `/v1/examinations/${id}`,
-      {
-        body: { test_version: begun.version },
-        mediaType: "application/merge-patch+json",
-        changes: read,
-      },
-    );
-    if (given !== undefined) {
+    if (
+      (await giveVersion(evening, examination, read, begun.version)) !==
+      undefined
+    ) {
       onEvened();
     }
   };

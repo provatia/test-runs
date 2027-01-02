@@ -66,12 +66,17 @@ export function isOnBreak(entry: ObservedEntry): boolean {
 }
 
 /**
- * Since when nothing has been heard of the candidate of `entry`, or
- * `undefined` while they are connected.
+ * Since when nothing has been heard of the candidate of `entry`, paused or
+ * not, or `undefined` while they are connected.
  */
+export function unheardSince(entry: ObservedEntry): string | undefined {
+  return entry.state === "admitted" ? entry.attempt?.last_heard_at : undefined;
+}
+
+/** As {@link unheardSince}, of one whose time goes on meanwhile. */
 export function cutOffSince(entry: ObservedEntry): string | undefined {
-  return entry.state === "admitted" && entry.attempt?.state === "in_progress"
-    ? entry.attempt.last_heard_at
+  return entry.attempt?.state === "in_progress"
+    ? unheardSince(entry)
     : undefined;
 }
 
@@ -133,6 +138,15 @@ export function isComingBack({ state, attempt }: ObservedEntry): boolean {
     state === "waiting" &&
     attempt?.state === "suspended" &&
     attempt.suspension_reason !== "break"
+  );
+}
+
+/** Whether `entry` is paused, and not alone: resuming everyone resumes it. */
+export function isPausedWithOthers({ attempt }: ObservedEntry): boolean {
+  return (
+    attempt?.state === "suspended" &&
+    attempt.suspension_reason !== "break" &&
+    attempt.suspended_by?.extent !== "entry"
   );
 }
 

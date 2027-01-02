@@ -1760,11 +1760,18 @@ test("right answers that differ in an apostrophe alone are shown as one", () => 
 });
 
 /** platform/staff-interface/questions#Right answers with two dashes */
-test("a hyphen for a dash is shown as one with it, and two dashes apart", () => {
-  const written = ["1945\u20131949", "1945\u20141949"];
-  const accepted = [...written, "1945-1949"];
-  const typed = { ...COMMON, kind: "typed", answer: "text", accepted } as const;
-  expect(draftOf(stored(typed), "", EMPTY)?.accepted).toEqual(written);
+test("texts that differ in the form of a dash or of an apostrophe alone are saved as one", () => {
+  const saved = (accepted: readonly string[]) =>
+    questionOf(asks("typed", "<p>When?</p>", { answer: "text", accepted }));
+  for (const [first = "", ...others] of [
+    ["1945\u20131949", "1945\u20141949", "1945-1949", "1945\u22121949"],
+    ["Jum'at", "Jum\u2019at", "Jum\u02bcat", "JUM\uff07AT"],
+    ["Al-Qur\u2019an", "al\u2011qur'an", "Al-Qur\u02bban"],
+  ]) {
+    expect(saved([first, ...others])).toMatchObject({ accepted: [first] });
+  }
+  const apart = ["anak-anak", "anak - anak"];
+  expect(saved(apart)).toMatchObject({ accepted: apart });
 });
 
 /** platform/staff-interface/questions#Right answer written twice */

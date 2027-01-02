@@ -49,6 +49,11 @@ async fn a_request_that_names_more_than_its_bound_is_refused_naming_the_member()
             json!({ "entries": entries }),
         ),
         (
+            format!("{examination}/hold"),
+            "/entries",
+            json!({ "entries": entries }),
+        ),
+        (
             "/v1/exports".to_owned(),
             "/items",
             json!({ "items": items }),

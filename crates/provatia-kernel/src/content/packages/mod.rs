@@ -8,6 +8,7 @@
 //! is, and a new content object otherwise. Each item version keeps the module
 //! locations that reading the package resolved.
 
+mod presented;
 mod reading;
 mod storing;
 mod unchanged;
@@ -98,16 +99,18 @@ pub(crate) struct Import {
     /// of which the import stored none.
     unchanged: Vec<ContentId>,
     /// The content objects of which the import stored a version with the
-    /// document of an earlier one, which a later version had replaced.
+    /// document and the files of an earlier one, which a later version had
+    /// replaced.
     restored: Vec<Restored>,
 }
 
-/// A content object that an import gave the document of an earlier version.
+/// A content object that an import gave the document and the files of an
+/// earlier version.
 #[derive(Debug, Serialize, ToSchema)]
 pub(crate) struct Restored {
     /// The content object.
     content: ContentId,
-    /// The number of the latest earlier version with the document.
+    /// The number of the latest earlier version with them.
     #[schema(minimum = 1)]
     version: i32,
 }

@@ -97,6 +97,45 @@ test("an answer that the first computer could not send gives way to the one save
   expect(recorded(kernel)).toEqual([CHOICE_D]);
 });
 
+/** player/attempt-controller#Back at the first computer */
+test("an answer that goes on from one of an earlier page gives way with it, though a second page gave a state alone between them", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const kernel = new ScriptedKernel([RESPONSE, REPORT]);
+  kernel.isPortable = true;
+  const store = storeForEnvironment("state-between");
+  const first = await kernel.open(store);
+  const second = await kernel.open(store);
+  kernel.online = false;
+  first.respond(FIRST_ITEM, REPORT, CHOICE_B);
+  first.respond(FIRST_ITEM, RESPONSE, CHOICE_B, "first");
+  vi.advanceTimersByTime(1000);
+  second.respond(FIRST_ITEM, RESPONSE, undefined, "second");
+  await expect
+    .poll(async () => (await store.list(first.snapshot.attempt)).saves)
+    .toHaveLength(3);
+  first.close();
+  second.close();
+  kernel.online = true;
+  kernel.answerElsewhere(CHOICE_D, { state: "third" });
+  kernel.hold();
+  const again = await kernel.open(store);
+  try {
+    await kernel.receiving(1);
+    expect(again.snapshot.responses[RESPONSE]).toEqual(CHOICE_B);
+    again.respond(FIRST_ITEM, RESPONSE, CHOICE_C, "fourth");
+    kernel.release();
+    expect((await firstSnapshot(again, holdsNothing)).refusals).toMatchObject([
+      { value: CHOICE_C, problem: undefined },
+    ]);
+    await expect
+      .poll(() => again.snapshot.responses[RESPONSE])
+      .toEqual(CHOICE_D);
+    expect(recorded(kernel)).toEqual([CHOICE_D]);
+  } finally {
+    again.close();
+  }
+});
+
 /** player/attempt-controller#Back at the first computer, at another question */
 test("an answer to a question that the candidate has answered and left on a second computer gives way too", async () => {
   const kernel = new ScriptedKernel();
@@ -224,6 +263,64 @@ test("an answer given just now takes the place of one of another device, of whic
     expect(recorded(kernel)).toEqual([CHOICE_D, CHOICE_B]);
   } finally {
     page.close();
+  }
+});
+
+/** player/attempt-controller#Answer given just now after a state without a response */
+test("an answer given just now takes the place of one of another device, though the page has long held a state given alone", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const kernel = new ScriptedKernel();
+  kernel.isPortable = true;
+  const page = await kernel.open(storeForEnvironment("just-now-on-a-state"));
+  try {
+    kernel.online = false;
+    page.respond(FIRST_ITEM, RESPONSE, undefined, "first");
+    vi.advanceTimersByTime(11_000);
+    kernel.answerElsewhere(CHOICE_D, { state: "second" });
+    page.respond(FIRST_ITEM, RESPONSE, CHOICE_B, "third");
+    expect(await reconnected(kernel, page)).toMatchObject({
+      responses: { [RESPONSE]: CHOICE_B },
+      states: { [RESPONSE]: "third" },
+      refusals: [],
+    });
+    expect(recorded(kernel)).toEqual([CHOICE_D, CHOICE_B]);
+  } finally {
+    page.close();
+  }
+});
+
+/** player/attempt-controller#Answer given just now after a state without a response */
+test("an answer given on top of one of another device takes its place, however long it waits, though the page holds a state given alone before", async () => {
+  const kernel = new ScriptedKernel([RESPONSE, REPORT]);
+  kernel.isPortable = true;
+  const store = storeForEnvironment("on-top-with-a-state");
+  const page = await kernel.open(store);
+  const { attempt } = page.snapshot;
+  kernel.online = false;
+  page.respond(FIRST_ITEM, REPORT, CHOICE_B);
+  page.respond(FIRST_ITEM, RESPONSE, undefined, "first");
+  await expect
+    .poll(async () => (await store.list(attempt)).saves)
+    .toHaveLength(2);
+  page.close();
+  kernel.online = true;
+  kernel.answerElsewhere(CHOICE_D, { state: "second" });
+  kernel.hold();
+  const again = await kernel.open(store);
+  try {
+    await kernel.receiving(1);
+    expect(again.snapshot.responses[RESPONSE]).toEqual(CHOICE_D);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    again.respond(FIRST_ITEM, RESPONSE, CHOICE_C, "third");
+    vi.advanceTimersByTime(11_000);
+    kernel.release();
+    expect(await firstSnapshot(again, holdsNothing)).toMatchObject({
+      responses: { [RESPONSE]: CHOICE_C },
+      refusals: [],
+    });
+    expect(recorded(kernel)).toEqual([CHOICE_D, CHOICE_C]);
+  } finally {
+    again.close();
   }
 });
 
@@ -393,6 +490,37 @@ test("the answer of a portable custom interaction gives way with its state", asy
     ).toMatchObject({
       responses: { [RESPONSE]: CHOICE_D },
       refusals: [{ value: CHOICE_B, problem: undefined }],
+    });
+    expect(recorded(kernel)).toEqual([CHOICE_D]);
+  } finally {
+    again.close();
+  }
+});
+
+/** player/attempt-controller#State without a response gives way */
+test("a state given alone gives way to an answer of another device, and nothing is told", async () => {
+  const kernel = new ScriptedKernel();
+  kernel.isPortable = true;
+  const store = storeForEnvironment("state-elsewhere");
+  const page = await kernel.open(store);
+  const { attempt } = page.snapshot;
+  kernel.online = false;
+  page.respond(FIRST_ITEM, RESPONSE, undefined, "first");
+  await expect
+    .poll(async () => (await store.list(attempt)).saves)
+    .toHaveLength(1);
+  page.close();
+  kernel.online = true;
+  kernel.answerElsewhere(CHOICE_D, { state: "second" });
+  const again = await kernel.open(store);
+  try {
+    await expect
+      .poll(async () => (await store.list(attempt)).saves)
+      .toEqual([]);
+    expect(again.snapshot).toMatchObject({
+      responses: { [RESPONSE]: CHOICE_D },
+      states: { [RESPONSE]: "second" },
+      refusals: [],
     });
     expect(recorded(kernel)).toEqual([CHOICE_D]);
   } finally {

@@ -1,6 +1,6 @@
 /**
  * The questions of an examination whose keys staff check, before they release
- * its results or, where each is released at completion, while candidates come:
+ * its results or, where candidates read theirs as they end, while they come:
  * how many chose the right option of each, how many the wrong one chosen most,
  * and whether the key is in doubt, until staff say that it is right or rescore
  * with a correction; how many questions were not checked, and why; and whether
@@ -14,13 +14,8 @@ import type { ReactNode } from "react";
 
 import { useOperation } from "../../../api/operation.ts";
 import { RefusalNotice } from "../../../api/refusal.tsx";
-import {
-  Button,
-  Highlight,
-  Notice,
-  Row,
-  Rows,
-} from "../../../components/index.ts";
+import { Highlight, Notice, Row, Rows } from "../../../components/index.ts";
+import { ConfirmedButton } from "../../../forms/confirmed-button.tsx";
 import { focusHeading } from "../../../heading.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
@@ -48,23 +43,42 @@ function optionName({ label, text }: CountedOption): string {
  * of questions that `toCheck` does not name, or nothing without any.
  */
 export function KeysToCheck({
-  examination: { id, results_released: releasedBy },
+  examination: {
+    id,
+    state,
+    results_released: releasedBy,
+    candidates_may_cancel: mayCancel,
+  },
   counts: {
     keys_to_check: toCheck,
     keys_unchecked: unchecked,
     wrong_options_lead: isOfAnother,
+    releasable,
+    not_final: notFinal,
+    released,
   },
   inDoubt,
+  readsContent,
   confirms,
   onConfirmed,
 }: {
-  readonly examination: Pick<ExaminationInFull, "id" | "results_released">;
+  readonly examination: Pick<
+    ExaminationInFull,
+    "id" | "state" | "results_released" | "candidates_may_cancel"
+  >;
   readonly counts: Pick<
     ReleaseCounts,
-    "keys_to_check" | "keys_unchecked" | "wrong_options_lead"
+    | "keys_to_check"
+    | "keys_unchecked"
+    | "wrong_options_lead"
+    | "releasable"
+    | "not_final"
+    | "released"
   >;
   /** How many keys are in doubt. */
   readonly inDoubt: number;
+  /** Whether the staff member may open a question. */
+  readonly readsContent: boolean;
   /** Whether the staff member may say that a key is right. */
   readonly confirms: boolean;
   readonly onConfirmed: () => void;
@@ -92,6 +106,9 @@ export function KeysToCheck({
       focusHeading();
     }
   };
+  const isReadAtOnce =
+    releasedBy === "at_completion" || (mayCancel && state === "published");
+  const areReleased = released > 0 && releasable + notFinal === 0;
   const untold = inDoubt - countDoubted(toCheck);
   const ofAnother = isOfAnother ? <Notice>{words.ofAnother}</Notice> : null;
   const leftOut = (
@@ -122,7 +139,17 @@ export function KeysToCheck({
       <h2>{words.title}</h2>
       {ofAnother}
       <p>
-        {releasedBy === "at_completion" ? words.checkReleased : words.check}
+        {toCheck.some(({ question }) => question === undefined)
+          ? words.askToCheck
+          : [
+              isReadAtOnce
+                ? words.checkAtOnce
+                : areReleased
+                  ? words.checkReleased
+                  : words.check,
+              confirms ? words.ifWrong : words.askIfWrong,
+              ...(isReadAtOnce ? [] : [words.everyQuestion]),
+            ].join(" ")}
       </p>
       <RefusalNotice
         refusal={confirming.refusal}
@@ -141,8 +168,12 @@ export function KeysToCheck({
           corrected: isCorrected,
           question,
         }) => {
-          const numbered =
-            number === undefined ? [] : [questionName({ number }, strings)];
+          const named = [
+            ...(number === undefined
+              ? []
+              : [questionName({ number }, strings)]),
+            ...(question === undefined ? [] : [question.title]),
+          ].join(": ");
           const { key, most_chosen_wrong: wrong } = question ?? {};
           const chosen =
             key === undefined
@@ -156,12 +187,10 @@ export function KeysToCheck({
           return (
             <Row
               title={
-                question === undefined ? (
-                  numbered
+                question === undefined || !readsContent ? (
+                  named
                 ) : (
-                  <Link to={`/item-bank/${question.item}`}>
-                    {[...numbered, question.title].join(": ")}
-                  </Link>
+                  <Link to={`/item-bank/${question.item}`}>{named}</Link>
                 )
               }
               value={words.share(percent.format(right / opened))}
@@ -179,17 +208,18 @@ export function KeysToCheck({
                     {strings.results.rescore}
                   </ActionLink>
                 ) : (
-                  <Button
-                    label={strings.examinations.ofExamination(
+                  <ConfirmedButton
+                    label={words.isRight}
+                    name={strings.examinations.ofExamination(
                       words.isRight,
                       question.title,
                     )}
-                    onPress={() => {
-                      void confirm(question);
+                    confirmation={{
+                      title: words.confirmTitle(named),
+                      consequences: words.confirmConsequences,
                     }}
-                  >
-                    {words.isRight}
-                  </Button>
+                    onConfirm={() => confirm(question)}
+                  />
                 )
               }
             >

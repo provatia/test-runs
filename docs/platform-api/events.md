@@ -38,7 +38,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/events?limit=2" | jq '.data'
 | `occurred_at` | When the change was made |
 | `actor` | Who made it: the identifier of a staff member or of a platform credential, `candidate`, `operator` for a command of the operator, or `assessment_platform` |
 | `resource` | The identifier of the resource that changed |
-| `state` | Its state after the change, in identifiers and states alone: no name, reference, access code, token, or mark's value |
+| `state` | Its state after the change, in identifiers and states alone: no name, reference, access code, token, or mark's value. That of content holds its `kind` and its `qti_identifier`, also in `content.deleted`, after which nothing else tells what it was called |
 
 The answer holds a `position` beside `data`: that of the last event returned, or, of a page shorter than the limit, that of the log's last event. A client stores it, also when the page is empty, and reads after it as often as it needs to. Reading after one position returns the same events in the same order each time, followed by any recorded since:
 

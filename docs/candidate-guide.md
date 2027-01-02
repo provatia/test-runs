@@ -48,7 +48,7 @@ A reload keeps your place. A new tab or a new browser asks for the code again.
 2. Wait. Your time has not begun. When the invigilator lets you in, the page changes by itself: "You may start, …."
 3. Where the page asks for a **Start code**, type the one your invigilator announces in the room.
 4. Where it asks, [check your device](#device-check).
-5. Read what the page says of your attempt: your time, the number of questions, what each score needs to pass, where a wrong answer can take points away, until when you may start, and, where it does, when everyone stops. Each time names its time zone, such as WIB, which is that of your device.
+5. Read what the page says of your attempt: your time, the number of questions, what each score needs to pass, where a wrong answer can take points away and whether a question left unanswered can, until when you may start, and, where it does, when everyone stops. Each time names its time zone, such as WIB, which is that of your device.
 6. Press **Start**. The time that the page gives you begins now, unless it says that the parts follow the clock.
 
 Where the examination lets you in with your code alone, you go straight to step 3, and tell whoever gave you the code when something is wrong.
@@ -79,10 +79,12 @@ flowchart TB
 | Know your answer is kept | Read the top: **Saving**, then **Saved**. **On this device** means it is kept here until the network is back. **Not saved** means give it again |
 | Move | Press **Next** or **Back** |
 | See every question | Press the number of the question. The list **Questions** shows each as answered, not answered, or flagged. Choose one to open it |
+| Type an answer | Type what the question asks for and nothing behind it, such as a unit or a comma |
 | Mark a question to come back to | Press **Flag**. The flag stays on this device |
 | Hide the time | Press **Hide the time**. It shows itself again when a few minutes are left |
 | Highlight words | Select the words, and press **Highlight**. By the keyboard, press it first, and choose the words with the arrow keys and Enter. Press a highlight to add a **Note**, where notes are offered, or to **Take the highlight off**. Highlights and notes stay on this device |
 | Hear a recording that did not start by itself | Press **Play** beside it. The time of the question runs meanwhile |
+| Keep recordings from starting while your screen reader speaks | Before the examination, ask those who hold it to note that you use a screen reader. Each recording then waits until you press **Play**. Where the page offers **Start recordings myself**, turning it on does the same from the next question on |
 | Speak an answer when the page says "Nothing is heard so far" | Speak up, or check that the microphone is connected and switched on. The recording goes on meanwhile |
 | Have an answer checked, where offered | Press **Check my answer** below the question, and read the explanation. "Tries left: …" says how often you may change your answer and check it again. An answer you do not check counts all the same |
 | Take a break, where you may | Press **Take a break**. The question closes, your time stands still, and the page shows the break time left. Press **Go on with the test** when you are back. Once your break time is used up, the time of the test runs again by itself. A break ends a recording under way |
@@ -90,13 +92,13 @@ flowchart TB
 
 In some examinations you cannot go back. The first question says so: "Once you go on from a question, you cannot come back to it." **Next** on a question you have not answered asks once more, with **Go on without an answer**.
 
-When the network fails, keep answering. Your answers are kept on this device and sent when the network is back. Leave the page open.
+When the network fails, keep answering. Your answers are kept on this device and sent when the network is back. Leave the page open, also where it says that the time is up by its clock: when the examination's own service was away, you get that time back once it answers, and the page shows it.
 
-When your invigilator pauses the examination, your time stands still: "Paused. Your answers are kept, and you can go on here as soon as the pause is over." The time at which the test closes for everyone does not wait. Where it has one, the page says so: "The test closes for everyone in 10 minutes." Ask your invigilator if the pause goes on.
+When your invigilator pauses the examination, your time stands still: "Paused. Your answers are kept, and you can go on here as soon as the pause is over." While it says "Your last change is not saved yet.", leave the page open, and go to no other computer. The time at which the test closes for everyone does not wait. Where it has one, the page says so: "The test closes for everyone in 10 minutes." Ask your invigilator if the pause goes on.
 
 When you are given more time, or the time when everyone stops is moved, the page says "You have more time now." or "You have less time now.", and how much is left.
 
-If your computer fails, go to another one and enter your code there. Your invigilator lets you in again, and you go on where you stopped, with every saved answer.
+If your computer fails, go to another one and enter your code there. Tell your invigilator at once: your time goes on unless they pause it. They let you in again, and you go on where you stopped, with every saved answer.
 
 ## End
 
@@ -127,19 +129,28 @@ A cancelled result stays cancelled, with one exception: where the scores are com
 
 Enter the same code again once your result is released. Until then: "The results are not released yet. Enter the same code again later." Where results are not shown here, whoever gave you the code tells you yours.
 
-**Your result** shows your score as "… of …", and, where the examination shows it, "Rank … of …": before its close the rank so far, which may take half a minute to appear and may change until the close. Where you may take it several times, the page says whether everyone's first or last attempt ranks them, and how many you have left. Where some answers wait for a marker, or a score is still to come, it says that this result may change. While the scores of the examination are computed again, it says so, and the same code shows yours later. Where the examination shows it, **The marker's comment** says why a marker gave the score. With attempts left, the page with **Start** shows the results before it, with your answers and reports.
+**Your result** shows your score as "… of …", and, where the examination shows it, "Rank … of …". Before its close this is the rank so far, which may take half a minute to appear. It stays the rank so far after the close until the results of the others are there too: the page says how many are still to come, and nothing yet of a cut. The final rank can still change when a score is corrected, or a candidate is taken out or put back. The page then says when your place changed. Where you may take it several times, the page says whether everyone's first or last attempt ranks them, and how many you have left. Where some answers wait for a marker, or a score is still to come, it says that this result may change. While the scores of the examination are computed again, it says so, and the same code shows yours later. Where the examination shows it, **The marker's comment** says why a marker gave the score; where two markers gave it together, you read both. With attempts left, the page with **Start** shows the results before it, with your answers and reports.
 
 | It says | It means |
 |---|---|
 | A score "… of …", or "… on a scale from … to …" | What you scored, and the most there is; or also the least, where that is not 0 |
 | "(… to pass)" behind a score | The least that passes. To pass, you need it in each score that has one |
-| A score without either, as "Standard score 612.4" | How far above or below the others of this examination you are: in a tryout, 500 is the middle. It rests on who took part, so it does not compare with that of another examination |
+| "among 25 candidates" behind a score, as in "612.4 among 25 candidates" | How far above or below these candidates you are: in a tryout, 500 is the middle. It rests on who took part, so it does not compare with that of another examination, and among a few it says little: one right answer more can move it far |
 | "No score" | None could be computed from your answers. Ask whoever gave you the code what happens now |
 | "Passed", with Yes or No | Whether you have what it takes to pass, over the whole and in each section that asks for a score of its own |
 | "You are within the cut", or "outside" | Whether your rank is among those that the rule beside it takes |
+| "Score: … of …", above an answer of yours | Your points for this question, and the most it gives. A score of the whole examination out of 100 is your share of all points: 26 of 35 points are 74.29. Some tests count a question more than another, or compute their score in another way; ask whoever gave you the code |
 | "This question was annulled: everyone has its points.", above an answer of yours | The question had a fault. You have all its points, whatever you answered, and no answer to it is shown as correct |
 
-A few points more or less may be chance.
+Another test of the same kind would have given you a little more or less. For someone in the middle, what they can do typically lies this far from their score:
+
+| Questions | A score of 1 point for each question | A score whose middle is 500 |
+|---|---|---|
+| 20 | 2 points | 37 points |
+| 40 | 3 points | 27 points |
+| 60 | 4 points | 22 points |
+
+For one in three it lies further, and on the second scale also for a score far from 500. Where each question gives 5 points, the first figure is 5 times as large. So a difference no larger than this between two candidates may be chance.
 
 | To | Press |
 |---|---|
@@ -147,16 +158,28 @@ A few points more or less may be chance.
 | Get your score report, a PDF to print or to send | **Download the score report**. On the examination computer it may say to do so in your own browser |
 | See the score board | **Open the score board**. It shows your entry number and scores, never your name |
 
-Where the examination issues score reports, yours is issued once your result is final. An examination ended for you has none.
+"This result was corrected on …" means a score, or what it takes to pass, changed after you could first read it. Ask whoever gave you the code why.
+
+Where the examination issues score reports, yours is issued once your result is final. Where the page says that it replaces an earlier one, download it again: the earlier one no longer holds. An examination ended for you has none. Others can check your report on its page as long as the organisation keeps the examination and your record. If you will need it for years, ask the organisation how long that is.
 
 ## Check a score report
 
 For anyone shown a score report, such as a school or an employer.
 
 1. Scan the report's QR code, or open the address printed beside it as "Report page". Or open the page **Check a score report** of the organisation that issued it, and type the **Report number**: 16 letters and digits. Press **Check**.
-2. "This report is issued, and shows the following." Compare the name and scores with the paper.
+2. "This report is issued, and shows the following." Compare the name, the scores, and the number with the paper: a paper with the number of another report shows other values than the page.
 
-"This report was withdrawn on …" means it no longer holds, and "No report has this number." that the number is wrong.
+"This report was withdrawn on …" means it no longer holds. Where the page says that a newer one has taken its place, ask for its number. "No report has this number." means one of two things. Either the number is mistyped, so compare it with the paper, or the organisation no longer keeps the examination or the candidate's record, and the report may be genuine all the same. Ask the organisation that the paper names as "Issued by".
+
+Such a report can still be checked by its QR code, which holds what the report says, signed by the organisation. Scan it, rather than type the number:
+
+| The page says | It means |
+|---|---|
+| "… the organisation below signed one with it, which states the following" | Compare what stands there with the paper. Where they agree, the organisation issued this report. Whether it was withdrawn later, only the organisation can say. One renamed since stands there under its new name |
+| "… did not sign what its QR code states" | The code was changed or made up. Do not rely on the paper |
+| "… it shows neither that the report is genuine nor that it is false" | The organisation has revoked the key that signed the report, or never had it. Ask it |
+
+This needs Chrome or Edge 137, Firefox 136, Safari 17, or a later version. An older one says only that no report has the number.
 
 ## When something goes wrong
 
@@ -172,10 +195,10 @@ For anyone shown a score report, such as a school or an employer.
 | "This examination is taken in Safe Exam Browser." | Press **Open Safe Exam Browser**, and enter your code there |
 | "This Safe Exam Browser was not opened for this examination. Tell whoever gave you the code." | Tell them. They have it opened for your examination |
 | "This examination does not accept this version of Safe Exam Browser. Tell whoever gave you the code." | Tell them. You take it on another computer, or they tell you when to press **Try again** |
-| "It is more than 12 hours since your code was entered here. Enter it again to go on." | Enter the code again. An examination you left goes on where you were, while its time runs |
+| "A code entered here lasts 12 hours at most. Enter yours again to go on. If it is no longer known, ask whoever gave you the code." | Enter the code again. An examination you left goes on where you were, while its time runs. If the page then says that the code is not known, ask whoever gave it to you |
 | **You were not let in** | Ask whoever gave you the code. **Enter a code again** tries once more |
 | **You are no longer waiting here** | Your code was replaced, or entered elsewhere. With a new code, press **Enter a code again**. If it was not you who entered it, tell whoever gave you the code |
-| **… is using this page** | You opened a code in a tab that another entry is using. If you are the one it names, press **Go on as …**. If not, close the tab, and open your code again |
+| **… is using this page** | You opened a code in a tab that is in use with another one. If you are the one it names, press **Go on as …**. If not, close the tab, and open your code again |
 | **Your examination goes on elsewhere** | Your code was replaced, or entered elsewhere. With a new code, press **Enter a code again**. If it was not you who entered it, tell whoever gave you the code now |
 | "The start code is not released yet. Wait until your invigilator announces it." | Wait for the announcement |
 | "This start code is not the one announced. Check it, or ask your invigilator." | Type the code again: it may have changed |

@@ -70,7 +70,7 @@ export type { Locale, QuestionNumbers, Strings } from "./locales/locale.js";
 export { loadLocale, shippedLanguage } from "./locales/selection.js";
 export { ProvatiaNavigation } from "./shell/navigation.js";
 export { type LostComment, ProvatiaNotices } from "./shell/notices.js";
-export type { MinimumTimeHold } from "./shell/notices.js";
+export type { Held } from "./shell/notices.js";
 export { ProvatiaProgress } from "./shell/progress.js";
 export { numbersOf } from "./shell/questions.js";
 export { Registry } from "./content/registry.js";
@@ -82,5 +82,6 @@ export type {
 } from "./content/response-declaration.js";
 export { ProvatiaSaveIndicator } from "./shell/save-indicator.js";
 export type { SaveIndicatorState } from "./shell/save-indicator.js";
+export { deliveryEndAhead } from "./shell/time-left.js";
 export { ProvatiaTimers } from "./shell/timers.js";
 export { ProvatiaToolbar } from "./shell/toolbar.js";

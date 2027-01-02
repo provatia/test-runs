@@ -343,8 +343,8 @@ async fn held_for(
 
 /// The minutes of the start code of `examination` once it may be released.
 fn releasable(examination: &Examination) -> Result<i32, ApiError> {
-    let window = examination.settings.window.opens_at() - RELEASED_BEFORE_OPENING
-        ..examination.settings.window.closes_at();
+    let window = examination.window_in(None);
+    let window = window.opens_at() - RELEASED_BEFORE_OPENING..window.closes_at();
     match examination.settings.start_code_minutes {
         Some(minutes)
             if examination.state == ExaminationState::Published

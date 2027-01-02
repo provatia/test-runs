@@ -21,6 +21,7 @@ import {
 } from "../../../locales/part-strings.ts";
 import { shownClock, shownMinutes, shownTime } from "../../../time/shown.ts";
 import { MINUTE_SECONDS } from "../../../time/units.ts";
+import { useScores } from "../needs.tsx";
 
 /** A happening, with its place in the record, which tells it from its like. */
 type PlacedHappening = Happening & { readonly place: number };
@@ -33,12 +34,17 @@ function wordsFor(
   return Object.hasOwn(words, name) ? (words[name] ?? name) : name;
 }
 
-/** What `happening` was, in `words`: a pause that no colleague made is called
- * what it was. */
+/**
+ * What `happening` was, in `words`: a pause that no colleague made is called
+ * what it was.
+ */
 function titleOf(
-  { type, reason }: Happening,
+  { type, reason, actor }: Happening,
   words: ExaminationsStrings["incidents"],
 ): string {
+  if (reason === "break" && type === "suspended" && actor !== "candidate") {
+    return words.pauses.break.givenBack;
+  }
   return (reason === "break" || reason === "outage") &&
     (type === "suspended" || type === "resumed")
     ? words.pauses[reason][type]
@@ -103,7 +109,15 @@ function Details({
     last_heard_at: unheardSince,
     unit,
     seconds,
+    former_seconds: former,
+    outcome,
+    score,
+    taken_along_from: origin,
+    type,
   } = happening;
+  const { written } = useScores();
+  const minutes = (length: number) =>
+    shownMinutes(length / MINUTE_SECONDS, language);
   return (
     <>
       {place !== undefined ? (
@@ -118,9 +132,20 @@ function Details({
           , <span lang="">{unitName(unit)}</span>
         </>
       )}
-      {seconds === undefined
+      {seconds !== undefined
+        ? `, ${minutes(seconds)}`
+        : type === "entry.additional_time_set"
+          ? `, ${incidents.none}`
+          : null}
+      {former === undefined
         ? null
-        : `, ${shownMinutes(seconds / MINUTE_SECONDS, language)}`}
+        : `, ${incidents.insteadOf(minutes(former))}`}
+      {outcome === undefined ? null : (
+        <>
+          , <span lang="">{outcome}</span>, {written(score) || incidents.none}
+        </>
+      )}
+      {origin === undefined ? null : `, ${incidents.takenAlongFrom(origin)}`}
       {unheardSince === undefined
         ? null
         : `, ${invigilation.isCutOff(shownClock(unheardSince, language))}`}

@@ -240,6 +240,10 @@ pub(crate) struct FollowQuery {
     /// The `state` of the entry the request last saw.
     #[param(value_type = Option<EntryState>, nullable = false)]
     seen: Option<String>,
+    /// The `test_described` of the entry the request last saw; where it is
+    /// false, the wait also ends once the kernel has described the test.
+    #[param(value_type = Option<bool>, nullable = false)]
+    described: Option<String>,
     /// How many seconds to wait for the state to change from `seen`, or the
     /// examination to close with no attempt of the entry open, up to 55; the
     /// request returns at once when omitted or 0.
@@ -248,9 +252,9 @@ pub(crate) struct FollowQuery {
 }
 
 impl FollowQuery {
-    /// The state seen and the wait, or a problem naming each invalid
-    /// parameter.
-    fn validate(self) -> Result<(Option<EntryState>, Duration), ApiError> {
+    /// The state seen, whether the test was described in what was seen, and
+    /// the wait, or a problem naming each invalid parameter.
+    fn validate(self) -> Result<(Option<EntryState>, bool, Duration), ApiError> {
         let seen = self
             .seen
             .map(|seen| {
@@ -258,11 +262,17 @@ impl FollowQuery {
                     .map_err(|error| InvalidField::new("seen", error.to_string()))
             })
             .transpose();
+        let described = (self.described).map_or(Ok(true), |described| {
+            parameter::boolean("described", &described)
+        });
         let wait = parameter::wait(self.wait.as_deref());
-        match (seen, wait) {
-            (Ok(seen), Ok(wait)) => Ok((seen, wait)),
-            (seen, wait) => Err(RequestError::Invalid(
-                [seen.err(), wait.err()].into_iter().flatten().collect(),
+        match (seen, described, wait) {
+            (Ok(seen), Ok(described), Ok(wait)) => Ok((seen, described, wait)),
+            (seen, described, wait) => Err(RequestError::Invalid(
+                [seen.err(), described.err(), wait.err()]
+                    .into_iter()
+                    .flatten()
+                    .collect(),
             )
             .into()),
         }
@@ -282,8 +292,9 @@ impl FollowQuery {
                    expires, whether a request waited at that moment or comes later, and nothing that names the \
                    candidate. With `seen` and `wait`, the request returns at once if the state differs from the \
                    one seen, the examination is closed and no attempt of the entry is open, or the entry token \
-                   has ended, and otherwise stays open until one of these holds or the wait elapses. An open \
-                   request holds no database connection.",
+                   has ended, and otherwise stays open until one of these holds or the wait elapses; with \
+                   `described=false` also until the kernel has described the test. An open request holds no \
+                   database connection.",
     params(FollowQuery),
     responses(
         (status = 200, description = "The entry, or how the entry token ended", body = FollowedEntry),
@@ -300,7 +311,7 @@ pub(crate) async fn follow(
     // The first read authenticates the request too, in one transaction.
     let mut transaction = organization_transaction(state.pool(), presented.organization).await?;
     let token = presented.token_or_end(&mut transaction).await?;
-    let (seen, wait) = query?.0.validate()?;
+    let (seen, was_described, wait) = query?.0.validate()?;
     let deadline = Instant::now() + wait;
     let waiter = state.waiting.wait_for(Subject::Entry(token.entry));
     let mut change = waiter.next_change();
@@ -340,7 +351,12 @@ pub(crate) async fn follow(
         }
         // A wait that elapses leads to the last read, which returns the
         // state unchanged; a wake that finds it unchanged waits again.
-        let _changed = tokio::time::timeout(remaining, change).await;
+        tokio::select! {
+            _changed = tokio::time::timeout(remaining, change) => {}
+            () = read.until_described(&state, presented.organization), if !was_described => {
+                return Ok(Json(read.with_test(&state, presented.organization).await));
+            }
+        }
         change = waiter.next_change();
         let mut transaction =
             organization_transaction(state.pool(), presented.organization).await?;
@@ -460,7 +476,7 @@ pub(crate) async fn start(
             .await?
             .ok_or_else(|| not_admitted(entry))?;
             entries::update_starting_until(transaction, entry, None).await?;
-            let suspension = if recorded.new && examination.suspended {
+            let suspension = if recorded.new && examination.suspended_at.is_some() {
                 let of = (entry, &attempt);
                 let (cause, actor) = (Cause::ExaminationSuspended, Actor::AssessmentPlatform);
                 let stored = interventions::insert_for(transaction, organization, of, cause, actor);
@@ -805,4 +821,16 @@ async fn issue_token(
     // could review it with before the release.
     client.revoke_candidate_session_tokens(attempt).await?;
     Ok(None)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_document_that_refuses_breaks_grants_none() {
+        let granting = r#"<access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0"><environment><breaks>true</breaks></environment></access-for-all-pnp>"#;
+        let refusing = granting.replace("true", "false");
+        assert_eq!([granting, &refusing].map(grants_breaks), [true, false]);
+    }
 }

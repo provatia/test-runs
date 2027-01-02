@@ -1,7 +1,9 @@
 /**
- * Entering candidate records from a list: what it would do is shown first,
- * and whoever holds a number under another name is renamed only once that is
- * asked for (`specs/platform/candidates` "Names an import replaces").
+ * Entering candidate records from a list: what it would do is shown first, it
+ * does that or nothing (`specs/platform/staff-interface/candidates` "List of
+ * candidate records as it was shown"), and whoever holds a number under
+ * another name is renamed only once that is asked for
+ * (`specs/platform/candidates` "Names an import replaces").
  */
 import type {
   Answer,
@@ -9,7 +11,7 @@ import type {
 } from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
 
-import { useOperation } from "../../api/operation.ts";
+import { type Operation, useOperation } from "../../api/operation.ts";
 import { RefusalNotice } from "../../api/refusal.tsx";
 import { Button, Checkbox, Row, Rows } from "../../components/index.ts";
 import {
@@ -26,10 +28,32 @@ import {
 } from "../../locales/part-strings.ts";
 import { Page, type Parent } from "../../navigation/page.tsx";
 import { useNavigate } from "../../navigation/routing.tsx";
-import type { ListColumn } from "../../spreadsheets/lists.ts";
+import type { ListColumn, ReadList } from "../../spreadsheets/lists.ts";
 import { useToast } from "../../toast.tsx";
 
 const PATH = "/v1/candidate-records/import";
+
+/** What a list would do. */
+interface Looked {
+  readonly would: ImportedCandidateRecords;
+  /** The entity tag of what it found of its candidates. */
+  readonly tag: string | undefined;
+}
+
+/** Asks the platform what the list of `rows` would do. */
+async function look(
+  operation: Operation,
+  { columns, rows }: Pick<ReadList, "columns" | "rows">,
+): Promise<Answer<Looked> | undefined> {
+  const answer = await operation.answerTo<ImportedCandidateRecords>(
+    "POST",
+    `${PATH}?preview=true&replace_names=true`,
+    { file: asSeparatedValues(columns, rows) },
+  );
+  return answer?.ok === true
+    ? { ...answer, value: { would: answer.value, tag: answer.tag } }
+    : answer;
+}
 
 /** Each of `counts` that is not 0, in its words. */
 function said<Kind extends string>(
@@ -49,7 +73,7 @@ function ToEnter({
   onLeave,
   onAnswer,
 }: {
-  readonly list: PreviewedList<ImportedCandidateRecords>;
+  readonly list: PreviewedList<Looked>;
   readonly parent: Parent;
   readonly onLeave: () => void;
   readonly onAnswer: (answer: Answer<unknown> | undefined) => void;
@@ -59,14 +83,26 @@ function ToEnter({
   const say = useToast();
   const navigate = useNavigate();
   const entering = useOperation();
+  const looking = useOperation();
   const [isReplacing, setIsReplacing] = useState(false);
   const [isUnanswered, setIsUnanswered] = useState(false);
   const { file, columns, rows, preview } = list;
-  const { renamed, score_reports: reports } = preview;
+  const [{ would, tag }, setLooked] = useState(preview);
+  const { renamed, score_reports: reports } = would;
   const names = new Map(
     rows.map(({ cells }) => [cells["reference"], cells["name"]]),
   );
 
+  const renew = async () => {
+    const answer = await look(looking, list);
+    if (answer?.ok === true) {
+      setLooked(answer.value);
+      // The names it would replace may be others.
+      setIsReplacing(false);
+    } else {
+      onAnswer(answer);
+    }
+  };
   const enter = async () => {
     if (renamed.length > 0 && !isReplacing) {
       setIsUnanswered(true);
@@ -75,7 +111,7 @@ function ToEnter({
     const answer = await entering.answerTo<ImportedCandidateRecords>(
       "POST",
       isReplacing ? `${PATH}?replace_names=true` : PATH,
-      { file: asSeparatedValues(columns, rows) },
+      { file: asSeparatedValues(columns, rows), changes: { tag, renew } },
     );
     onAnswer(answer);
     if (answer?.ok === true) {
@@ -89,13 +125,16 @@ function ToEnter({
       parent={{ ...parent, onFollow: onLeave }}
       lead={
         <p>
-          {said({ ...preview, renamed: renamed.length }, words.wouldImport)}{" "}
+          {said({ ...would, renamed: renamed.length }, words.wouldImport)}{" "}
           {entering.refusal === undefined ? words.notYet(file) : null}
         </p>
       }
     >
       <div className="staff-section">
-        <RefusalNotice refusal={entering.refusal} />
+        <RefusalNotice
+          refusal={entering.refusal}
+          rules={{ precondition_failed: words.changedSince }}
+        />
         <AsRead list={list} />
         {renamed.length === 0 ? null : (
           <>
@@ -148,19 +187,16 @@ export function ImportCandidates(): ReactNode {
   ).map((id) => ({
     id,
     headings: [headings[id]],
+    isOfSeveral: id === "groups",
     rule: rules[id],
     isRequired: id !== "groups",
   }));
   return (
-    <ListEntry<ImportedCandidateRecords>
+    <ListEntry<Looked>
       parent={parent}
       columns={columns}
       rowKey="reference"
-      check={(checking, list) =>
-        checking.answerTo("POST", `${PATH}?preview=true&replace_names=true`, {
-          file: asSeparatedValues(list.columns, list.rows),
-        })
-      }
+      check={look}
       confirm={(list, leave, answered) => (
         <ToEnter
           list={list}

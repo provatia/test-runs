@@ -91,8 +91,8 @@ pub(super) fn difficulty(index: usize) -> f64 {
 }
 
 /// Refuses a cohort score that can leave the scale its sheet states, since
-/// the kernel takes no score that its outcome does not hold. A standardised
-/// one leaves any.
+/// the platform writes the end of the scale in its place. A standardised one
+/// leaves any.
 pub(super) fn scale_refusal(sheet: &FormatSheet) -> Result<()> {
     let Some(cohort) = &sheet.cohort_score else {
         return Ok(());

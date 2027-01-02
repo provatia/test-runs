@@ -181,6 +181,8 @@ fn misnamed(
         .collect();
     let misnamed: Vec<&str> = values
         .identifiers(variable)
+        .into_iter()
+        .flatten()
         .filter(|name| !parts.contains(name))
         .collect();
     (!parts.is_empty() && !misnamed.is_empty()).then(|| {

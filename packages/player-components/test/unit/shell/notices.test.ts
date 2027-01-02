@@ -156,10 +156,9 @@ test("a connection that comes back while the test is paused is no longer told as
   notices.snapshot = snapshotAt("I1", { ...holding, isConnected: false });
   await vi.advanceTimersByTimeAsync(3_000);
   await notices.updateComplete;
-  expect(told(notices)).toContain(STRINGS.offline);
+  expect(told(notices)).toContain(STRINGS.offlineSuspended);
   const back = await after(notices, snapshotAt("I1", holding));
-  expect(back).not.toContain(STRINGS.offline);
-  expect(back).not.toContain(STRINGS.online);
+  expect(back).toEqual([STRINGS.suspendedUnsent]);
   await vi.advanceTimersByTimeAsync(600_000);
   await notices.updateComplete;
   expect(told(notices)).toEqual(back);
@@ -167,6 +166,53 @@ test("a connection that comes back while the test is paused is no longer told as
     STRINGS.online,
     STRINGS.resumed,
   ]);
+});
+
+/** player/shell#Test ended without a connection */
+test("after the end a lost connection is told as long as an answer is still to be sent, and does not ask to go on answering", async () => {
+  const notices = await placed();
+  const over = { state: "completed", isConnected: false } as const;
+  notices.snapshot = snapshotAt("I1", { ...over, isHolding: true });
+  await vi.advanceTimersByTimeAsync(3_000);
+  await notices.updateComplete;
+  expect(told(notices)).toEqual([STRINGS.offlineOver]);
+  expect(await after(notices, snapshotAt("I1", over))).toEqual([]);
+  // A comment is saved apart from the answers.
+  notices.comments = "saving";
+  await notices.updateComplete;
+  expect(told(notices)).toEqual([STRINGS.offlineOver]);
+});
+
+/** player/shell#Connection that comes and goes during a pause */
+test("where an answer cannot be sent and the kernel can still be read, a lost connection is told once in a pause, and again after it", async () => {
+  const notices = await placed();
+  const reads = { isHolding: true, state: "suspended" } as const;
+  const writes = { ...reads, isConnected: false } as const;
+  notices.snapshot = snapshotAt("I1", writes);
+  await vi.advanceTimersByTimeAsync(3_000);
+  await notices.updateComplete;
+  expect(told(notices)).toEqual([
+    STRINGS.offlineSuspended,
+    STRINGS.suspendedUnsent,
+  ]);
+  const changed = vi.fn();
+  const observer = new MutationObserver(changed);
+  await after(notices, snapshotAt("I1", reads));
+  observer.observe(notices.renderRoot, { childList: true, subtree: true });
+  for (let turn = 0; turn < 3; turn += 1) {
+    await after(notices, snapshotAt("I1", writes));
+    await vi.advanceTimersByTimeAsync(20_000);
+    await after(notices, snapshotAt("I1", reads));
+  }
+  expect(told(notices)).toEqual([STRINGS.suspendedUnsent]);
+  expect(changed).not.toHaveBeenCalled();
+  observer.disconnect();
+  expect(
+    await after(
+      notices,
+      snapshotAt("I1", { isHolding: true, isConnected: false }),
+    ),
+  ).toEqual([STRINGS.offline, STRINGS.resumed]);
 });
 
 test("on a break neither the connection nor the suspension is told, which the screen of the break tells", async () => {
@@ -186,6 +232,69 @@ test("on a break neither the connection nor the suspension is told, which the sc
     ),
   ).toEqual([]);
 });
+
+/**
+ * player/shell#Answer on its way at a pause
+ * player/shell#Answer that does not go during a pause
+ */
+test.each([
+  ["an answer", { isHolding: true }, undefined],
+  ["a comment", {}, "saving"],
+] as const)(
+  "a pause says that the answers are kept once the kernel has them all, and of %s that has not arrived after a second that it is not saved yet, once",
+  async (_, change, comments) => {
+    const notices = await placed();
+    const paused = { state: "suspended" } as const;
+    notices.comments = comments;
+    expect(
+      await after(notices, snapshotAt("I1", { ...paused, ...change })),
+    ).toEqual([]);
+    await vi.advanceTimersByTimeAsync(900);
+    await notices.updateComplete;
+    expect(told(notices)).toEqual([]);
+    notices.comments = undefined;
+    expect(await after(notices, snapshotAt("I1", paused))).toEqual([
+      STRINGS.suspended,
+    ]);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(told(notices)).toEqual([STRINGS.suspended]);
+
+    await after(notices, snapshotAt("I1"));
+    await vi.advanceTimersByTimeAsync(6_000);
+    notices.comments = comments;
+    await after(notices, snapshotAt("I1", { ...paused, ...change }));
+    await vi.advanceTimersByTimeAsync(1_000);
+    await notices.updateComplete;
+    expect(told(notices)).toEqual([STRINGS.suspendedUnsent]);
+    const changes: MutationRecord[] = [];
+    const observer = new MutationObserver((records) => {
+      changes.push(...records);
+    });
+    observer.observe(notices.renderRoot, {
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+    for (let tries = 0; tries < 5; tries += 1) {
+      await after(
+        notices,
+        snapshotAt("I1", {
+          ...paused,
+          ...change,
+          hasUnstored: tries % 2 === 1,
+        }),
+      );
+      await vi.advanceTimersByTimeAsync(20_000);
+    }
+    observer.disconnect();
+    expect(changes).toEqual([]);
+    expect(told(notices)).toEqual([STRINGS.suspendedUnsent]);
+    notices.comments = undefined;
+    expect(await after(notices, snapshotAt("I1", paused))).toEqual([
+      STRINGS.suspended,
+    ]);
+  },
+);
 
 /** player/shell#End of a pause */
 test("that a pause is over is told for some seconds, and not after a break, which tells it itself", async () => {
@@ -212,6 +321,11 @@ test("that a pause is over is told for some seconds, and not after a break, whic
       breaks: { state: "running", secondsLeft: 600 },
     }),
   );
+  expect(await after(notices, snapshotAt("I1"))).toEqual([]);
+
+  // One that the pause ended, or that was over before it.
+  notices.isAway = true;
+  await after(notices, snapshotAt("I1", { state: "suspended" }));
   expect(await after(notices, snapshotAt("I1"))).toEqual([]);
 });
 
@@ -317,14 +431,10 @@ test("without a connection, the candidate is told what becomes of what they aske
   ).toEqual([STRINGS.offlineUnstored]);
 });
 
-/**
- * player/shell#Test busy while the storage of the device is full
- * player/shell#Attempt suspended while the storage of the device is full
- */
+/** player/shell#Test busy while the storage of the device is full */
 test.each([
   ["busy", { isUnavailable: true }, "unavailable"],
   ["of a suspended service", { isTenantSuspended: true }, "tenantSuspended"],
-  ["paused", { state: "suspended" }, "suspended"],
 ] as const)(
   "while the test is %s, nobody is told that an answer is kept which the device did not take",
   async (_, state, notice) => {
@@ -571,6 +681,36 @@ test("an end that is moved, or set where there was none, is told of with the min
   // The test's own time ends it first, whatever becomes of the end.
   const limited = await placed(at(7_200, 900));
   expect(await after(limited, at(3_600, 899), 1)).toEqual([]);
+});
+
+/** player/shell#End moved past the time of the last test part */
+test("an end that is moved past the time of the last part is told of with the minutes of the part", async () => {
+  const at = (seconds: number, untilDeliveryEnd: number, isFirst: boolean) =>
+    snapshotAt("I1", {
+      timers: [left(seconds, "section")],
+      untilDeliveryEnd,
+      deliveryEndComesFirst: isFirst,
+    });
+  const notices = await placed(at(1_200, 300, true));
+  expect(told(notices)).toEqual([STRINGS.timeLeft("5 minutes")]);
+  expect(await after(notices, at(1_199, 11_099, false), 1)).toEqual([
+    `${STRINGS.moreTime} ${STRINGS.timeLeftFor("19 minutes", "Warm-up")}`,
+  ]);
+  // The end comes nearer, and nobody comes to it.
+  const second = await placed(at(1_200, 11_099, false));
+  expect(await after(second, at(1_199, 1_800, false), 1)).toEqual([]);
+});
+
+/** player/shell#Test without a time limit days before the delivery's end */
+test("an end that comes within a day by passing is no change, and one moved there is", async () => {
+  const at = (untilDeliveryEnd: number) =>
+    snapshotAt("I1", { untilDeliveryEnd });
+  const notices = await placed(at(86_401));
+  expect(await after(notices, at(86_399))).toEqual([]);
+  const moved = await placed(at(259_200));
+  expect(await after(moved, at(3_600), 1)).toEqual([
+    `${STRINGS.lessTime} ${STRINGS.timeLeft("1 hour")}`,
+  ]);
 });
 
 test("what the network adds to a time, a time that stands still, and one that passed while the device slept are no change", async () => {
@@ -831,7 +971,7 @@ test.each([
   async (holds, seconds, text) => {
     const notices = await placed();
     notices.locale = INDONESIAN;
-    notices.minimumTimeHold = { holds, seconds };
+    notices.held = { holds, seconds };
     await notices.updateComplete;
     expect(told(notices).join()).toMatch(new RegExp(`^${text}`, "u"));
   },
@@ -864,7 +1004,7 @@ test.each([
   "%s: what a minimum time held back is told as allowed in the same notice once the seconds told have passed, and not before",
   async (holds, until, now, nowInIndonesian) => {
     const notices = await placed();
-    notices.minimumTimeHold = { holds, seconds: 44.2 };
+    notices.held = { holds, seconds: 44.2 };
     await notices.updateComplete;
     const [notice] = notices.shadowRoot?.querySelectorAll("p") ?? [];
     await vi.advanceTimersByTimeAsync(45_000);
@@ -875,7 +1015,7 @@ test.each([
     notices.locale = INDONESIAN;
     await notices.updateComplete;
     expect(told(notices)).toEqual([nowInIndonesian]);
-    notices.minimumTimeHold = { holds, seconds: 44.2 };
+    notices.held = { holds, seconds: 44.2 };
     notices.locale = ENGLISH;
     await notices.updateComplete;
     expect(told(notices)).toEqual([until]);
@@ -885,7 +1025,7 @@ test.each([
 /** player/shell#Attempt suspended while a minimum time holds */
 test("a minimum time stands still while the attempt is suspended, and one that has passed stays so", async () => {
   const notices = await placed();
-  notices.minimumTimeHold = { holds: "move", seconds: 45 };
+  notices.held = { holds: "move", seconds: 45 };
   await notices.updateComplete;
   await vi.advanceTimersByTimeAsync(40_000);
   await after(notices, snapshotAt("I1", { state: "suspended" }));

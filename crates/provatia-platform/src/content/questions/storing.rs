@@ -29,8 +29,7 @@ pub(crate) enum Target<I> {
     /// As version 1 of a new content object, in this root or, without one, in
     /// a root of its own.
     New(Option<RootId>),
-    /// As the next version of the content object, at the place of an earlier
-    /// one.
+    /// As the next version of the content object, at this place.
     NextVersion(I, Place),
 }
 
@@ -79,7 +78,7 @@ impl Written<'_> {
     }
 
     /// Its document, which declares `identifier`.
-    fn document(self, identifier: &Identifier) -> String {
+    pub(super) fn document(self, identifier: &Identifier) -> String {
         match self {
             Self::Question(question) => question.document(identifier),
             Self::Passage(passage) => passage.document(identifier),

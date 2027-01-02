@@ -182,12 +182,12 @@ test("a recording that is played falls silent as the test is paused, and plays a
   await expect.poll(buttons).toEqual([ENGLISH_RECORDING.stopPlaying]);
   const audio = play.mock.contexts[0] as HTMLAudioElement;
 
-  item.readOnly = true;
+  item.suspended = true;
   await expect.poll(buttons).toEqual([ENGLISH_RECORDING.play]);
   expect(audio.paused).toBe(true);
   expect(audio.ended).toBe(false);
 
-  item.readOnly = false;
+  item.suspended = false;
   // The second of two presses would undo the first.
   await new Promise((resolve) => setTimeout(resolve, 600));
   await press(component, ENGLISH_RECORDING.play);

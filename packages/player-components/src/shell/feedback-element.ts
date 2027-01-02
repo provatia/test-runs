@@ -4,6 +4,7 @@ import type { PropertyDeclarations, PropertyValues } from "lit";
 
 import {
   type ActiveSupports,
+  holdsRecordings,
   NO_SUPPORTS,
 } from "../accessibility/active-supports.js";
 import { AppliedPresentation } from "../accessibility/applied-presentation.js";
@@ -30,6 +31,7 @@ export abstract class FeedbackElement extends LaterElement {
   static override properties: PropertyDeclarations = {
     catalogCards: { attribute: false, hasChanged: isContentChanged },
     supports: { attribute: false },
+    suspended: { attribute: false },
     base: { attribute: false },
     registry: { attribute: false },
   };
@@ -45,6 +47,13 @@ export abstract class FeedbackElement extends LaterElement {
    * document gives them; none unless the host gives them.
    */
   declare supports: ActiveSupports;
+
+  /**
+   * Whether the attempt stands still, as while a client has it suspended,
+   * false unless the host gives another: what sounds in the feedback stops, no
+   * control plays it, and it goes on from where it stood afterwards.
+   */
+  declare suspended: boolean;
 
   /**
    * The kernel's base URL, against which the path-absolute asset URLs of
@@ -71,6 +80,7 @@ export abstract class FeedbackElement extends LaterElement {
     super();
     this.catalogCards = [];
     this.supports = NO_SUPPORTS;
+    this.suspended = false;
     this.base = undefined;
     this.registry = defaultRegistry;
   }
@@ -119,6 +129,7 @@ export abstract class FeedbackElement extends LaterElement {
         registry,
         base: new URL(base),
         locale,
+        holdsMedia: holdsRecordings(this.supports),
         unloaded: (error) => this.#report(error),
       });
       this.parts = parts;

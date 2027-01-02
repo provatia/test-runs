@@ -6,10 +6,10 @@ use serde_json::{Value, json};
 
 use crate::support::documents::{
     ITEM_TYPE, SECTION_TYPE, STIMULUS_TYPE, TEST_TYPE, item, item_ref, keyed_item, package,
-    section, section_ref, stimulus, test,
+    section, section_ref, stimulus, test, with_resources,
 };
 use crate::support::operations::EVERY_SCOPE;
-use crate::support::{CandidateAttempt, Tenant, TenantClient};
+use crate::support::{CandidateAttempt, Checked, Tenant, TenantClient};
 
 /// A tenant that may read and write content.
 async fn content_tenant() -> Tenant {
@@ -187,29 +187,15 @@ async fn a_document_whose_files_changed_gains_a_version() {
 async fn an_item_with_a_module_gains_a_version_where_any_file_changed() {
     let tenant = content_tenant().await;
     let client = &tenant.client;
-    let mut moons = package_files("moons");
-    let other = item("other", "Other", None);
     let added = [
-        ("items/other.xml", ITEM_TYPE, other.as_str()),
-        ("data/moons.json", "webcontent", "[2]"),
+        (
+            ITEM_TYPE,
+            "items/other.xml".to_owned(),
+            item("other", "Other", None),
+        ),
+        ("webcontent", "data/moons.json".to_owned(), "[2]".to_owned()),
     ];
-    let declared = added
-        .iter()
-        .map(|(path, of, _)| {
-            format!(r#"<resource identifier="{}" type="{of}" href="{path}"><file href="{path}"/></resource>"#, path.replace('/', "-"))
-        })
-        .collect::<Vec<String>>()
-        .concat();
-    for (_, manifest) in moons
-        .iter_mut()
-        .filter(|(name, _)| name == "imsmanifest.xml")
-    {
-        let text = String::from_utf8_lossy(manifest);
-        *manifest = text
-            .replace("</resources>", &format!("{declared}</resources>"))
-            .into_bytes();
-    }
-    moons.extend(added.map(|(path, _, text)| (path.to_owned(), text.as_bytes().to_vec())));
+    let moons = with_resources(package_files("moons"), &added);
     import(client, &moons).await;
     let again = import(client, &moons).await;
     assert!(versions(&again).iter().all(|(_, _, unchanged)| *unchanged));
@@ -575,4 +561,308 @@ async fn an_export_holds_a_passage_once_for_the_questions_of_two_imports() {
             assert_eq!(taken["items"].as_array().map(Vec::len), Some(2));
         }
     }
+}
+
+/// Stores two versions of the passage of [`about_one_passage`] at the path at
+/// which `import` holds it, the second with `sentence`, and both with a picture.
+async fn revise_passage(client: &TenantClient, import: &Value, sentence: &str) {
+    let passage = &import["stimuli"][0];
+    let root = text(import, "root");
+    let picture = r#"<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>"#;
+    let path = text(passage, "path").replace("p.xml", "moon.svg");
+    let stored = client
+        .upload(root, &path, "image/svg+xml", picture.as_bytes(), None)
+        .await;
+    assert_eq!(stored.status, StatusCode::CREATED, "{}", stored.text());
+    let (passage, path) = (text(passage, "id"), text(passage, "path"));
+    for sentence in ["Mars has a moon.", sentence] {
+        let shown = format!(r#"{sentence} <img src="moon.svg" alt="A moon"/>"#);
+        let revised =
+            stimulus("passage", "Moons").replace("Mars has two moons, Phobos and Deimos.", &shown);
+        let stored = client
+            .create_version(passage, root, path, &revised, None)
+            .await;
+        assert_eq!(stored.status, StatusCode::CREATED, "{}", stored.text());
+    }
+}
+
+/// The answer to creating the test `name`, in the root of `holder`, an import
+/// or a root of placements, of its second item and then its first.
+async fn create_test_of(client: &TenantClient, holder: &Value, name: &str) -> Checked {
+    let root = holder["root"]
+        .as_str()
+        .unwrap_or_else(|| text(holder, "id"));
+    let [one, two] = [0, 1].map(|index| text(&holder["items"][index], "path"));
+    let members = item_ref("I1", two) + &item_ref("I2", one);
+    let path = format!("{name}.xml");
+    client
+        .create_content(root, &path, &test(name, &members), None)
+        .await
+}
+
+/// The sentence about the moons of Mars that the passage of the item has which
+/// `attempt` is at.
+async fn passage_read(attempt: &CandidateAttempt) -> String {
+    let view = attempt.view().await;
+    let markup = text(&view["stimuli"][0], "markup");
+    let (_, sentence) = markup.split_once("Mars has ").expect("the passage");
+    sentence
+        .split_inclusive('.')
+        .next()
+        .unwrap_or("")
+        .to_owned()
+}
+
+/// kernel/content-repository#Unchanged passage revised after the import
+#[tokio::test]
+async fn a_candidate_reads_the_revision_of_a_passage_that_an_import_found_unchanged() {
+    for directory in ["", "again/"] {
+        let tenant = Tenant::new(&EVERY_SCOPE).await;
+        let first = import(&tenant.client, &about_one_passage("", ["One", "Two"])).await;
+        let revised = about_one_passage(directory, ["One", "Two, revised"]);
+        import(&tenant.client, &revised).await;
+        let third = import(&tenant.client, &revised).await;
+        assert!(versions(&third).iter().all(|(_, _, unchanged)| *unchanged));
+        revise_passage(&tenant.client, &first, "Mars has moons.").await;
+        let attempt = CandidateAttempt::start_of_test(tenant, async |tenant| {
+            let test = create_test_of(&tenant.client, &third, "now").await;
+            let test = test.created_id();
+            let later = format!("/v1/content/{test}/versions/1/superseded-content");
+            let later = tenant.client.get(&later).await;
+            assert_eq!(later.json()["data"], json!([]), "{directory}");
+            test
+        })
+        .await;
+        for item in ["I1", "I2"] {
+            assert_eq!(passage_read(&attempt).await, "moons.", "{directory} {item}");
+            attempt.move_from(item, "next").await;
+        }
+    }
+}
+
+/// kernel/content-repository#Passage revised in the roots of both imports
+#[tokio::test]
+async fn a_candidate_reads_with_each_question_the_passage_stored_beside_it() {
+    for (titles, read) in [
+        (["One", "Two, revised"], ["a pair of moons.", "moons."]),
+        (["One, revised", "Two"], ["moons.", "a pair of moons."]),
+    ] {
+        let tenant = Tenant::new(&EVERY_SCOPE).await;
+        let first = import(&tenant.client, &about_one_passage("", ["One", "Two"])).await;
+        let second = import(&tenant.client, &about_one_passage("", titles)).await;
+        revise_passage(&tenant.client, &second, "Mars has a pair of moons.").await;
+        revise_passage(&tenant.client, &first, "Mars has moons.").await;
+        let attempt = CandidateAttempt::start_of_test(tenant, async |tenant| {
+            let items = [0, 1].map(|index| json!({ "item": second["items"][index]["id"] }));
+            let root = json!({ "items": items });
+            let root = tenant.client.post_json("/v1/roots", &root, None).await;
+            let test = create_test_of(&tenant.client, &root.json(), "now").await;
+            test.created_id()
+        })
+        .await;
+        for (item, sentence) in ["I1", "I2"].into_iter().zip(read) {
+            assert_eq!(passage_read(&attempt).await, sentence, "{titles:?} {item}");
+            attempt.move_from(item, "next").await;
+        }
+    }
+}
+
+/// kernel/content-repository#Path that leads to two versions
+#[tokio::test]
+async fn a_test_whose_questions_find_two_passages_at_one_path_is_refused() {
+    for (titles, unchanged) in [(["One", "Two, revised"], 0), (["One, revised", "Two"], 1)] {
+        let tenant = Tenant::new(&EVERY_SCOPE).await;
+        let client = &tenant.client;
+        import(client, &about_one_passage("", ["One", "Two"])).await;
+        let second = import(client, &about_one_passage("", titles)).await;
+        revise_passage(client, &second, "Mars has a pair of moons.").await;
+        let refused = create_test_of(client, &second, "now").await;
+        assert_eq!(
+            refused.status,
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "{}",
+            refused.text()
+        );
+        let refused = refused.json();
+        assert_eq!(refused["code"], "invalid_content");
+        assert_eq!(refused["errors"][0]["file"], "p.xml", "{refused}");
+        assert_eq!(refused["errors"].as_array().map(Vec::len), Some(1));
+
+        let question = &second["items"][unchanged];
+        let (root, path) = (text(&second, "root"), text(question, "path"));
+        let document = client.root_file(root, path).await;
+        let stored = client
+            .create_version(text(question, "id"), root, path, document.text(), None)
+            .await;
+        assert_eq!(stored.status, StatusCode::CREATED, "{}", stored.text());
+        let attempt = CandidateAttempt::start_of_test(tenant, async |tenant| {
+            let test = create_test_of(&tenant.client, &second, "now").await;
+            test.created_id()
+        })
+        .await;
+        for item in ["I1", "I2"] {
+            let read = passage_read(&attempt).await;
+            assert_eq!(read, "a pair of moons.", "{titles:?} {item}");
+            attempt.move_from(item, "next").await;
+        }
+    }
+}
+
+/// kernel/content-repository#Section that leads to an earlier version of a question
+#[tokio::test]
+async fn a_test_that_leads_to_two_versions_of_a_question_is_refused() {
+    let tenant = content_tenant().await;
+    let client = &tenant.client;
+    let red = |title: &str| item("red", title, None);
+    let set = section("set", "A set", &item_ref("I1", "red.xml"));
+    let files = package(&[
+        (ITEM_TYPE, "red.xml".to_owned(), red("Red")),
+        (SECTION_TYPE, "set.xml".to_owned(), set),
+    ]);
+    import(client, &files).await;
+    let again = import(client, &files).await;
+    let (question, root) = (text(&again["items"][0], "id"), text(&again, "root"));
+    let stored = client
+        .create_version(question, root, "red.xml", &red("Redder"), None)
+        .await;
+    assert_eq!(stored.status, StatusCode::CREATED, "{}", stored.text());
+    let members = section_ref("S2", "set.xml") + &item_ref("I2", "red.xml");
+    let refused = client
+        .create_content(root, "now.xml", &test("now", &members), None)
+        .await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+    let refused = refused.json();
+    assert_eq!(refused["code"], "invalid_content");
+    assert_eq!(refused["errors"][0]["file"], "red.xml", "{refused}");
+    assert_eq!(refused["errors"].as_array().map(Vec::len), Some(1));
+}
+
+/// kernel/content-repository#Passage revised after a test was delivered
+#[tokio::test]
+async fn a_candidate_reads_the_passage_that_the_test_delivered_pins() {
+    let tenant = Tenant::new(&EVERY_SCOPE).await;
+    let first = import(&tenant.client, &about_one_passage("", ["One", "Two"])).await;
+    let revised = about_one_passage("", ["One", "Two, revised"]);
+    let second = import(&tenant.client, &revised).await;
+    let not_begun = create_test_of(&tenant.client, &second, "now").await;
+    let not_begun = tenant.client.deliver_test(&not_begun.created_id()).await;
+    let begun = CandidateAttempt::start_of(tenant, &revised).await;
+    begun.view().await;
+    for import in [&first, &second] {
+        revise_passage(&begun.tenant.client, import, "Mars has moons.").await;
+    }
+
+    let later = CandidateAttempt::start_through(begun.tenant.clone(), &not_begun, "late").await;
+    for attempt in [&begun, &later] {
+        for item in ["I1", "I2"] {
+            let read = passage_read(attempt).await;
+            assert_eq!(read, "two moons, Phobos and Deimos.", "{item}");
+            attempt.move_from(item, "next").await;
+        }
+    }
+}
+
+/// kernel/content-repository#Package from before the revision of a passage
+#[tokio::test]
+async fn an_import_after_the_revision_of_a_passage_brings_its_own() {
+    let tenant = Tenant::new(&EVERY_SCOPE).await;
+    let client = &tenant.client;
+    let revised = about_one_passage("", ["One", "Two, revised"]);
+    let first = import(client, &about_one_passage("", ["One", "Two"])).await;
+    import(client, &revised).await;
+    revise_passage(client, &first, "Mars has moons.").await;
+
+    let last = import(client, &revised).await;
+    let expected = [
+        ("p.xml", 4, false),
+        ("one.xml", 2, false),
+        ("two.xml", 3, false),
+        ("test.xml", 3, false),
+    ];
+    assert_eq!(versions(&last), listed(&expected));
+    let passage = &last["stimuli"][0]["id"];
+    assert_eq!(
+        last["restored"],
+        json!([{ "content": passage, "version": 1 }])
+    );
+    let attempt = CandidateAttempt::start_of_test(tenant, async |tenant| {
+        let test = create_test_of(&tenant.client, &last, "now").await;
+        test.created_id()
+    })
+    .await;
+    let read = passage_read(&attempt).await;
+    assert_eq!(read, "two moons, Phobos and Deimos.");
+}
+
+/// kernel/content-repository#Export of a passage revised after an import found it unchanged
+#[tokio::test]
+async fn an_export_holds_the_revision_of_a_passage_with_its_picture() {
+    for directory in ["", "again/"] {
+        let tenant = content_tenant().await;
+        let client = &tenant.client;
+        let first = import(client, &about_one_passage("", ["One", "Two"])).await;
+        let revised = about_one_passage(directory, ["One", "Two, revised"]);
+        let second = import(client, &revised).await;
+        revise_passage(client, &first, "Mars has moons.").await;
+
+        let [one, two] = [0, 1].map(|index| text(&second["items"][index], "id"));
+        let items = json!({ "items": [{ "item": two }, { "item": one }] });
+        let root = client.post_json("/v1/roots", &items, None).await;
+        let assembled = create_test_of(client, &root.json(), "assembled").await;
+        let assembled = assembled.created_id();
+        let of_second = create_test_of(client, &second, "now").await.created_id();
+        let of_test = |test: &str| json!({ "test": test, "test_version": 1 });
+        let alone = json!({ "items": [{ "item": two, "version": 2 }] });
+        for (body, count) in [
+            (of_test(&assembled), 2),
+            (of_test(&of_second), 2),
+            (alone, 1),
+        ] {
+            let package = package_of(client, &body).await;
+            let passages: Vec<&str> = package
+                .iter()
+                .filter_map(|(path, _)| path.strip_suffix("p.xml"))
+                .collect();
+            assert_eq!(passages.len(), 1, "{directory}: {body}");
+            let passage = bytes_at(&package, &format!("{}p.xml", passages[0]));
+            assert!(String::from_utf8_lossy(passage).contains("Mars has moons."));
+            bytes_at(&package, &format!("{}moon.svg", passages[0]));
+            let other = content_tenant().await;
+            let taken = import(&other.client, &package).await;
+            assert_eq!(taken["items"].as_array().map(Vec::len), Some(count));
+        }
+    }
+}
+
+/// kernel/content-repository#Export of a passage revised with another picture than its question's
+#[tokio::test]
+async fn an_export_of_two_pictures_at_one_path_is_refused_naming_it() {
+    let tenant = content_tenant().await;
+    let client = &tenant.client;
+    let first = import(client, &about_one_passage("", ["One", "Two"])).await;
+    let shown = r#"<qti-item-body><p><img src="moon.svg" alt="A moon"/></p>"#;
+    let two = item("two", "Two", Some("p.xml")).replace("<qti-item-body>", shown);
+    let picture = r#"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>"#;
+    let with_picture = package(&[
+        (
+            STIMULUS_TYPE,
+            "p.xml".to_owned(),
+            stimulus("passage", "Moons"),
+        ),
+        (
+            ITEM_TYPE,
+            "one.xml".to_owned(),
+            item("one", "One", Some("p.xml")),
+        ),
+        (ITEM_TYPE, "two.xml".to_owned(), two),
+        ("webcontent", "moon.svg".to_owned(), picture.to_owned()),
+    ]);
+    let second = import(client, &with_picture).await;
+    revise_passage(client, &first, "Mars has moons.").await;
+
+    let test = create_test_of(client, &second, "now").await.created_id();
+    let asked = json!({ "test": test, "test_version": 1 });
+    let refused = client.post_json("/v1/exports", &asked, None).await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(refused.text().contains("moon.svg"), "{}", refused.text());
 }

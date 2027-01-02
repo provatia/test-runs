@@ -413,6 +413,11 @@ impl ItemSession {
         self.stopped_interacting
     }
 
+    /// Sets what [`ItemSession::stopped_interacting`] gives.
+    pub(crate) fn set_stopped_interacting(&mut self, at: Option<Timestamp>) {
+        self.stopped_interacting = at;
+    }
+
     /// The time the open attempt began interacting, or `None` while no
     /// attempt is interacting.
     pub(crate) fn interacting_since(&self) -> Option<Timestamp> {

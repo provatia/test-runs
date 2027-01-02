@@ -181,12 +181,12 @@ async fn a_tests_structure_gives_its_time_limits_titles_and_how_many_items_are_p
             &json!({ "minimum_seconds": 60.0, "maximum_seconds": 5400.0 }),
             &json!(true),
             &json!("Astronomy"),
-            (&json!("SUBJECTS"), &json!(true)),
+            (&json!("SUBJECTS"), &json!(false)),
             &json!({ "minimum_seconds": 20.0, "maximum_seconds": 600.0 }),
             (
                 &json!(1),
                 &json!(true),
-                &json!({ "shown": true, "spares_blanks": true })
+                &json!({ "wrong_answer": "points", "no_answer": "nothing" })
             )
         ),
         "{description}"
@@ -612,6 +612,7 @@ async fn an_items_description_says_what_will_not_work_in_it() {
     let description = description_of(client, &sound).await;
     assert_eq!(description.get("key_fault"), None);
     assert_eq!(description["unmatched_keys"], json!([]));
+    assert_eq!(description.get("hidden_entries"), None);
     assert_eq!(description["companion_materials"], json!([]));
 
     let correct = "<qti-correct-response><qti-value>A</qti-value></qti-correct-response>";
@@ -657,5 +658,36 @@ async fn an_items_description_says_what_will_not_work_in_it() {
             "line": 2,
             "column": 3,
         }])
+    );
+}
+
+/// kernel/content-repository#Client reads an entry that no answer reaches
+#[tokio::test]
+async fn an_items_description_gives_the_entries_of_a_mapping_that_no_answer_reaches() {
+    let tenant = Tenant::new(&["content:read", "content:write"]).await;
+    let client = &tenant.client;
+    let root = client.create_root().await;
+    let correct = "<qti-correct-response><qti-value>A</qti-value></qti-correct-response>";
+    let typed = r#"<qti-mapping><qti-map-entry map-key="Mimas" mapped-value="0.5"/><qti-map-entry map-key="Mimas" mapped-value="1" case-sensitive="true"/></qti-mapping>"#;
+    let typed = keyed_item("dione", "A", "")
+        .replace(correct, typed)
+        .replace(r#"base-type="identifier""#, r#"base-type="string""#)
+        .replace("match_correct", "map_response");
+    let body = typed.find("<qti-choice-interaction").expect("a choice");
+    let end = "</qti-choice-interaction>";
+    let after = typed.find(end).expect("its end") + end.len();
+    let typed = format!(
+        r#"{}<p><qti-text-entry-interaction response-identifier="RESPONSE"/></p>{}"#,
+        &typed[..body],
+        &typed[after..]
+    );
+    let typed = client
+        .create_content(&root, "items/dione.xml", &typed, None)
+        .await
+        .created_id();
+    let description = description_of(client, &typed).await;
+    assert_eq!(
+        description["hidden_entries"],
+        json!([{ "variable": "RESPONSE", "keys": ["Mimas"] }])
     );
 }

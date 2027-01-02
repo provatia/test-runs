@@ -108,8 +108,8 @@ The assessment platform SHALL follow the event log of each organisation's tenant
 - **THEN** the log holds one `entry.completed` event for the entry
 
 #### Scenario: Long responses to a long item
-- **WHEN** a candidate completes an attempt whose responses hold the 4 MiB that the kernel records at most, to an essay item of 65 MiB, whose pictures its document holds, in a test whose document is longer than 2 MiB
-- **THEN** the entry is `completed` and its essay is a response to mark, without a number in the test
+- **WHEN** a candidate completes an attempt whose responses hold the 4 MiB that the kernel records at most, to an essay item of a test, the documents of both as long as the 2 MiB that the kernel stores at most
+- **THEN** the entry is `completed` and its essay is a response to mark, with its number in the test
 
 #### Scenario: Delivery deleted by another client
 - **WHEN** another client of the tenant deletes the delivery of an examination, and the assessment platform then reads that the delivery was rescored and closed and that an attempt was completed
