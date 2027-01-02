@@ -2,8 +2,8 @@
  * A choice of a question that is pressed to pick it up or to pair it, a
  * `button`: with the edge of a choice, `aria-pressed="true"`, or
  * `aria-checked="true"` of a radio button, as one selected, and
- * `aria-disabled="true"` as one that cannot be. The system's colours replace
- * every other, and leave out shadows.
+ * `data-refused` as one that cannot be. The system's colours replace every
+ * other, and leave out shadows.
  */
 .provatia-pick {
   min-width: var(--provatia-semantic-size-target);
@@ -55,7 +55,7 @@
       var(--provatia-semantic-color-surface-default);
 }
 
-.provatia-pick[aria-disabled="true"] {
+.provatia-pick[data-refused] {
   border-color: var(--provatia-semantic-color-border-subtle);
   background: var(--provatia-semantic-color-surface-disabled);
   color: var(--provatia-semantic-color-text-disabled);
@@ -63,7 +63,7 @@
 }
 
 @media (forced-colors: active) {
-  .provatia-pick[aria-disabled="true"] {
+  .provatia-pick[data-refused] {
     color: GrayText;
   }
 

@@ -1,5 +1,6 @@
-import "@provatia/tokens/tokens.css";
 /** The page of a question the item bank holds, and its change. */
+import "@provatia/tokens/tokens.css";
+
 import type { AnnulmentOfQuestion, Scope } from "@provatia/platform-client";
 import { ENGLISH as PLAYER } from "@provatia/player-components/locales";
 import { expect, test } from "vitest";
@@ -14,6 +15,7 @@ import {
   buttonOf,
   drawn,
   keptDrafts,
+  linkTo,
   notEditable,
   press,
   refused,
@@ -680,10 +682,6 @@ async function openHeld(
   return host;
 }
 
-/** The text of the link in `host` to `path`, if it holds one. */
-const linkTo = (host: Element, path: string) =>
-  host.querySelector(`a[href="${path}"]`)?.textContent;
-
 /** platform/staff-interface/questions#Wrong key found after an examination */
 test("the page of a question names each examination that holds it, and leads to giving the latest version to those with an earlier one", async () => {
   const { used } = ITEM_BANK;
@@ -784,7 +782,9 @@ async function askToAnnul(
         }
         return answered;
       }
-      return undefined;
+      return path === "/v1/attempts/att_2/result"
+        ? { name: "Rina Halim" }
+        : undefined;
     },
   );
   press(await shownButton(host, ITEM_BANK.used.annulOf(given.title)));
@@ -866,6 +866,29 @@ test("points given while people still write say so, and without a reason nothing
   expect(host.textContent).not.toContain(ITEM_BANK.used.annulled);
 });
 
+/** platform/staff-interface/examinations#Rescored while an interview is taken back */
+test("points refused for a released result that lacks a score lead to it by name", async () => {
+  const { host, dialog } = await askToAnnul(
+    examinationOf("exm_1", "Planets, June", [3, 640, 640]),
+    { candidates: 640, still_writing: 0, maximum: 5 },
+    () => refused(409, "source_missing", [], ["att_2"]),
+  );
+  await userEvent.fill(
+    dialog.getByRole("textbox", { name: ITEM_BANK.used.annulment.reason }),
+    "B and C are both right",
+  );
+  await userEvent.click(
+    dialog.getByRole("button", { name: "Give 5 points to 640 people" }),
+  );
+  await expect
+    .poll(() => linkTo(dialog.element(), "/examinations/exm_1/results/att_2"))
+    .toBe("The result of Rina Halim");
+  expect(dialog.element().textContent).toContain(
+    COMMON.problems.source_missing,
+  );
+  expect(host.textContent).not.toContain(ITEM_BANK.used.annulled);
+});
+
 /** platform/staff-interface/results#Ability from before a corrected key */
 test("points given in an adaptive test say beforehand that a score of its engine stays", async () => {
   const { annulment } = ITEM_BANK.used;
@@ -914,6 +937,104 @@ test("points that a colleague gave first are said to be given, and the page show
   await expect.poll(() => host.textContent).toContain(used.annulled);
   await expect.element(dialog).not.toBeInTheDocument();
   expect(document.activeElement?.tagName).toBe("H1");
+});
+
+/** platform/staff-interface/actions#Question rescored while points for everyone are asked about */
+test("points of a question that a colleague rescored with since are given only once that is told, with all that it changed", async () => {
+  const { used } = ITEM_BANK;
+  const given = examinationOf("exm_1", "Planets, June", [2, 640, 0]);
+  const reached = {
+    candidates: 640,
+    still_writing: 0,
+    maximum: 5,
+    leaves_engine_score: false,
+  };
+  const { host, dialog, sent } = await askToAnnul(given, reached);
+  const reason = dialog.getByRole("textbox", { name: used.annulment.reason });
+  await userEvent.fill(reason, "The key was wrong");
+  const give = (named: string) => dialog.getByRole("button", { name: named });
+  Object.assign(given, { versions: [3], released: 1 });
+  Object.assign(reached, { candidates: 641, still_writing: 1, maximum: 2 });
+  await userEvent.click(give("Give 5 points to 640 people"));
+
+  await expect
+    .poll(() => dialog.element().querySelector("[role=alert]")?.textContent)
+    .toBe(COMMON.changedSince);
+  await expect
+    .element(dialog)
+    .toHaveAccessibleName("Give everyone 2 points in “Planets, June”?");
+  await expect
+    .element(dialog)
+    .toHaveAccessibleDescription(
+      [
+        used.annulment.scoredNow("3"),
+        used.annulment.reaches,
+        used.annulment.released,
+        used.annulment.stillWriting(1),
+        used.annulment.keepsQuestion,
+      ].join(" "),
+    );
+  await expect.element(reason).toHaveValue("The key was wrong");
+  expect(sent).toEqual([]);
+  expect(host.textContent).toContain(used.holds("3"));
+  await userEvent.click(give("Give 2 points to 641 people"));
+  await expect.poll(() => sent).toHaveLength(1);
+});
+
+/** What a colleague may change alone, each told before points are given. */
+test.for([
+  ["the points", { maximum: 2 }, {}],
+  ["what an engine scored", { leaves_engine_score: true }, {}],
+  ["the release", {}, { released: 1 }],
+] as const)(
+  "points for everyone wait until a change of %s is told",
+  async ([, ofReached, ofGiven]) => {
+    const { used } = ITEM_BANK;
+    const given = examinationOf("exm_1", "Planets, June", [3, 640, 0]);
+    const reached = {
+      candidates: 640,
+      still_writing: 0,
+      maximum: 5,
+      leaves_engine_score: false,
+    };
+    const { dialog, sent } = await askToAnnul(given, reached);
+    await userEvent.fill(
+      dialog.getByRole("textbox", { name: used.annulment.reason }),
+      "The key was wrong",
+    );
+    Object.assign(reached, ofReached);
+    Object.assign(given, ofGiven);
+    await userEvent.click(dialog.getByRole("button", { name: /^Give/ }));
+
+    await expect
+      .poll(() => dialog.element().querySelector("[role=alert]")?.textContent)
+      .toBe(COMMON.changedSince);
+    expect(sent).toEqual([]);
+  },
+);
+
+/** platform/staff-interface/actions#Points for everyone while people begin and end */
+test("points for everyone are given though others have begun and ended since they were asked about", async () => {
+  const { used } = ITEM_BANK;
+  const reached = {
+    candidates: 28,
+    still_writing: 2,
+    maximum: 5,
+    leaves_engine_score: false,
+  };
+  const { dialog, sent } = await askToAnnul(
+    examinationOf("exm_1", "Planets, June", [3, 28, 0]),
+    reached,
+  );
+  await userEvent.fill(
+    dialog.getByRole("textbox", { name: used.annulment.reason }),
+    "B and C are both right",
+  );
+  Object.assign(reached, { candidates: 30, still_writing: 1 });
+  await userEvent.click(
+    dialog.getByRole("button", { name: "Give 5 points to 28 people" }),
+  );
+  await expect.poll(() => sent).toHaveLength(1);
 });
 
 /** platform/staff-interface/questions#Question that a marker scores */
