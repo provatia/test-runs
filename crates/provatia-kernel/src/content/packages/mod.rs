@@ -3,11 +3,15 @@
 //! at their paths in the package, with its manifest, stored in one
 //! transaction. An item that a response processing template of the package
 //! scores holds the template's rules in the place of its reference to it. Each
-//! document becomes a new version of the content object of its kind with its
-//! QTI identifier when the tenant has one, unless it is as the latest version
-//! is, and a new content object otherwise. Each item version keeps the module
+//! document becomes a new content object, unless the tenant has one of its
+//! kind with its QTI identifier. Where it differs from the latest version of
+//! that one, it becomes a new version of it once the client says that it is
+//! one, and the package is refused otherwise: two packages of different
+//! authors may each number their items from 1. The client keeps such a package
+//! apart by a prefix of its identifiers. Each item version keeps the module
 //! locations that reading the package resolved.
 
+mod presented;
 mod reading;
 mod storing;
 mod unchanged;
@@ -17,15 +21,18 @@ use std::io;
 
 use axum::Json;
 use axum::body::{Body, Bytes};
-use axum::extract::State;
+use axum::extract::rejection::QueryRejection;
+use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use futures_util::stream::{self, StreamExt, TryStreamExt};
 use provatia_api::{
-    MAX_BODY_READ_TIME, MAX_PACKAGE_BYTES, held_length, read_limited, require_media_type,
+    InvalidField, MAX_BODY_READ_TIME, MAX_PACKAGE_BYTES, held_length, parameter, read_limited,
+    require_media_type,
 };
+use provatia_qti::{Identifier, IdentifierError};
 use provatia_qti_package::PackagedFile;
 use provatia_service::transactions::uninterrupted;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -40,7 +47,7 @@ use super::objects::{self, ContentObject};
 use super::{roots, versions};
 use crate::api::blocking;
 use crate::api::idempotency::{Claim, IdempotencyKey};
-use crate::api::problem::{ApiCredentialProblems, ApiError};
+use crate::api::problem::{ApiCredentialProblems, ApiError, Invalid};
 use crate::database::{Transaction, tenant_transaction};
 use crate::id::{ContentId, ContentKind, RootId, TenantId};
 use crate::storage::{AssetObject, Naming, Storage, UPLOAD_PART_BYTES};
@@ -98,18 +105,76 @@ pub(crate) struct Import {
     /// of which the import stored none.
     unchanged: Vec<ContentId>,
     /// The content objects of which the import stored a version with the
-    /// document of an earlier one, which a later version had replaced.
+    /// document and the files of an earlier one, which a later version had
+    /// replaced.
     restored: Vec<Restored>,
 }
 
-/// A content object that an import gave the document of an earlier version.
+/// A content object that an import gave the document and the files of an
+/// earlier version.
 #[derive(Debug, Serialize, ToSchema)]
 pub(crate) struct Restored {
     /// The content object.
     content: ContentId,
-    /// The number of the latest earlier version with the document.
+    /// The number of the latest earlier version with them.
     #[schema(minimum = 1)]
     version: i32,
+}
+
+/// What a package is to the content that has its QTI identifiers, as the query
+/// gives it.
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub(crate) struct ImportQuery {
+    /// With `true`, a document that differs from the content of its kind with
+    /// its QTI identifier is a new version of that content. With `false`, or
+    /// when omitted, a package with such a document is refused, since it may
+    /// be of somebody else, who used the same identifier for another question.
+    #[param(value_type = Option<bool>, nullable = false)]
+    new_versions: Option<String>,
+    /// What to put before the QTI identifier of each test, section, item, and
+    /// stimulus of the package, in the documents stored, which keeps them
+    /// apart from others with the same identifiers, such as `physics-`. A
+    /// later package of the same source with the same prefix finds them again.
+    /// An identifier takes at most 1,024 bytes with it.
+    #[param(nullable = false, min_length = 1, max_length = 1_024)]
+    identifier_prefix: Option<String>,
+}
+
+/// What a package is to the content that has its QTI identifiers.
+pub(super) struct Relation {
+    /// Whether its documents are new versions of that content.
+    new_versions: bool,
+    /// What goes before its identifiers.
+    identifier_prefix: Option<Identifier>,
+}
+
+impl ImportQuery {
+    /// The relation, or each invalid parameter.
+    fn check(self) -> Result<Relation, ApiError> {
+        let new_versions = self.new_versions.as_deref();
+        let new_versions =
+            new_versions.map_or(Ok(false), |value| parameter::boolean("new_versions", value));
+        let prefix = self.identifier_prefix.as_deref().map(str::parse);
+        let prefix = prefix.transpose().map_err(|_: IdentifierError| {
+            InvalidField::new(
+                "identifier_prefix",
+                "must be a letter or _, and then letters, digits, and . - _, at most 1,024 bytes",
+            )
+        });
+        match (new_versions, prefix) {
+            (Ok(new_versions), Ok(identifier_prefix)) => Ok(Relation {
+                new_versions,
+                identifier_prefix,
+            }),
+            (new_versions, prefix) => {
+                let faults = [new_versions.err(), prefix.err()].into_iter().flatten();
+                Err(ApiError::invalid_request(
+                    faults.map(Invalid::from).collect(),
+                ))
+            }
+        }
+    }
 }
 
 #[utoipa::path(
@@ -121,21 +186,25 @@ pub(crate) struct Restored {
     description = "Creates a root holding the package's tests, sections, items, and stimuli, each as the package \
                    holds it, and its assets, each in the media type its extension gives, at their paths in the \
                    package. An item that a response processing template of the package scores holds the template's \
-                   rules in the place of its reference to it. A document becomes a new version of the content object of \
-                   its kind with its QTI identifier, or a new content object when the tenant has none. One that is as \
-                   the latest version is, with the files and the documents it refers to, becomes none, and the root \
-                   holds that version at its path. An item without a topic is given the first entry of the first \
+                   rules in the place of its reference to it. A document becomes a new content object when the tenant \
+                   has none of its kind with its QTI identifier. One that is as the latest version of it is, with the \
+                   files and the documents it refers to, becomes no version, and the root holds that version at its \
+                   path. Any other becomes a new version with `new_versions`, and is refused without: a package of \
+                   somebody else may use the same identifiers for other questions, which `identifier_prefix` keeps \
+                   apart. An item without a topic is given the first entry of the first \
                    classification of the purpose `discipline` in the LOM metadata of its resource. Everything is \
                    stored, or nothing is.",
     params(
+        ImportQuery,
         ("Idempotency-Key" = Option<String>, Header, nullable = false, description = "Makes a repeated request create nothing; see the API conventions"),
     ),
     request_body(content = Vec<u8>, content_type = "application/zip", description = "A QTI 3.0 content package"),
     responses(
         (status = 201, description = "What the import created, or what the first request with the idempotency key created", body = Import),
+        (status = 409, description = "Content of the tenant has the QTI identifiers of documents that differ from it, which `identifiers_in_use` lists, and `new_versions` is not `true`: `qti_identifier_in_use`"),
         (status = 413, description = "The package is longer than 128 MiB: `body_too_large`; or has not arrived within 10 minutes: `body_too_slow`"),
         (status = 415, description = "The body is not `application/zip`: `unsupported_media_type`"),
-        (status = 422, description = "The package is invalid: `invalid_content`"),
+        (status = 422, description = "The package is invalid, or with `identifier_prefix` an identifier of it is too long, or a test of it names a section document by the identifier the document declares and not by that of the reference: `invalid_content`; or a query parameter is invalid: `invalid_request`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["content:write"])),
@@ -145,10 +214,12 @@ pub(crate) async fn import(
     State(PackageTurns(packages)): State<PackageTurns>,
     State(storage): State<Storage>,
     idempotency_key: IdempotencyKey,
+    query: Result<Query<ImportQuery>, QueryRejection>,
     headers: HeaderMap,
     body: Body,
 ) -> Result<(StatusCode, Json<Import>), ApiError> {
     credential.require(Scope::ContentWrite)?;
+    let relation = query?.0.check()?;
     require_media_type(
         &headers,
         "application/zip",
@@ -167,22 +238,23 @@ pub(crate) async fn import(
     // own timeout being shorter than the import, finds the import made.
     let import = uninterrupted(async move {
         let _held = (received, turn);
-        store(&credential, &storage, &idempotency_key, body).await
+        store(&credential, &storage, &idempotency_key, body, relation).await
     })
     .await?;
     Ok((StatusCode::CREATED, Json(import)))
 }
 
-/// Imports the package `body` holds for the client of `credential`, its
-/// assets stored in `storage`, unless the request repeats one with its
-/// idempotency key.
+/// Imports the package `body` holds, which is to the content held what
+/// `relation` says, for the client of `credential`, its assets stored in
+/// `storage`, unless the request repeats one with its idempotency key.
 async fn store(
     credential: &Credential,
     storage: &Storage,
     idempotency_key: &IdempotencyKey,
     body: Bytes,
+    relation: Relation,
 ) -> Result<Import, ApiError> {
-    let read = blocking::run(move || read_package(&body)).await?;
+    let read = blocking::run(move || read_package(&body, relation)).await?;
     // No transaction may span the requests that store the assets, so they
     // are stored first, unless the request repeats one that stored them or
     // an asset of the tenant holds the same bytes. An import whose commit

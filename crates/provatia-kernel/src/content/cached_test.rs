@@ -2,7 +2,7 @@
 //! and what presenting it takes of its stored versions. A content version
 //! never changes, so none of it is read again while it is kept.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Deref;
 use std::sync::Arc;
 
@@ -55,10 +55,14 @@ pub(crate) struct CachedTest {
     pub(super) content: TestContent,
     /// The item versions pinned, by the identifier of their item reference.
     pub(super) pins: BTreeMap<Identifier, PinnedItem>,
-    /// Where its document is.
+    /// Where the document of the version is whose files it is presented with.
     pub(super) location: Location,
-    /// The section documents it pins, by the paths its root holds them at.
+    /// The section documents that version pins, by the paths its root holds
+    /// them at.
     pub(super) sections: BTreeMap<String, HeldSection>,
+    /// Those paths, by the identifier of the section reference that leads to
+    /// each: the version that scores may name the documents otherwise.
+    pub(super) section_paths: BTreeMap<Identifier, String>,
     /// The item versions pinned, and those the item sessions of an attempt
     /// were re-evaluated against, by item and number.
     pub(super) items: BTreeMap<(ItemId, i32), Arc<CachedItem>>,
@@ -70,7 +74,7 @@ pub(crate) struct CachedTest {
 }
 
 impl CachedTest {
-    /// Where its document is.
+    /// Where the document of the version is whose files it is presented with.
     pub(crate) fn location(&self) -> &Location {
         &self.location
     }
@@ -78,6 +82,17 @@ impl CachedTest {
     /// The item versions pinned, by the identifier of their item reference.
     pub(crate) fn pins(&self) -> &BTreeMap<Identifier, PinnedItem> {
         &self.pins
+    }
+
+    /// The items to which the section document that its root holds at `path`
+    /// refers.
+    pub(super) fn items_of_section(&self, path: &str) -> BTreeSet<ItemId> {
+        let held = self.sections.get(path);
+        held.into_iter()
+            .flat_map(|held| held.section.item_refs())
+            .filter_map(|item_ref| self.pins.get(&item_ref.identifier))
+            .map(|pinned| pinned.item)
+            .collect()
     }
 
     /// Version `version` of `item`, which the test holds.
@@ -118,11 +133,10 @@ impl CachedTest {
         reference: &Identifier,
     ) -> Vec<(&TestRubricBlock, &Location)> {
         self.test()
-            .rubric_blocks_at(reference, |referrer: Option<&HeldSection>, section_ref| {
-                let referrer = referrer.map_or(&self.location.path, |referrer| &referrer.path);
-                resolve_href(referrer, &section_ref.href)
-                    .and_then(|path| self.sections.get(path.as_str()))
-                    .map(|held| (held, &held.section))
+            .rubric_blocks_at(reference, |_: Option<&HeldSection>, section_ref| {
+                let path = self.section_paths.get(&section_ref.identifier)?;
+                let held = self.sections.get(path)?;
+                Some((held, &held.section))
             })
             .into_iter()
             .filter(|held| held.block.view.0.contains(&View::Candidate))

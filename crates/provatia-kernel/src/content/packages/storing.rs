@@ -4,22 +4,25 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use provatia_api::capped;
 use provatia_qti::Identifier;
 use provatia_qti_package::{MANIFEST, ModuleLocations, Package, PackagePath, PackagedTest};
 use serde_json::json;
 use uuid::Uuid;
 
 use super::batches;
+use super::presented::presented;
 use super::reading::{PackagedDocument, Reached, ReadPackage, StoredText};
 use crate::api::blocking;
-use crate::api::problem::ApiError;
+use crate::api::problem::{ApiError, IdentifierInUse};
 use crate::content::assets::{self, NewAsset};
 use crate::content::pins::{self, PinnedItem, Pins};
+use crate::content::presented::Presented;
 use crate::content::roots::PathHolder;
 use crate::content::versions::{self, NewObject, NewVersion, NumberedVersion};
 use crate::content::{Location, modules, roots, section_files, test_content, topics};
 use crate::database::Transaction;
-use crate::id::{ContentId, ItemId, RootId, TenantId, TestId};
+use crate::id::{ContentId, ContentKind, ItemId, RootId, TenantId, TestId};
 use crate::storage::AssetObject;
 
 /// The bytes of the rows that one statement of an import stores: 8 MiB, or
@@ -37,6 +40,9 @@ type Stored<'p> = (
     &'p BTreeMap<PackagePath, (Uuid, i32)>,
     &'p BTreeSet<&'p PackagePath>,
 );
+
+/// A document of a package, and what it presents.
+type Presenting<'p> = (&'p PackagedDocument, Presented);
 
 /// The storing of a package in a new root.
 pub(super) struct Storing {
@@ -67,7 +73,11 @@ impl Storing {
             assets::insert(transaction, tenant, root, batch).await?;
         }
         let next = self.number_documents(transaction, &read.documents).await?;
-        let unchanged = self.unchanged(transaction, read, &next).await?;
+        let presented = presented(read, &next);
+        let unchanged = self.unchanged(transaction, read, &next, &presented).await?;
+        if !read.new_versions {
+            refuse_in_use(transaction, &read.documents, &next, &unchanged).await?;
+        }
         let versions = next.into_iter().enumerate().map(|(place, (id, next))| {
             let unchanged = unchanged.get(&place).copied();
             (id, unchanged.unwrap_or(next))
@@ -92,9 +102,8 @@ impl Storing {
         for batch in statements(&holders, |(path, _)| path.len()) {
             roots::insert_paths(transaction, tenant, root, batch).await?;
         }
-        let new: Vec<(&PackagedDocument, (Uuid, i32))> = read
-            .documents
-            .iter()
+        let documents = read.documents.iter().zip(presented);
+        let new: Vec<(Presenting<'_>, (Uuid, i32))> = documents
             .zip(versions.iter().copied())
             .enumerate()
             .filter(|(place, _)| !unchanged.contains_key(place))
@@ -102,7 +111,8 @@ impl Storing {
             .collect();
         self.store_versions(transaction, &read.package, &new)
             .await?;
-        let new: BTreeSet<&PackagePath> = new.iter().map(|(document, _)| &document.path).collect();
+        let new = new.iter().map(|((document, _), _)| &document.path);
+        let new: BTreeSet<&PackagePath> = new.collect();
         let topics: Vec<(Uuid, &str)> = read
             .documents
             .iter()
@@ -154,41 +164,44 @@ impl Storing {
         Ok(versions.into_values().collect())
     }
 
-    /// Stores each of `documents`, of `package`, as the version of the content
-    /// object beside it.
+    /// Stores each of `documents`, of `package`, with what it presents, as the
+    /// version of the content object beside it.
     async fn store_versions(
         &self,
         transaction: &mut Transaction,
         package: &Package,
-        documents: &[(&PackagedDocument, (Uuid, i32))],
+        documents: &[(Presenting<'_>, (Uuid, i32))],
     ) -> Result<(), ApiError> {
-        let size = |(document, _): &(&PackagedDocument, (Uuid, i32))| {
+        let size = |((document, _), _): &(Presenting<'_>, (Uuid, i32))| {
             let text = document.path.as_str().len() + document.text.length();
             ROW_BYTES + u64::try_from(text).unwrap_or(u64::MAX - ROW_BYTES)
         };
         for batch in batches(documents, MAX_STATEMENT_BYTES, size) {
-            let texts = batch.iter().map(|(document, _)| document.text.clone());
+            let texts = batch.iter().map(|((document, _), _)| document.text.clone());
             let texts = stored_texts(texts.collect()).await?;
             let stored: Vec<NumberedVersion<'_>> = batch
                 .iter()
                 .zip(&texts)
-                .map(|((document, (id, version)), text)| NumberedVersion {
-                    id: *id,
-                    version: *version,
-                    path: document.path.as_str(),
-                    new: NewVersion {
-                        title: &document.title,
-                        item: document.item.clone(),
-                        scorers: document.scorers.clone(),
-                        document: text,
-                        measure: document.measure,
-                        references: references(package, &document.path)
-                            .into_iter()
-                            .map(|path| path.as_str().to_owned())
-                            .collect(),
-                        imported: true,
+                .map(
+                    |(((document, presented), (id, version)), text)| NumberedVersion {
+                        id: *id,
+                        version: *version,
+                        path: document.path.as_str(),
+                        new: NewVersion {
+                            title: &document.title,
+                            item: document.item.clone(),
+                            scorers: document.scorers.clone(),
+                            document: text,
+                            presented: presented.clone(),
+                            measure: document.measure,
+                            references: references(package, &document.path)
+                                .into_iter()
+                                .map(|path| path.as_str().to_owned())
+                                .collect(),
+                            imported: true,
+                        },
                     },
-                })
+                )
                 .collect();
             versions::insert_versions(transaction, self.tenant, self.root, &stored).await?;
         }
@@ -277,6 +290,60 @@ impl Storing {
             path: path.to_owned(),
         }
     }
+}
+
+/// Refuses `documents` where one that is not among those `unchanged`, by its
+/// place, would be a version after the first of the content object that `next`
+/// gives it with the number of its next version. Those listed first are what
+/// tells two packages apart best: a test is titled for what it examines, and a
+/// question often for its number.
+async fn refuse_in_use(
+    transaction: &mut Transaction,
+    documents: &[PackagedDocument],
+    next: &[(Uuid, i32)],
+    unchanged: &BTreeMap<usize, i32>,
+) -> Result<(), ApiError> {
+    let in_use = documents.iter().zip(next).enumerate();
+    let mut in_use: Vec<_> = in_use
+        .filter(|(place, (_, (_, next)))| *next > 1 && !unchanged.contains_key(place))
+        .collect();
+    in_use.sort_by_key(|(_, (document, _))| match document.kind {
+        ContentKind::Test => 0,
+        ContentKind::Section => 1,
+        ContentKind::Item => 2,
+        ContentKind::Stimulus => 3,
+    });
+    let (listed, omitted) = capped(in_use.into_iter().map(|(_, (document, (id, next)))| {
+        let content = ContentId {
+            kind: document.kind,
+            uuid: *id,
+        };
+        (document, (content, next - 1))
+    }));
+    if listed.is_empty() {
+        return Ok(());
+    }
+    let latest: Vec<(Uuid, i32)> = (listed
+        .iter()
+        .map(|(_, (content, version))| (content.uuid, *version)))
+    .collect();
+    let titles = versions::list_titles(transaction, &latest).await?;
+    let mut titles: BTreeMap<Uuid, String> = titles
+        .into_iter()
+        .map(|(id, _, title)| (id, title))
+        .collect();
+    let count = listed.len() + omitted;
+    let listed = listed
+        .into_iter()
+        .map(|(document, (content, version))| IdentifierInUse {
+            file: document.path.as_str().to_owned(),
+            qti_identifier: document.qti_identifier.to_string(),
+            title: document.title.clone(),
+            content,
+            content_title: titles.remove(&content.uuid).unwrap_or_default(),
+            version,
+        });
+    Err(ApiError::identifiers_in_use(listed.collect(), count))
 }
 
 /// The assets of the package `read` as rows, their bytes held by `objects`, by

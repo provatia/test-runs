@@ -10,8 +10,8 @@ use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, State};
 use provatia_qti::{
     AssessmentItem, AssessmentSection, AssessmentTest, CompanionMaterialsInfo, ContextVariable,
-    Description, DocumentKind, Identifier, Outcome, PartStructure, SectionStructure, TestStructure,
-    TimeLimitsDescription, VendorExtension,
+    Description, DocumentKind, Identifier, Outcome, PartStructure, Penalty, SectionStructure,
+    TestStructure, TimeLimitsDescription, VendorExtension,
 };
 use provatia_qti_package::{reading_bytes, resolve_href};
 use provatia_service::transactions::uninterrupted;
@@ -129,6 +129,11 @@ pub(crate) struct ContentDescription {
     /// Each response variable of an item whose key no candidate can give, in
     /// document order.
     unmatched_keys: Vec<UnmatchedKeyDescription>,
+    /// Each response variable of an item whose mapping holds entries that no
+    /// answer reaches, in document order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[schema(required = false)]
+    hidden_entries: Vec<HiddenEntriesDescription>,
     /// Each companion material an item declares, by kind.
     companion_materials: Vec<CompanionMaterialDescription>,
     /// Its outcome variables, in the order declared.
@@ -223,6 +228,7 @@ impl ContentDescription {
             key_fault: None,
             answer_scores: Vec::new(),
             unmatched_keys: Vec::new(),
+            hidden_entries: Vec::new(),
             companion_materials: Vec::new(),
             outcomes: description
                 .outcomes
@@ -301,6 +307,7 @@ async fn read(credential: &Credential, path: VersionPath) -> Result<ContentDescr
                     key_fault: KeyFault::of(&item),
                     answer_scores: AnswerScores::of(&item),
                     unmatched_keys: unmatched_keys(&item),
+                    hidden_entries: hidden_entries(&item),
                     companion_materials: companion_materials(&item),
                     ..ContentDescription::new(id.kind, location, description, extensions)
                 })
@@ -476,6 +483,28 @@ fn unmatched_keys(item: &AssessmentItem) -> Vec<UnmatchedKeyDescription> {
     .collect()
 }
 
+/// The entries that no answer reaches in the mapping of a response variable.
+#[derive(Debug, Serialize, ToSchema)]
+struct HiddenEntriesDescription {
+    /// The response variable.
+    #[schema(value_type = String)]
+    variable: Identifier,
+    /// The `map-key` of each, in document order: an entry before it matches
+    /// every answer that it matches, and gives another value.
+    keys: Vec<String>,
+}
+
+/// The entries of the mappings of `item` that no answer reaches.
+fn hidden_entries(item: &AssessmentItem) -> Vec<HiddenEntriesDescription> {
+    let hidden = item.hidden_entries().into_iter();
+    hidden
+        .map(|hidden| HiddenEntriesDescription {
+            variable: hidden.variable,
+            keys: hidden.keys,
+        })
+        .collect()
+}
+
 /// A material that an item declares for its candidates.
 #[derive(Debug, Serialize, ToSchema)]
 struct CompanionMaterialDescription {
@@ -520,6 +549,11 @@ struct TestStructureDescription {
     /// item session control in force for it has `allow-review` and
     /// `show-solution` true.
     shows_solutions: bool,
+    /// What the rules of the test itself may take for a wrong answer, and for
+    /// none, beside what those of its items do; absent where they take nothing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    penalty: Option<PenaltyDescription>,
     /// Its test parts.
     parts: Vec<PartStructureDescription>,
 }
@@ -529,6 +563,7 @@ impl From<TestStructure> for TestStructureDescription {
         Self {
             time_limits: structure.time_limits.into(),
             shows_solutions: structure.shows_solutions,
+            penalty: structure.penalty.map(Into::into),
             parts: structure.parts.into_iter().map(Into::into).collect(),
         }
     }
@@ -579,8 +614,8 @@ struct PartStructureDescription {
     #[schema(value_type = String, required = false, nullable = false)]
     chosen_by: Option<Identifier>,
     /// Whether an attempt that is given no value of that variable is presented
-    /// the part, by the variable's default or because its `qti-pre-condition`
-    /// does not ask whether it is NULL; stated with `chosen_by`.
+    /// the part, because the variable's default holds its identifier; stated
+    /// with `chosen_by`.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     presented_unchosen: Option<bool>,
@@ -634,21 +669,52 @@ struct SectionStructureDescription {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     presented: Option<i32>,
-    /// What a wrong answer to an item it holds itself costs; absent where the
-    /// documents of its items show that none takes points away.
+    /// What a wrong answer to an item it holds itself takes, and no answer;
+    /// absent where the documents of its items show that neither takes points.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     penalty: Option<PenaltyDescription>,
 }
 
-/// That a wrong answer takes points away, or may.
+/// That a wrong answer, or none, takes points away, or may.
 #[derive(Debug, Serialize, ToSchema)]
 struct PenaltyDescription {
-    /// Whether each of these items shows that one does. Otherwise the rules of
-    /// one hold what can take points away, and do not show when they do.
-    shown: bool,
-    /// Whether the documents show that no answer takes none away.
-    spares_blanks: bool,
+    /// What a wrong answer takes: `points` where each question of which one
+    /// takes some shows it.
+    wrong_answer: Cost,
+    /// What a question left unanswered takes: `points` where one shows it.
+    no_answer: Cost,
+}
+
+provatia_api::named_values! {
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum Cost(
+        "what an answer takes",
+        "What an answer takes from the score."
+    ) {
+        /// Nothing.
+        Nothing = "nothing",
+        /// Perhaps points: the rules hold what can take some, and do not show
+        /// when they do.
+        NotShown = "not_shown",
+        /// Points.
+        Points = "points",
+    }
+}
+
+impl From<Penalty> for PenaltyDescription {
+    fn from(penalty: Penalty) -> Self {
+        let [wrong_answer, no_answer] =
+            [penalty.wrong_answer, penalty.no_answer].map(|cost| match cost {
+                provatia_qti::Cost::Nothing => Cost::Nothing,
+                provatia_qti::Cost::NotShown => Cost::NotShown,
+                provatia_qti::Cost::Points => Cost::Points,
+            });
+        Self {
+            wrong_answer,
+            no_answer,
+        }
+    }
 }
 
 impl From<SectionStructure> for SectionStructureDescription {
@@ -661,10 +727,7 @@ impl From<SectionStructure> for SectionStructureDescription {
             time_limits: section.time_limits.into(),
             item_references: section.item_references,
             presented: section.presented,
-            penalty: section.penalty.map(|penalty| PenaltyDescription {
-                shown: penalty.is_shown,
-                spares_blanks: penalty.spares_blanks,
-            }),
+            penalty: section.penalty.map(Into::into),
         }
     }
 }
