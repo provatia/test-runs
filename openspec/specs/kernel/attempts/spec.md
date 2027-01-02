@@ -135,7 +135,7 @@ The kernel SHALL return to a client the state of an attempt, its current positio
 - **THEN** each is returned with its current position and remaining time, and without its PNP document
 
 ### Requirement: Attempt that is not heard of
-The kernel SHALL return with an attempt in progress since when it has heard nothing of the candidate, once that is more than 90 seconds: since their last request, or 30 seconds after one that the kernel was too busy to serve, or since the attempt was started or last resumed, or an outage ended that met them connected, if that is later. It SHALL return it no longer within 20 seconds of the candidate's next request. No request of a candidate SHALL write or wait for it.
+The kernel SHALL return with an attempt in progress, or suspended but for a break, since when it has heard nothing of the candidate, once that is more than 90 seconds: since their last request, or 30 seconds after one that the kernel was too busy to serve, or since the attempt was started or last resumed, or an outage ended that met them connected, if that is later. It SHALL return it no longer within 20 seconds of their next request. No request of a candidate SHALL write or wait for it.
 
 #### Scenario: Network gone for nine minutes
 - **WHEN** a candidate's last request comes at 09:12:00, a client lists the attempts of the delivery at 09:21:00, the candidate's next request comes then, and the client lists them again 20 seconds later
@@ -162,19 +162,46 @@ The kernel SHALL return with an attempt in progress since when it has heard noth
 - **THEN** no list says that nothing is heard of the attempt until the candidate has sent another request
 
 ### Requirement: Suspending and resuming
-The kernel SHALL suspend an attempt in progress and resume a suspended attempt at a client's request, an attempt that awaits a stage of an adaptive section included. While suspended, the attempt SHALL accept no candidate request other than reading its state and the repeat of a save it recorded before, which changes nothing (`specs/kernel/candidate-session` "Repeated saves are applied once"); its time stops, as `specs/kernel/candidate-session` "Kernel-enforced time" states.
+The kernel SHALL suspend an attempt in progress and resume a suspended attempt at a client's request, an attempt that awaits a stage of an adaptive section included. While suspended, the attempt SHALL accept no candidate request but reading its state, the repeat of a save it recorded before, which changes nothing (`specs/kernel/candidate-session` "Repeated saves are applied once"), and what "Changes given before a suspension" states; its time stops.
 
 #### Scenario: Incident during an examination
 - **WHEN** a client suspends an attempt with 30 minutes remaining and resumes it an hour later
 - **THEN** the candidate continues with 30 minutes remaining
 
 #### Scenario: Candidate save while suspended
-- **WHEN** a candidate saves a response to a suspended attempt
+- **WHEN** a candidate saves a response to an attempt that a client suspended more than 90 seconds before
 - **THEN** the kernel refuses and reports that the attempt is suspended
 
 #### Scenario: Suspension while a stage is awaited
 - **WHEN** a client suspends an attempt that awaits a stage of an adaptive section, the stage arrives while the attempt is suspended, and the client resumes it
 - **THEN** the attempt is suspended until resumed, and the candidate then continues at the first item of the stage
+
+### Requirement: Changes given before a suspension
+For 90 seconds after a client has suspended an attempt without a reason, the kernel SHALL record a change to an item, a save, an upload, a comment, or a play, as it does while the attempt is in progress, since what the candidate gave before the suspension may arrive after it. The attempt SHALL stay suspended, with no time passing. The kernel SHALL record none in a break, after a suspension of its own, or while the attempt awaits a stage or a test part.
+
+#### Scenario: Answer on its way at a pause
+- **WHEN** a client suspends an attempt, and the save of an answer that the candidate gave before arrives 80 seconds later
+- **THEN** the kernel records the answer, the attempt stays suspended, and it goes on with the time that was left at the suspension
+
+#### Scenario: Suspended for a request from outside Safe Exam Browser
+- **WHEN** a client suspends an attempt with the reason `safe_exam_browser_required`, and the save of an answer arrives a second later
+- **THEN** the kernel refuses it and reports that the attempt is suspended, as after its own suspension for that reason
+
+#### Scenario: Recording on its way at a pause
+- **WHEN** a client suspends an attempt while a recording is being uploaded, whose last byte arrives 80 seconds later, or 91
+- **THEN** the kernel records the first, and refuses the second and reports that the attempt is suspended
+
+#### Scenario: Submission as the examination is paused
+- **WHEN** a submission, a move, the end, or a request for the item arrives 80 seconds after a client suspended the attempt
+- **THEN** the kernel refuses it, reports that the attempt is suspended, and changes nothing
+
+#### Scenario: Two windows at a pause
+- **WHEN** a candidate answers a question in one window and later in another, a client suspends the attempt once the kernel has the later answer, and the earlier one arrives
+- **THEN** the kernel refuses the earlier one as based on an earlier revision, and the later one stays
+
+#### Scenario: At another computer within the pause
+- **WHEN** a client suspends an attempt, and issues a candidate session token for another computer that revokes the earlier ones, and an answer arrives from the first computer and then one from the other
+- **THEN** the kernel refuses the first, and records the second
 
 ### Requirement: Granting time
 The kernel SHALL add time to the maximum time of one timed unit of an open attempt, as `specs/kernel/candidate-session` "Kernel-enforced time" defines it, at a client's request naming the unit by its QTI identifier. The kernel SHALL refuse a grant of more than 86,400 seconds, so that a mistyped number cannot extend an examination by years, and a grant after which the time remaining in the unit would end past the latest moment the kernel's clock represents; grants to one unit add up.
@@ -267,7 +294,7 @@ Suspension, resumption, granting time, and termination SHALL take effect whateve
 
 #### Scenario: Suspension during a save
 - **WHEN** a client suspends an attempt at the moment the candidate saves a response
-- **THEN** the attempt is suspended, and the response is either recorded or refused with the reason that the attempt is suspended
+- **THEN** the attempt is suspended, and the response is recorded, whichever of the two the kernel takes first
 
 ### Requirement: Activity trail
 The kernel SHALL record, with the kernel time at which it occurred, every entry of this list, and only these, and SHALL return an attempt's trail in order: item viewed, response saved, item submitted, navigation, suspension, resumption, time granted, time limit elapsed, reconnection, adaptive stage received, CAT engine failure, termination, the delivery's end, and completion. The entry of a client's request SHALL name its `Idempotency-Key`.
