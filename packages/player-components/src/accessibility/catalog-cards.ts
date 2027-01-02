@@ -81,7 +81,9 @@ export interface CardContext {
   /** The candidate's PNP document, which gives the language of a support. */
   readonly document: PnpDocument;
   /** The names of the supports, which name the notes of their cards. */
-  readonly supportNames: SupportStrings;
+  readonly supportNames: Readonly<Record<string, string>>;
+  /** The words beside the content of a card. */
+  readonly words: SupportStrings["cards"];
 }
 
 /**
@@ -93,15 +95,22 @@ export async function cardContext(
   render: CardContext["render"],
 ): Promise<CardContext | undefined> {
   const { base, locale, supports } = host;
-  return base === undefined
-    ? undefined
-    : {
-        render,
-        base: new URL(base),
-        locale,
-        document: supports.document,
-        supportNames: await shippedWords(locale, "supports", SUPPORT_WORDS),
-      };
+  if (base === undefined) {
+    return undefined;
+  }
+  const { cards, ...supportNames } = await shippedWords(
+    locale,
+    "supports",
+    SUPPORT_WORDS,
+  );
+  return {
+    render,
+    base: new URL(base),
+    locale,
+    document: supports.document,
+    supportNames,
+    words: cards,
+  };
 }
 
 /**
@@ -290,13 +299,13 @@ function filesOf(
     return undefined;
   }
   const name = fileName(new URL(url).pathname);
-  const { strings, language } = context.locale;
+  const { language } = context.locale;
   const button = document.createElement("button");
   button.type = "button";
   button.className = "provatia-button";
   button.lang = language;
   button.dir = "auto";
-  button.textContent = strings.cards.download(name);
+  button.textContent = context.words.download(name);
   const status = document.createElement("span");
   status.role = "status";
   status.lang = language;
@@ -310,7 +319,7 @@ function filesOf(
     // and the attempt as it was.
     download(control.dataset["download"] ?? url, name).catch(
       (error: unknown) => {
-        status.textContent = strings.cards.downloadFailed(name);
+        status.textContent = context.words.downloadFailed(name);
         control.dispatchEvent(new RenderingFailedEvent(asError(error)));
       },
     );
@@ -445,7 +454,7 @@ function presentCard(
     if (term.lang) {
       term.dir = directionOf(term.lang);
     }
-    button.append(...context.locale.strings.cards.glossary(term));
+    button.append(...context.words.glossary(term));
     button.lang = context.locale.language;
     button.dir = "auto";
     button.ariaExpanded = "false";
@@ -475,8 +484,7 @@ function presentCard(
   note.dataset["provatiaCard"] = support;
   note.role = "note";
   // A custom support, which no component applies, has the name of the card.
-  const names: Readonly<Record<string, string>> = context.supportNames;
-  note.ariaLabel = names[support] ?? support;
+  note.ariaLabel = context.supportNames[support] ?? support;
   note.lang = context.locale.language;
   note.append(content);
   nodes.push(note);

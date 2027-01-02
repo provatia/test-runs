@@ -3,7 +3,7 @@ import { css, html, nothing } from "lit";
 
 import { applyChoicesContainerWidth } from "../content/shared-css.js";
 import { CHOICE_STATES, exposeAria } from "./aria.js";
-import { type Associable, Associations } from "./associations.js";
+import { type Associable, Associations, type Pair } from "./associations.js";
 import { DRAG_STYLES } from "./drag-styles.js";
 import { followDrag, startsDrag } from "./dragging.js";
 import { GRIP_ICON } from "./icons.js";
@@ -40,9 +40,10 @@ export const GAP_FILLING_STYLES = [
  * candidate fills their gaps, the gaps of a passage or the hotspots of an
  * image, with their choices. A choice is dragged onto a gap with a mouse
  * or a pen, or by its handle with a touch; without dragging, the candidate
- * presses a choice and then a gap. A gap that takes one choice has the
- * choice it holds replaced, and pressing a gap with no choice picked takes
- * out the choice placed there last, which a live region tells. A choice that
+ * presses a choice and then a gap. A choice placed takes out the one that a
+ * gap for one choice holds, or, where the interaction takes one alone, that
+ * of any gap, and pressing a gap with no choice picked takes out the choice
+ * placed there last; a live region tells what was taken out. A choice that
  * fills as many gaps as it may, or any while the interaction is read-only, is
  * marked `aria-disabled` and refuses its activation; a choice that a gap does
  * not take is refused with the reason, and stays picked. While a choice is
@@ -103,9 +104,7 @@ export class GapFilling {
       return;
     }
     this.#host.respond(filling.without((pair) => pair === last).response());
-    const { name } =
-      this.#choices.find(({ identifier }) => identifier === last[0]) ?? gap;
-    this.#host.tell(({ strings }) => strings.gapMatch.takenOut(name()));
+    this.#tellTakenOut(last);
   }
 
   /**
@@ -131,43 +130,42 @@ export class GapFilling {
           applyChoicesContainerWidth(interaction, container);
         })}
       >
-        ${this.#choices.map(
-          (choice, index) =>
-            html`<button
-              id=${`choice-${String(index)}`}
-              class="provatia-pick"
-              data-choice-identifier=${choice.identifier}
-              aria-label=${
-                choice.element.getAttribute("object-label") ??
-                this.#host.nameOf?.(choice.element) ??
-                nothing
-              }
-              aria-pressed=${String(this.picked === choice)}
-              aria-disabled=${
-                readOnly || filling.isUsedUp(choice) ? "true" : nothing
-              }
-              ${onRender((button) => {
-                exposeAria(choice.element, button, this.#host, CHOICE_STATES);
-              })}
-              @pointerdown=${(event: PointerEvent) => {
-                this.#drag(event, choice, root, gapAt);
-              }}
-              @dragstart=${(event: DragEvent) => {
-                // An image is dragged by the pointer, not by the browser.
-                event.preventDefault();
-              }}
-              @click=${(event: MouseEvent) => this.#press(event, choice)}
+        ${this.#choices.map((choice, index) => {
+          const isRefused = filling.isUsedUp(choice);
+          return html`<button
+            id=${`choice-${String(index)}`}
+            class="provatia-pick"
+            data-choice-identifier=${choice.identifier}
+            aria-label=${
+              choice.element.getAttribute("object-label") ??
+              this.#host.nameOf?.(choice.element) ??
+              nothing
+            }
+            aria-pressed=${String(this.picked === choice)}
+            ?data-refused=${isRefused}
+            aria-disabled=${readOnly || isRefused ? "true" : nothing}
+            ${onRender((button) => {
+              exposeAria(choice.element, button, this.#host, CHOICE_STATES);
+            })}
+            @pointerdown=${(event: PointerEvent) => {
+              this.#drag(event, choice, root, gapAt);
+            }}
+            @dragstart=${(event: DragEvent) => {
+              // An image is dragged by the pointer, not by the browser.
+              event.preventDefault();
+            }}
+            @click=${(event: MouseEvent) => this.#press(event, choice)}
+          >
+            <span
+              class="handle"
+              aria-hidden="true"
+              data-drag-equivalent=${`choice-${String(index)}`}
             >
-              <span
-                class="handle"
-                aria-hidden="true"
-                data-drag-equivalent=${`choice-${String(index)}`}
-              >
-                ${GRIP_ICON}
-              </span>
-              <slot name=${`choice-${String(index)}`}></slot>
-            </button>`,
-        )}
+              ${GRIP_ICON}
+            </span>
+            <slot name=${`choice-${String(index)}`}></slot>
+          </button>`;
+        })}
       </div>`;
   }
 
@@ -185,8 +183,24 @@ export class GapFilling {
     }
     this.picked = undefined;
     this.#host.requestUpdate();
-    if (!isThere) {
-      this.#host.respond(filling.with(choice, gap, gap).response());
+    if (isThere) {
+      return;
+    }
+    const filled = filling.with(choice, gap, gap);
+    this.#host.respond(filled.response());
+    const replaced = filling.pairs.find((pair) => !filled.pairs.includes(pair));
+    if (replaced !== undefined) {
+      this.#tellTakenOut(replaced);
+    }
+  }
+
+  /** Has a screen reader hear that the choice of `pair` was taken out. */
+  #tellTakenOut([taken]: Pair): void {
+    const choice = this.#choices.find(({ identifier }) => identifier === taken);
+    if (choice !== undefined) {
+      this.#host.tell(({ strings }) =>
+        strings.gapMatch.takenOut(choice.name()),
+      );
     }
   }
 
