@@ -7,7 +7,7 @@ use crate::catalog::Catalog;
 use crate::content::{BodyPart, BodyPartMut, ModalFeedback, TestRubricBlock, Walk};
 use crate::extension::ExtensionElement;
 use crate::item::{AssessmentItem, AssessmentStimulus};
-use crate::simple_types::{self, Identifier, View};
+use crate::simple_types::{self, ExtensionAttribute, Identifier, View};
 use crate::test::TestFeedback;
 use crate::xml::QTI;
 
@@ -88,17 +88,7 @@ impl AssessmentItem {
             |_| feedback,
         );
         if view == View::Candidate {
-            remove_labels(&mut item);
-            item.label = None;
-            if let Some(body) = &mut item.item_body {
-                body.label = None;
-            }
-            item.tool_name = None;
-            item.tool_version = None;
-            item.title.clear();
-            for stimulus in &mut item.stimulus_refs {
-                stimulus.title = None;
-            }
+            remove_authors_marks(&mut item);
             for declaration in &mut item.response_declarations {
                 declaration.correct_response = None;
                 declaration.mapping = None;
@@ -194,6 +184,22 @@ impl TestRubricBlock {
     }
 }
 
+/// Removes from `item` its titles, its labels, and the name and version of the
+/// tool.
+pub(super) fn remove_authors_marks(item: &mut AssessmentItem) {
+    remove_labels(item);
+    item.label = None;
+    if let Some(body) = &mut item.item_body {
+        body.label = None;
+    }
+    item.tool_name = None;
+    item.tool_version = None;
+    item.title.clear();
+    for stimulus in &mut item.stimulus_refs {
+        stimulus.title = None;
+    }
+}
+
 /// Removes the labels that authoring tools give the parts of `document`,
 /// wherever they stand. A `track` keeps its own, which names it to the
 /// candidate, and so does what an element kept as written holds.
@@ -269,10 +275,14 @@ impl<'a> Found<'a> {
 
 /// The catalog that `element`, an element kept as written, refers to, if any.
 fn catalog_named_by(element: &ExtensionElement) -> Option<Identifier> {
-    let reference = element.attributes.iter().find(|attribute| {
-        attribute.name == "data-catalog-idref" && attribute.namespace.is_none()
-    })?;
-    simple_types::trimmed(&reference.value).parse().ok()
+    let mut attributes = element.attributes.iter();
+    let reference = attributes.find(|attribute| is_catalog_reference(attribute))?;
+    Identifier::from_xml(&reference.value).ok()
+}
+
+/// Whether `attribute`, of an element kept as written, names a catalog.
+pub(super) fn is_catalog_reference(attribute: &ExtensionAttribute) -> bool {
+    attribute.name == "data-catalog-idref" && attribute.namespace.is_none()
 }
 
 /// Whether `view` shows `element`, an element kept as written: every one but
