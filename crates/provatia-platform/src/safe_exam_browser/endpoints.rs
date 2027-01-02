@@ -79,12 +79,11 @@ pub(crate) async fn download(
         ));
     }
     let now = read.read_at;
-    let in_room = (read.settings.window.opens_at() - SERVED_TO_STAFF_BEFORE
-        ..read.settings.window.closes_at())
-        .contains(&now);
+    let window = read.window_in(None);
+    let in_room = (window.opens_at() - SERVED_TO_STAFF_BEFORE..window.closes_at()).contains(&now);
     let served = match read.state {
         ExaminationState::Closed => false,
-        _ if held.contains(&Scope::ExaminationsWrite) => now < read.settings.window.closes_at(),
+        _ if held.contains(&Scope::ExaminationsWrite) => now < window.closes_at(),
         ExaminationState::Draft => false,
         ExaminationState::Published => in_room,
     };
