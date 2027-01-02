@@ -23,8 +23,6 @@ export interface Pasted extends Entered {
   /** Tells the questions of this text from the same ones pasted another day. */
   readonly batch: string;
   readonly text: string;
-  /** The topic all of them are filed under, empty for none. */
-  readonly topic: string;
 }
 
 /** The idempotency key of `question` in the text `batch`. */
@@ -81,10 +79,16 @@ export function Saving({
   }, []);
   const others = found.filter(({ item }) => item === undefined);
   const before = found.length - others.length;
-  const { batch, root, pictures, language, topic, wrongCosts } = pasted;
+  const { batch, root, pictures, language, wrongCosts } = pasted;
+  const topic = pasted.topic.trim();
 
-  /** What `each` is stored as, unless that is refused. */
-  const store = async (each: Found): Promise<StoredQuestion | undefined> => {
+  /**
+   * The item and the version that `each` is stored as, unless that is refused:
+   * those it has, where nothing but its topic has changed.
+   */
+  const store = async (
+    each: Found,
+  ): Promise<Pick<StoredQuestion, "id" | "version"> | undefined> => {
     const { [each.words]: earlier } = pasted.saved;
     const cost = costOf(each, wrongCosts);
     const question = {
@@ -98,17 +102,22 @@ export function Saving({
           ? { passage }
           : numbersOfPictures(each.question).length > 0 && { root }),
     };
-    const stored = await operation.send<StoredQuestion>(
-      "POST",
-      earlier === undefined
-        ? "/v1/questions"
-        : `/v1/questions/${earlier.item}/versions`,
-      { body: question, key: await keyOf(batch, question) },
-    );
+    const stored =
+      earlier?.content === each.content
+        ? { id: earlier.item, version: earlier.version }
+        : (
+            await operation.send<StoredQuestion>(
+              "POST",
+              earlier === undefined
+                ? "/v1/questions"
+                : `/v1/questions/${earlier.item}/versions`,
+              { body: question, key: await keyOf(batch, question) },
+            )
+          )?.value;
     return stored !== undefined &&
-      (topic.trim() === "" ||
-        (await fileUnder(operation, stored.value.id, topic)))
-      ? stored.value
+      (topic === (earlier?.topic ?? "") ||
+        (await fileUnder(operation, stored.id, topic)))
+      ? stored
       : undefined;
   };
   const save = async () => {
@@ -127,7 +136,7 @@ export function Saving({
       }
       const { id: item, version } = stored;
       const { words: named, name: text, content, block } = each;
-      saved = { ...saved, [named]: { item, version, content } };
+      saved = { ...saved, [named]: { item, version, content, topic } };
       // In the browser at once, which may be killed before the last.
       drafts.keep(draftKey, { ...pasted, saved });
       rememberLanguage(language);

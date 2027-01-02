@@ -30,6 +30,15 @@ const RIGHT = `${LETTER}(?:${TOGETHER}${LETTER})*`;
 /** The words that name an answer. */
 const NAME = String.raw`(?:answers?|ans\.?|jawab(?:an(?:nya)?)?|key|kunci)`;
 
+/** A word that may stand beside those, and leaves the answer the right one. */
+const BESIDE = String.raw`(?:above|adalah|akhir|are|atas|benar|best|betul|choice|correct|dari|demikian|dengan|di|final|for|huruf|ialah|ini|is|jadi|letter|maka|nomor|number|of|official|option|opsi|paling|pada|pernyataan|pertanyaan|pilihan|question|resmi|right|sehingga|sesuai|so|soal|tepat|terbaik|tersebut|the|therefore|this|thus|to|untuk|yaitu|yang)`;
+
+/** Words that name the right answer: with any other, it may be of a pupil. */
+const OF_RIGHT = new RegExp(
+  String.raw`^(?:(?:${NAME}|${BESIDE})(?!\p{L})[^\p{L}]*)+$`,
+  "iu",
+);
+
 /** What stands between the words that name an answer and what they state. */
 const STATES = String.raw`(?:\s*[:=]\s*|\s+)`;
 
@@ -78,14 +87,19 @@ const OF_OPTION = /^\(?(?:[A-Z]|[a-z][.)])/;
 export function behindOptions(words: string): string | undefined {
   const [name = ""] = BEFORE_LETTER.exec(words) ?? [];
   const answer = words.slice(name.length);
-  return /^[A-Z]$/.test(words) || (name !== "" && OF_OPTION.test(answer))
-    ? answer
+  if (/^[A-Z]$/.test(words)) {
+    return words;
+  }
+  return name !== "" && OF_OPTION.test(answer)
+    ? OF_RIGHT.test(name)
+      ? answer
+      : words
     : undefined;
 }
 
 /** What heads the column of the answer in a spreadsheet. */
 export const ANSWER_COLUMN = new RegExp(
-  String.raw`^(?:\p{L}+\s+){0,2}${NAME}(?:\s+\p{L}+){0,2}$`,
+  String.raw`^(?:${BESIDE}\s+){0,2}${NAME}(?:\s+(?:${NAME}|${BESIDE})){0,2}$`,
   "iu",
 );
 
@@ -217,4 +231,23 @@ export function saidOf(
 /** Whether `answer` states options, whatever it says behind them. */
 export function isStated(answer: string): boolean {
   return STATED.test(saidIn(answer).stated);
+}
+
+/** Whether `answer` states which options are right, or judges statements. */
+export function statesAnswer(answer: string): boolean {
+  return isStated(answer) || JUDGEMENTS.test(answer);
+}
+
+/**
+ * What the line `words` states as an answer, if it is the line of one: the
+ * whole line where what it names so may not be the right one, as in "Jawaban
+ * siswa: B".
+ */
+export function answerIn(words: string): string | undefined {
+  const [name] = ANSWER.exec(words) ?? [];
+  if (name === undefined) {
+    return undefined;
+  }
+  const answer = words.slice(name.length);
+  return OF_RIGHT.test(name) || !statesAnswer(answer) ? answer : words;
 }
