@@ -43,6 +43,7 @@ import {
   readBreak,
   recordIncident,
   releaseChosen,
+  releaseHeld,
   releaseOthers,
   signInStaff,
   stateAccessNeeds,
@@ -538,7 +539,7 @@ test("an examination is held by its staff and taken by 3 candidates through both
   await enterCode(citra, codeOf(CITRA));
   await expectPage(citra, "This examination is closed");
 
-  await releaseOthers(administrator, id, 1);
+  await releaseHeld(administrator, id, 1);
   await expectResult(citra, codeOf(CITRA), "2 (5 to pass)");
   await expectPassed(citra, "No", "2");
 

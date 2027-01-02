@@ -69,9 +69,9 @@ export async function* pages<T>(path: string): AsyncGenerator<readonly T[]> {
 
 /**
  * The test `qtiIdentifier` names that the tenant holds, if it does. An
- * import adds a version to each document whose QTI identifier the tenant
- * holds, so a package is imported only when the tenant holds no test of
- * that identifier.
+ * import adds a version to each document that differs from the one of its QTI
+ * identifier here, so a package is imported only when the tenant holds no
+ * test of that identifier.
  */
 async function heldTest(qtiIdentifier: string): Promise<string | undefined> {
   const query = new URLSearchParams({
@@ -84,7 +84,8 @@ async function heldTest(qtiIdentifier: string): Promise<string | undefined> {
 
 /**
  * The test of `testPackage` that the tenant holds, importing the package
- * when the tenant does not hold its test.
+ * when the tenant does not hold its test. Packages of other tests may hold
+ * the same question with other files beside it, which then has two versions.
  */
 export async function importedTest(testPackage: TestPackage): Promise<string> {
   const held = await heldTest(testPackage.test);
@@ -94,7 +95,7 @@ export async function importedTest(testPackage: TestPackage): Promise<string> {
   const directory = new URL(testPackage.directory, CONTENT);
   const imported = await manage(
     "POST",
-    "/v1/packages",
+    "/v1/packages?new_versions=true",
     packageArchive(directory),
   );
   const test = (
@@ -203,6 +204,13 @@ export async function suspendAttempt(attempt: string): Promise<void> {
 /** Resumes `attempt` after its suspension. */
 export async function resumeAttempt(attempt: string): Promise<void> {
   await manage("POST", `/v1/attempts/${attempt}/resumption`);
+}
+
+/** Gives back the break that the suspension of `attempt` took over. */
+export async function giveBreakBack(attempt: string): Promise<void> {
+  await manage("POST", `/v1/attempts/${attempt}/resumption`, {
+    keeps_break: true,
+  });
 }
 
 /** Terminates `attempt`, which completes it, as a proctor does. */

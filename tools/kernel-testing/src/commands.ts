@@ -7,6 +7,7 @@ import type { BrowserCommand } from "vitest/node";
 import {
   annulItem,
   attemptResult,
+  giveBreakBack,
   issueCandidateSessionToken,
   resumeAttempt,
   startAttemptOf,
@@ -30,6 +31,7 @@ export function asCommands(
 export const MANAGEMENT_COMMANDS = asCommands({
   annulItem,
   attemptResult,
+  giveBreakBack,
   issueCandidateSessionToken,
   resumeAttempt,
   startAttemptOf,
