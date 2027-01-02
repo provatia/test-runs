@@ -41,6 +41,10 @@ impl Service for Instance {
         self.state.pool().clone()
     }
 
+    fn ready(&self) -> impl Future<Output = bool> {
+        std::future::ready(self.state.noting.holds())
+    }
+
     /// Stops the wait of every waiting request, which answers with the state
     /// it reads.
     fn stop_waiting(&self) {

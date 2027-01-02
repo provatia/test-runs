@@ -5,9 +5,9 @@
 //! candidates may give it one.
 
 use std::collections::{BTreeMap, HashSet};
+use std::mem;
 
 use provatia_api::{InvalidField, Members, RequestError, json_pointer, member};
-use provatia_service::outages::Outage;
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
 use time::OffsetDateTime;
@@ -20,7 +20,7 @@ use super::window::Window;
 use crate::api::problem::ApiError;
 use crate::id::ExaminationId;
 use crate::invigilation::incidents;
-use crate::records::AuditRecord;
+use crate::records::field_change::FieldChange;
 use crate::staff::assignments::{self, Room};
 
 /// The member that holds the rooms of an examination.
@@ -245,29 +245,63 @@ pub(crate) async fn has(
 }
 
 /// Gives the entries of `examination` in each room that `given` renames, the
-/// assignments to it, and its incidents its new name, and returns the audit
-/// record of each entry and each staff member that changed. [`check_renamed`]
-/// has let the names through.
+/// assignments to it, and its incidents its new name. [`check_renamed`] has
+/// let the names through.
 pub(super) async fn rename(
     transaction: &mut PgConnection,
     examination: ExaminationId,
     given: &[UpdateRoom],
-) -> Result<Vec<AuditRecord>, sqlx::Error> {
+) -> Result<(), sqlx::Error> {
     let names: Vec<_> = renamed(given).map(|(_, from, to)| (from, to)).collect();
     if names.is_empty() {
-        return Ok(Vec::new());
+        return Ok(());
     }
-    let entries = entries::rename_rooms(transaction, examination, &names).await?;
-    let staff = assignments::rename_rooms(transaction, examination, &names).await?;
-    incidents::rename_rooms(transaction, examination, &names).await?;
-    Ok((entries.iter())
-        .map(|entry| AuditRecord::new("entry.update", entry))
-        .chain(
-            staff
-                .iter()
-                .map(|member| AuditRecord::new("staff.update", member)),
-        )
-        .collect())
+    entries::rename_rooms(transaction, examination, &names).await?;
+    assignments::rename_rooms(transaction, examination, &names).await?;
+    incidents::rename_rooms(transaction, examination, &names).await
+}
+
+/// Gives each room of `held` that `given` renames its new name, and returns
+/// these changes of names, each at its place in `given`.
+pub(super) fn take_names(held: &mut [NamedRoom], given: &[UpdateRoom]) -> Vec<FieldChange> {
+    (renamed(given))
+        .map(|(index, from, to)| {
+            for room in held.iter_mut().filter(|room| room.name == from.as_str()) {
+                to.as_str().clone_into(&mut room.name);
+            }
+            FieldChange::alone(json_pointer(&[ROOMS, &index.to_string(), "name"]))
+        })
+        .collect()
+}
+
+/// Names in `examination`, after the rooms it names, each other in which one
+/// of its entries is, as it is answered with them.
+pub(super) async fn name_each(
+    transaction: &mut PgConnection,
+    examination: &mut Examination,
+) -> Result<(), sqlx::Error> {
+    let counted = entries::count_by_room(transaction, examination.id, None).await?;
+    let (rooms, _) = with_entries(mem::take(&mut examination.settings.rooms), counted);
+    examination.settings.rooms = rooms.into_iter().map(|room| room.named).collect();
+    Ok(())
+}
+
+impl Examination {
+    /// The window by which an entry in `room`, or in none, was judged as this
+    /// was read: that of the settings, but for a suspension of every attempt,
+    /// which holds the end of admission.
+    pub(crate) fn window_in(&self, room: Option<&str>) -> Window {
+        let window = self.settings.window_in(room);
+        (self.suspended_at).map_or(window, |suspended_at| window.held_since(suspended_at))
+    }
+
+    /// The rooms it names whose access codes were not accepted as it was read.
+    pub(crate) fn rooms_shut(&self) -> Vec<&str> {
+        (self.settings.rooms.iter())
+            .map(|named| named.name.as_str())
+            .filter(|&name| !self.window_in(Some(name)).is_open_at(self.read_at))
+            .collect()
+    }
 }
 
 impl ExaminationSettings {
@@ -277,7 +311,8 @@ impl ExaminationSettings {
     }
 
     /// The window of an entry in `room`, or in none: the hours of the room
-    /// where it has its own, with the end of the examination.
+    /// where it has its own, with the end of the examination. What is refused
+    /// by them, [`Examination::window_in`] says.
     pub(crate) fn window_in(&self, room: Option<&str>) -> Window {
         (self.rooms.iter())
             .find(|named| Some(named.name.as_str()) == room)
@@ -287,32 +322,18 @@ impl ExaminationSettings {
             })
     }
 
-    /// The settings after `outage`: the window and the hours of each room moved
-    /// as [`Window::after`] moves them, those of a room within the window.
-    pub(super) fn after(&self, outage: Outage) -> Self {
+    /// The settings with the window and the hours of each room as `moved` moves
+    /// them, those of a room within the window.
+    pub(super) fn moved(&self, moved: impl Fn(Window) -> Window) -> Self {
         let mut after = self.clone();
-        after.window = self.window.after(outage);
+        after.window = moved(self.window);
         for named in &mut after.rooms {
             named.closes_at = (named.opens_at.zip(named.closes_at)).map(|(opens_at, closes_at)| {
                 let hours = after.window.with_hours(opens_at, closes_at);
-                (hours.after(outage).closes_at()).min(after.window.closes_at())
+                (moved(hours).closes_at()).min(after.window.closes_at())
             });
         }
         after
-    }
-
-    /// The rooms with hours of their own whose access codes are not accepted
-    /// at `time`.
-    pub(crate) fn rooms_shut_at(&self, time: OffsetDateTime) -> Vec<&str> {
-        (self.rooms.iter())
-            .filter(|named| {
-                let hours = named.opens_at.zip(named.closes_at);
-                hours.is_some_and(|(opens_at, closes_at)| {
-                    !self.window.with_hours(opens_at, closes_at).is_open_at(time)
-                })
-            })
-            .map(|named| named.name.as_str())
-            .collect()
     }
 
     /// Leaves the rooms whose name `covers` alone.

@@ -125,8 +125,8 @@ impl EntryReason {
                    the score board, and its score report is withdrawn within 60 seconds, until the entry is \
                    reinstated. A review its candidate has open goes on until its candidate session token ends, and \
                    cohort scores written before stay until they are computed again. Its results stay and say that \
-                   it is withdrawn, and by whom, when, and why. A withdrawn entry is answered as it is. A request \
-                   may send no body.",
+                   it is withdrawn, and by whom, when, and why. A withdrawn entry is answered as it is, unless \
+                   the request gives another reason. A request may send no body.",
     params(
         ("examination" = ExaminationId, Path, description = "The examination"),
         ("entry" = EntryId, Path, description = "The entry"),
@@ -136,7 +136,7 @@ impl EntryReason {
     responses(
         (status = 200, description = "The entry, withdrawn", body = EntryView),
         (status = 403, description = "the staff session or the platform credential lacks `entries:write`, or for a closed examination `results:release`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms: `not_assigned`"),
-        (status = 409, description = "An attempt of the entry is open: `attempt_open`; the entry is waiting: `entry_waiting`; the examination is a draft, whose entries are deleted: `examination_not_published`; or it was closed as the request was made: `examination_changed`"),
+        (status = 409, description = "An attempt of the entry is open: `attempt_open`; the entry is waiting: `entry_waiting`; it was moved to another examination, where its candidate's entry is not withdrawn: `entry_moved`; it is withdrawn already, for another reason than the request gives: `entry_withdrawn`; the examination is a draft, whose entries are deleted: `examination_not_published`; or it was closed as the request was made: `examination_changed`"),
         (status = 422, description = "The reason is outside its bounds, or missing in a closed examination: `invalid_request`"),
     ),
     security(("staff_session" = ["entries:write"]), ("platform_credential" = ["entries:write"]), ("staff_session" = ["results:release"]), ("platform_credential" = ["results:release"])),
@@ -149,15 +149,29 @@ pub(crate) async fn withdraw(
     members: Result<Option<Members<ApiError>>, ApiError>,
 ) -> Result<Json<EntryView>, ApiError> {
     let of = (examination, entry);
-    let asked = ("withdraw entry", EntryReason::read(members?)?);
+    let asked = EntryReason::read(members?)?;
+    let reason = asked.reason.clone();
     act(
         &state,
         &authenticated,
         key,
         of,
-        asked,
+        ("withdraw entry", asked),
         async |transaction, held| {
             if held.state == EntryState::Withdrawn {
+                if moved_to(transaction, entry).await?.is_some() {
+                    return Err(ApiError::new(
+                        Code::EntryMoved,
+                        format!("the entry {entry} was moved to another examination, so it is not withdrawn"),
+                    ));
+                }
+                let made = list(transaction, &[entry]).await?;
+                if reason.is_some() && made.last().is_none_or(|last| last.reason != reason) {
+                    return Err(ApiError::new(
+                        Code::EntryWithdrawn,
+                        format!("the entry {entry} is withdrawn already, for another reason"),
+                    ));
+                }
                 return Ok(None);
             }
             if held.open_attempt {
