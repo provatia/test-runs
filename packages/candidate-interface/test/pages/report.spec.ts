@@ -10,6 +10,7 @@ import { asStaff } from "@provatia/platform-testing/staff-session";
 
 import { ENGLISH } from "../../src/locales/english.ts";
 import { REPORT_STRINGS } from "../../src/locales/report.ts";
+import { NOT_FOUND_STRINGS } from "../../src/locales/not-found.ts";
 import { grouped } from "../../src/page/symbols.ts";
 import { expectPage } from "../page.ts";
 import {
@@ -36,6 +37,7 @@ const ISSUED_WITHIN_MILLISECONDS = 60_000;
  * platform/score-reports#Report downloaded
  * platform/score-reports#Report verified offline
  * platform/score-reports#Report looked up by its number
+ * platform/score-reports#Genuine report of a deleted examination
  */
 test("a released result downloads its score report as a PDF document, whose QR code holds the address of the report's lookup page with a statement that the organisation's keys verify", async ({
   page,
@@ -94,5 +96,17 @@ test("a released result downloads its score report as a PDF document, whose QR c
   await expect(
     page.getByRole("status").filter({ hasText: REPORT.lookUp.isIssued }),
   ).toBeVisible();
+  await expect(page.getByText(CANDIDATE_NAME)).toBeVisible();
+
+  // The employer who scans it once the examination is deleted.
+  await asStaff("DELETE", `/v1/examinations/${examination.id}`);
+  const signed = page.getByRole("status").filter({
+    hasText: NOT_FOUND_STRINGS.en.signed(),
+  });
+  await expect(async () => {
+    await page.goto("about:blank");
+    await page.goto(qrCode);
+    await expect(signed).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
   await expect(page.getByText(CANDIDATE_NAME)).toBeVisible();
 });
