@@ -111,6 +111,20 @@ test("a file held while offline is uploaded when the attempt is opened again", a
   }
 });
 
+/** player/attempt-controller#State with a file */
+test("the state of the interaction that gives a file is sent with it", async () => {
+  const kernel = new ScriptedKernel([REPORT]);
+  const controller = await kernel.open(storeForEnvironment("file-state"));
+  try {
+    controller.respond(FIRST_ITEM, REPORT, REPORTED_PDF, "cut 5.0");
+    await expect
+      .poll(() => kernel.uploads.map(({ state }) => state))
+      .toEqual(["cut 5.0"]);
+  } finally {
+    controller.close();
+  }
+});
+
 /** player/attempt-controller#Other question answered while a file is sent */
 test("an answer to another question does not end the upload of a file", async () => {
   const kernel = new ScriptedKernel([REPORT, RESPONSE]);

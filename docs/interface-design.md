@@ -123,7 +123,7 @@ flowchart LR
 | Colour | Ink `#18171b` on white, a second ink for what is beside the point, hairlines, and the highlighter `#ffe27a`. Red is an error. The blue of the focus ring is nothing else |
 | Space | Steps of 4. A column of text is 620 wide, of work 720, and a question 660 |
 | Shape | Radii of 10 for what is pressed and 14 for what floats. A shadow only under what floats |
-| Target | At least 44 by 44 |
+| Target | At least 44 by 44, except a link in text or alone on its line, which is as high as the line. One alone has no other target within 24 of its middle |
 | Motion | 220 ms as a screen arrives, 100 ms as a control answers, none where the system asks for less. What is awaited is told of after 220 ms, and of a whole page after 1.1 seconds, there too, so that a quick answer makes nothing flash |
 | Variants | Light, dark, and high contrast, each with every pair of colours at WCAG 2.2 level AA |
 

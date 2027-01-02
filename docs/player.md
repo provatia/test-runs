@@ -147,6 +147,7 @@ The kernel decides every one of them, and the player follows with a request that
 | A connection lost during a pause is told once in it, in words that do not ask to go on answering | Where the kernel can be read and an answer not sent, the notice would come again every 20 seconds, and a screen reader say it each time. What is not saved yet stands in the notice of the pause all along |
 | A connection lost after the end is told while the last answer is still to be sent, and the words say nothing of the device | The device keeps no answer once the test is over, so that the answer is lost if the page is closed |
 | A check or a hint that a pause came before is not done, which stands beneath the question; the page does not ask for it again by itself once the pause is over | A check may use up a try, and the candidate may want to change the answer first |
+| What a notice begins to say over a recording, over an answer being spoken, or in the 15 seconds before one, is shown at once and said to a screen reader half a second after it is over; of a time whose notice has gone by then, what is left is said. The save state is not said over it at all | The sentence of a time warning lasts about 6 seconds, over what may be heard only once. What could not wait, a pause or the end, stops the recording itself. The half second is chosen: it is longer than the gap between two plays |
 | What a notice begins to say while a dialog is open, such as that of the display settings, is said to a screen reader from within the dialog, once the code that no first question needs has loaded | The dialog takes the rest of the page from it, and a pause or the last minute would go unheard |
 | A candidate whose PNP document grants breaks has "Take a break" in the toolbar at every question, and no other candidate a word of breaks | That a candidate may take one tells of a disability |
 | On a break the question, the answers, the highlights, and the tools leave the page, and come back as they were, with media where it stopped | The time stands still, and the candidate would otherwise read on |
@@ -246,7 +247,7 @@ Each region is a slot, whose content an element of yours replaces, and a part of
 </provatia-player>
 ```
 
-`toolbar`, `saves`, and `timers` stand in one bar, the tools first; on a screen narrower than 48 rem the tools follow under it. The bar stays at the top of the screen, and `notices` and `navigation` at its foot, as long as they leave the question at least half of it, or a third during a pause. Where they do not, as with large text on a phone, `notices` and `navigation` stand after the question, and on a screen less than 30 rem high the bar scrolls with it too. While the player is shown, it adds the height of what stays in place to the `scroll-padding-top` and `scroll-padding-bottom` of what scrolls it, beside your own, so that neither Page Down nor the focus goes under a bar.
+`toolbar`, `saves`, and `timers` stand in one bar, the tools first; on a screen narrower than 48 rem the tools follow under it. The bar stays at the top of the screen, and `notices` and `navigation` at its foot, as long as they leave the question at least half of it, or a third during a pause. Where they do not, as with large text on a phone, `navigation` stands after the question, and `notices` alone stay, in as much of that room as the bar leaves. On a screen less than 30 rem high, such as a laptop enlarged to 200%, the bar scrolls with the question too. While the player is shown, it adds the height of what stays in place to the `scroll-padding-top` and `scroll-padding-bottom` of what scrolls it, beside your own, so that neither Page Down nor the focus goes under a bar.
 
 Your element acts on the attempt by dispatching the event the built-in one does, such as `new NavigateEvent({ move: "next" })`.
 
@@ -419,7 +420,7 @@ Where QTI leaves the presentation open:
 | Every recording | Stands still on a break, while a client has the attempt suspended, and while the dialog of a feedback lies over the question; that of a feedback, once its dialog is closed. Nothing plays it meanwhile, a key of a headset included. It goes on from its place afterwards, by its Play control or, where content gives it none that stops it, by itself, as the same play | Nobody can answer meanwhile, and what is heard only once would be used up |
 | Every recording of a question that a submission leaves open, as with a hint | Plays on, and does not start again | The question is drawn anew with what the submission shows, and the recording would otherwise be gone, its play counted |
 | Every recording that would start by itself | Waits until the candidate presses Play, also after a break or a pause, while `spoken` is on with the reading type `screen-reader` | Their screen reader speaks as the question is shown, over the first seconds of what may be heard only once |
-| That Play control | Keeps the focus while the recording plays, and goes once the focus is elsewhere or the recording ends | A screen reader says where the focus goes, over the first seconds of the recording |
+| That Play control | Keeps the focus while the recording plays, and goes once the focus is elsewhere or the recording ends; the focus then goes to the control of the volume, and where an answer is recorded next it keeps its place | A screen reader says where the focus goes, over the first seconds of the recording, or into the answer |
 | Every audio and video | Has a control of its volume beside its controls, from 0 to 100% in steps of 10%, which shows 0% while content mutes it, and starts at the volume set last, there, at the browser's own controls, or in the device check of the start page | A recording of a test of listening is heard at one volume throughout, and the browser's own control has neither those steps nor a name with its value |
 | Every audio and video, where the browser leaves the volume to the buttons of the device, as an iPhone does | Has no control of its volume | It would move and change nothing |
 | Drawing | Has a control that takes back the last line, as one finger draws on the canvas and scrolls nothing | A swipe that was meant to scroll would else cost the whole drawing |
@@ -526,16 +527,23 @@ stateDiagram-v2
   listening --> preparing: heard, or still for 20 seconds
   listening --> refused: microphone unplugged
   asking --> preparing: granted
-  preparing --> recording: preparation ends,<br/>or the candidate starts
+  asking --> ready: granted, recordings wait for a screen reader,<br/>and the preparation is 15 seconds or less
+  ready --> preparing: Start the preparation
+  ready --> recording: Start recording now,<br/>where there is no time to prepare
+  preparing --> recording: preparation ends,<br/>or the candidate starts:<br/>a short tone, then the recording
   preparing --> refused: microphone unplugged
   preparing --> empty: the recorder does not start
-  preparing --> unrecorded: no time is left to record
+  preparing --> unrecorded: no time is left to record,<br/>or the candidate goes on
   unrecorded --> recording: time is granted
-  recording --> recorded: response time ends, the candidate stops it,<br/>a time limit nears,<br/>the item is left, the test ends, a break is confirmed,<br/>or the microphone is unplugged
+  unrecorded --> asking: Ask again, where the question stayed
+  recording --> recorded: response time ends, the candidate stops it,<br/>a time limit nears,<br/>the item is left, the test ends, or a break is confirmed
+  recording --> cut: a suspension, or the microphone is unplugged
+  cut --> asking: Answer again
   recording --> empty: ends by itself, or the candidate ends it,<br/>with nothing recorded
   recording --> asking: a time limit, a break, or a suspension<br/>stops it with nothing recorded
   empty --> asking: Ask again
   [*] --> recorded: the response holds a recording
+  [*] --> cut: the response holds one cut short
   [*] --> impossible: the page may not ask for the microphone
 ```
 
@@ -543,15 +551,18 @@ stateDiagram-v2
 |---|---|
 | The microphone | Asked for by the page itself, as the device check does: Safari on an iPhone asks the candidate anew for each frame that asks. A frame of the content has an opaque origin, to which no browser grants a microphone. A page that sets a permissions policy allows `microphone=(self)` |
 | What is heard first | Where media of the item starts by itself, in an interaction, in its text, or in a passage beside it, the preparation starts once it has played to its end, with the plays that `loop` adds up to `max-plays`; or once it has stood still for 20 seconds, as where it does not load or is paused, so that no candidate waits for ever. The time limits run on meanwhile |
-| The times | Multiplied by the `time-multiplier` of the PNP document's additional testing time; additional minutes leave them as stated. Where `data-preparation-seconds` is 0 or missing, the recording starts at once, and what is said before tells the candidate so |
+| The times | Multiplied by the `time-multiplier` of the PNP document's additional testing time; additional minutes leave them as stated. Where `data-preparation-seconds` is 0 or missing, the recording starts at once after the tone, and what is said before tells the candidate so. Where recordings wait for a screen reader, a preparation of 15 seconds or less, and that there is none, is told before the candidate plays the media, or, without media, before they press "Start the preparation" or "Start recording now": what is said as a preparation starts takes some 7 seconds, and would go on into the answer |
 | `data-begin-early` of `true` | Gives the candidate a control, while they prepare, that starts the recording at once. Without it the preparation runs to its end |
 | `data-playback` of `true` | Gives the candidate a control that ends the recording, and once it is recorded one that plays it and stops it, with the volume, as often as they like. It records no other. The bytes are those just recorded, or come from the kernel; a page whose content security policy restricts `media-src` allows `blob:` for it |
-| A time limit that ends first | Ends the recording as early as the kernel needs to have it in time: 3 seconds, and as long as an upload of 750 kbit/s takes, which is 5 seconds before for 45 seconds of speech and 21 for 7 minutes. The interaction says and counts the seconds that are left to speak. A time limit that leaves the whole response time is that much longer than the preparation and the response |
-| What is said | Each phase once, as it starts, through a status; the time left shows in a timer, which a screen reader reads when asked |
+| A time limit that ends first | Ends the recording as early as the kernel needs to have it in time: 3 seconds, and as long as an upload of 750 kbit/s takes, which is 5 seconds before for 45 seconds of speech and 21 for 7 minutes. The interaction says the seconds that are left to speak, before the preparation too, and counts them. A time limit that leaves the whole response time is that much longer than the preparation, the tone, and the response |
+| The tone | 0.2 seconds before the recorder starts, so that the answer holds none of it, as PTE Academic and TOEIC Speaking have it. Where the browser does not play it, as it may before the first press on a page loaded anew, the recording starts within a second all the same, and no voice tells of that |
+| What is said | Each phase once, as it starts, through a live region, but the recording, which the tone tells of: a screen reader would speak into the answer. The words that show it are kept from assistive technology, so that the focus may be on them. For how long to speak is said before; the time left shows in a timer, which a screen reader reads when asked |
+| Where it is seen | As a preparation, or a recording without one, starts by itself, and where an answer may be given again or nothing can be recorded, the page scrolls to what it says, and no further; it does not scroll again as the recording starts | In a page enlarged to 400% it stands below the window. Whoever has gone back to the question meanwhile reads on |
 | The recording | AAC in MP4 where the browser records it, otherwise Opus in WebM, at 32 kbit/s; in memory alone while it is made, since one kept on the device would forbid a second try, and leave the voice of its candidate on a shared computer. A reload, which the browser asks to confirm, loses it, after which the interaction says so and starts again; once it has ended, it is held on the device as any answer until the kernel has it. One that holds nothing, as where its recorder was stopped within its first 0.1 seconds, or where the microphone gave no sound at all, is no answer |
 | A microphone that hears nobody | Said beside the recording, which goes on, after 5 seconds in which nothing louder than -60 dB came, until something does. The page measures it with an audio context, in Chromium without a sound output, and keeps nothing of it. Where the browser runs none, as it may before the first press on the page, or holds it up, as another browser may whose sound output does not open, nothing is said, and a recording without a sound is given as the answer |
+| An answer cut short, by a suspension or the loss of the microphone | Is kept, with the state `cut` and its seconds, and the candidate told so once the item takes an answer. They may answer again, from the start of the preparation. The new recording takes its place once it is given, and not where it holds nothing; where the new one is cut short too, or left for a break or a move, the longer stays. A time limit has gone on meanwhile but for the suspension: how long the second answer could be stands beside the control. Who pulls the microphone out may answer again as often, which an invigilator sees and the results do not tell |
 | A hint, or an answer checked with tries left | Lets the preparation or the recording go on |
-| Leaving the item, submitting it for the last time, or ending the test | Stops the recording and gives what was recorded before the kernel is asked, which takes none for a closed item; left before it records, or during a break then, the preparation starts again |
+| Leaving the item, submitting it for the last time, or ending the test | Stops the recording and gives what was recorded before the kernel is asked, which takes none for a closed item. Before it records, and while the tone sounds, it stops what comes before, so that nothing is recorded while the kernel takes its time; the preparation starts again where the candidate comes back |
 
 [`content/moons/`](../content/moons/) is a package with such an interaction, which a test of `@provatia/player` answers against a kernel:
 

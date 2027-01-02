@@ -318,7 +318,17 @@ export function AuditTrail(): ReactNode {
     <Page
       title={resource === "" ? words.title : words.changesTo(nameOfResource)}
       parent={{ to: "/settings", title: strings.areas.settings }}
-      lead={<p>{words.purpose}</p>}
+      lead={
+        <>
+          <p>{words.purpose}</p>
+          {resource.startsWith("cnd_") ? (
+            <p>
+              {words.ofTheirResults}{" "}
+              <Link to={`/candidates/${resource}`}>{words.theirResults}</Link>
+            </p>
+          ) : null}
+        </>
+      }
       actions={
         resource === "" ? undefined : (
           // A limit that is empty keeps the trail from opening on the day.

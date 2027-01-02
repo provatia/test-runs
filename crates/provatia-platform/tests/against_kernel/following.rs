@@ -681,7 +681,7 @@ pub(crate) async fn attempt_of_no_entry(published: &Published) -> AttemptId {
 }
 
 /// The position up to which the platform has applied the kernel's events.
-async fn applied(instance: &Instance) -> Option<String> {
+pub(crate) async fn applied(instance: &Instance) -> Option<String> {
     sqlx::query_scalar("SELECT position FROM kernel_positions")
         .fetch_optional(&instance.database.pool)
         .await

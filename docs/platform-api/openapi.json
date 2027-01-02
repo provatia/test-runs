@@ -186,7 +186,7 @@
           "results"
         ],
         "summary": "Retrieve the result of an attempt",
-        "description": "The result of a completed attempt, as the kernel holds it now: its status, the outcomes its candidate reads, its rank, all the test's outcomes, when the entry's results were released and by whom, whether the entry is withdrawn, with each withdrawal and reinstatement, its revisions, and each item the attempt was given, with whether it was opened and answered right, its outcomes, its greatest score, and the time spent on it. A request that also has `content:read` or, once the examination is closed, `results:release` is given each item's title, the responses, the correct ones, and the candidate's comment, and the audit trail holds that it read the test, as `content.read`; one that also has `marks:read` is given what markers gave each response they marked.",
+        "description": "The result of a completed attempt, as the kernel holds it now: its status, the outcomes its candidate reads, its rank, all the test's outcomes, when the entry's results were released and by whom, whether the entry is withdrawn, with each withdrawal and reinstatement, whether the attempt was terminated, with who did it or lifted it, when, and why, its revisions, and each item the attempt was given, with whether it was opened and answered right, its outcomes, its greatest score, and the time spent on it. A request that also has `content:read` or, once the examination is closed, `results:release` is given each item's title, the responses, the correct ones, and the candidate's comment, and the audit trail holds that it read the test, as `content.read`; one that also has `marks:read` is given what markers gave each response they marked.",
         "operationId": "get_result",
         "parameters": [
           {
@@ -1578,7 +1578,7 @@
           "candidates"
         ],
         "summary": "Erase a candidate record",
-        "description": "Deletes the candidate record with its name, reference, PNP document, photo, group memberships, entries, access codes, incidents, marks, and score reports, and erases every attempt of its candidate identifier in the kernel, with its result. None is retrievable once the request is accepted. The erasure is complete when the kernel has removed the attempts' data, which the event `candidate.erased` records.",
+        "description": "Deletes the candidate record with its name, reference, PNP document, photo, group memberships, entries, access codes, incidents, marks, and score reports, and erases every attempt of its candidate identifier in the kernel, with its result. None is retrievable once the request is accepted. The scores and ranks of everyone else stay as they are: a rank still counts an entry that it ranked, by the scores alone that it compares, and returns none in its place. The erasure is complete when the kernel has removed the attempts' data, which the event `candidate.erased` records.",
         "operationId": "erase_candidate_record",
         "parameters": [
           {
@@ -5184,7 +5184,7 @@
           "candidate"
         ],
         "summary": "Read the released results",
-        "description": "Once the entry's results are released, in an examination that lets its candidates read them, the examination's title, the time each attempt completed, where its result stands, whether a failure ended a part of it early, and the outcomes the test declares for candidates, each with its label and the least, unless that is 0, and the greatest value declared for it, and the least that passes, or the test's `SCORE` where it declares none, as the kernel's result holds them now: those that hold a value, and without one those that rest on a score still awaited, 20 at most; and where there is neither, each with the value NULL; with the comments of its markers where the examination's candidates read them; whether the candidate may review the attempts, and with the solutions; how many attempts they may still make; and, in an examination whose candidates read their rank, the entry's rank and the number ranked, before the close with the time of the close; whether that rank is final, which it is once the examination is closed and no entry is still to be ranked, and how many are; once it is, whether it is within the rank's cut and the cut's label where the rank states one, and when it last changed since the release; or whether the rank is still to come. Ranks are computed within 30 seconds of a result, and returned again once a rescoring has ended; a terminated attempt, and a final result without the score that the rank compares first, leave the entry without one.",
+        "description": "Once the entry's results are released, in an examination that lets its candidates read them, the examination's title, the time each attempt completed, where its result stands, whether staff ended it, whether a failure ended a part of it early, and the outcomes the test declares for candidates, each with its label and the least, unless that is 0, and the greatest value declared for it, and the least that passes, or the test's `SCORE` where it declares none, as the kernel's result holds them now: those that hold a value, and without one those that rest on a score still awaited, 20 at most; and where there is neither, each with the value NULL; with the comments of its markers where the examination's candidates read them; whether the candidate may review the attempts, and with the solutions; how many attempts they may still make; and, in an examination whose candidates read their rank, the entry's rank and the number ranked, before the close with the time of the close; whether that rank is final, which it is once the examination is closed and no entry is still to be ranked, and how many are; once it is, whether it is within the rank's cut and the cut's label where the rank states one, and when it last changed since the release; or whether the rank is still to come. Ranks are computed within 30 seconds of a result, and returned again once a rescoring has ended; a terminated attempt, and a final result without the score that the rank compares first, leave the entry without one.",
         "operationId": "read_released_results",
         "responses": {
           "200": {
@@ -7605,7 +7605,7 @@
           "examinations"
         ],
         "summary": "List the entries of an examination",
-        "description": "The examination's entries, oldest first, a page at a time, limited to those in a state, in a room, without a score, and of a reference, when given, each with the candidate's name and reference when the request also has `candidates:read`. In an examination with rooms, an invigilator or a coordinator who is not an administrator lists the entries their assignments cover alone.",
+        "description": "The examination's entries, oldest first, a page at a time, limited to those in a state, in a room, without a score, of a reference, and of who did not take another examination, when given, each with the candidate's name and reference when the request also has `candidates:read`. In an examination with rooms, an invigilator or a coordinator who is not an administrator lists the entries their assignments cover alone.",
         "operationId": "list_entries",
         "parameters": [
           {
@@ -7651,6 +7651,15 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "absent_from",
+            "in": "query",
+            "description": "Only the entries of candidates who did not take this other\nexamination: whose entry there is `absent` or `refused`, and one that\nthe assignments of the staff member cover.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ExaminationId"
             }
           },
           {
@@ -8747,7 +8756,7 @@
           "examinations"
         ],
         "summary": "Replace an access code",
-        "description": "Gives an entry of a published or closed examination a new access code, which the answer discloses, and from then on refuses the earlier one. Every entry token of the entry ends too, `replaced`, but that of the browser that has an open attempt. An entry that waited is `admitted` with an open attempt; otherwise it is `absent`, or `completed` when it has completed an attempt, as is one admitted with none open.",
+        "description": "Gives an entry of a published or closed examination a new access code, which the answer discloses, and from then on refuses the earlier one. Every entry token of the entry ends too, `replaced`, but that of the browser that has an open attempt, unless `include_open_attempt` asks for it. An entry that waited is `admitted` with an open attempt; otherwise it is `absent`, or `completed` when it has completed an attempt, as is one admitted with none open.",
         "operationId": "replace_access_code",
         "parameters": [
           {
@@ -8778,6 +8787,15 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceAccessCode"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "The entry, with its new access code",
@@ -8790,7 +8808,7 @@
             }
           },
           "400": {
-            "description": "The path cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8818,7 +8836,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `entries:write`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
+            "description": "The staff session or the platform credential lacks `entries:write`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8837,6 +8855,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
             "description": "The examination is a draft, whose entries have no access code: `examination_not_published`",
             "content": {
@@ -8847,8 +8875,28 @@
               }
             }
           },
+          "413": {
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body is sent and is not `application/json`: `unsupported_media_type`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "422": {
-            "description": "The query holds a parameter that the endpoint does not take: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "description": "The query or the body is invalid: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8868,7 +8916,7 @@
             }
           },
           "503": {
-            "description": "The database was unavailable; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not answer, or failed: `kernel_unavailable`; or the database was unavailable: `temporarily_unavailable`; the request may be repeated",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -10605,7 +10653,7 @@
             }
           },
           "409": {
-            "description": "The entry has no open attempt: `no_open_attempt`; or it is not suspended: `attempt_not_suspended`; or the examination is a draft: `examination_not_published`; or closed: `examination_closed`",
+            "description": "The entry has no open attempt: `no_open_attempt`; or it is not suspended: `attempt_not_suspended`; or a later request suspended it meanwhile: `attempt_suspended`; or the examination is a draft: `examination_not_published`; or closed: `examination_closed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10675,7 +10723,7 @@
           "invigilation"
         ],
         "summary": "Suspend an attempt",
-        "description": "Suspends the entry's open attempt in the kernel: its time stops, and its candidate's requests are refused until it is resumed. It takes over a break of the candidate, who then cannot return by themselves, and the time from then on counts as no break. An attempt that is suspended with its room, or with the whole examination, is suspended by itself from then on, and stays so as these are resumed. While such a resumption of it is under way, the suspension waits for it, for 5 seconds at most, and is then refused with `temporarily_unavailable`.",
+        "description": "Suspends the entry's open attempt in the kernel: its time stops, and its candidate's requests are refused until it is resumed. It takes over a break of the candidate, who then cannot return by themselves, and the time from then on counts as no break. An attempt that is suspended with its room, or with the whole examination, is suspended by itself from then on, and stays so as these are resumed.",
         "operationId": "suspend_attempt",
         "parameters": [
           {
@@ -10766,7 +10814,7 @@
             }
           },
           "409": {
-            "description": "The entry has no open attempt: `no_open_attempt`; or it is suspended by itself already, but for a break: `attempt_suspended`; or the examination is a draft: `examination_not_published`; or closed: `examination_closed`",
+            "description": "The entry has no open attempt: `no_open_attempt`; or it is suspended by itself already, but for a break: `attempt_suspended`; or a later request resumed it meanwhile: `attempt_not_suspended`; or the examination is a draft: `examination_not_published`; or closed: `examination_closed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13060,7 +13108,7 @@
           "marking"
         ],
         "summary": "Compare the markers of an examination",
-        "description": "Each item of the examination that more than one marker has marked or returned a response to, with how many marks each of them gave, their mean from 20 marks on, how many decided between two others, and how many responses they returned and have not marked since, and the mean of all marks but the deciding ones. A mark that its marker changed, and one that a rescoring let go, are left out.",
+        "description": "Each item of the examination that more than one marker has marked or returned a response to, with how many marks each of them gave, their mean from 20 marks on, how many decided between two others, and how many responses they returned and have not marked since, and the mean of all marks but the deciding ones. A mark that its marker changed, and one given in another range than the version that scores its response gives the outcome, are left out.",
         "operationId": "compare_markers",
         "parameters": [
           {
@@ -14745,7 +14793,7 @@
           "results"
         ],
         "summary": "Rescore an examination",
-        "description": "Has the kernel put a version of an item in the place of the one the examination's test presents, such as one whose answer key is corrected, or the scoring of a version of the test in the place of that of the one it offers, such as one whose conversion table is corrected, with the later versions of its items that this one holds, and score every completed attempt again, in the background. An item whose version gives other points at most goes with a version of the test that holds it, where the test declares a highest score. Or it annuls an item found faulty: every candidate given it has its points, whatever they answered, until a later rescoring that names the item takes the place of that: read `GET /v1/examinations/{examination}/corrected-content` again right before a rescoring, since it replaces what somebody else asked for meanwhile. A version that gives 0 for any answer takes its points from everyone instead. Each result that other versions then score gains a revision, which names them, who asked for them, and the `reason`, and a released one is read as changed. A mark stands, unless its score lies outside the range that the version gives the outcome: the response then awaits a mark again. An item that the version cannot score keeps its score, and the result of the attempt says why with `not_rescored`. A score that a CAT engine computed stays too, and its `engine_outcomes` say that it is `outdated`. The examination reports the progress and what it was rescored with, and the event `examination.rescored` says when the rescoring has ended. An attempt started afterwards presents the version of the item; of a test it takes the scoring alone.",
+        "description": "Has the kernel put a version of an item in the place of the one the examination's test presents, such as one whose answer key is corrected, or the scoring of a version of the test in the place of that of the one it offers, such as one whose conversion table is corrected, with the later versions of its items that this one holds, and score every completed attempt again, in the background. An item whose version gives other points at most goes with a version of the test that holds it, where the test declares a highest score. Or it annuls an item found faulty: every candidate given it has its points, whatever they answered, until a later rescoring that names the item takes the place of that: read `GET /v1/examinations/{examination}/corrected-content` again right before a rescoring, since it replaces what somebody else asked for meanwhile. A version that gives 0 for any answer takes its points from everyone instead. Each result that other versions then score gains a revision, which names them, who asked for them, and the `reason`, and a released one is read as changed. A mark counts while the version gives its outcomes the ranges that it was given in, as a question does that stays worth as many points; where it gives others, the response awaits a mark again. An item that the version cannot score keeps its score, and the result of the attempt says why with `not_rescored`. A score that a CAT engine computed stays too, and its `engine_outcomes` say that it is `outdated`. The examination reports the progress and what it was rescored with, and the event `examination.rescored` says when the rescoring has ended. An attempt started afterwards presents the version of the item; of a test it takes the scoring alone.",
         "operationId": "rescore_examination",
         "parameters": [
           {
@@ -15426,7 +15474,7 @@
           "results"
         ],
         "summary": "Export the results of an examination",
-        "description": "The results of a published or closed examination as comma-separated values: a first line that names the columns `reference`, `name`, `room`, `groups`, `attempt`, `attempt_id`, `status`, `started_at`, `completed_at`, `released_at`, `withdrawn`, `report_number` and `withdrawn_report_numbers` in one with score reports, `sections_cut_short` in one whose test has an adaptive section, `terminated`, `rank`, and `rank_final` in an examination that ranks, `within_cut` in one whose rank states a cut, empty until the ranks are final, and each outcome the test declares, and a row for each attempt, and on request for each candidate who made none, in the order of the candidates' references. The rank of an entry stands in the row of the attempt it is ranked by, and is empty where that attempt's result has changed since the ranks were computed. The names of the groups the candidate is in stand with `;` between two. `report_number` is that of the report issued for the attempt, and `withdrawn_report_numbers` are those withdrawn since, with a space between two: once the examination is deleted, nothing else tells them. The sections a CAT engine's failure cut short are named by their QTI identifiers, with a space between two. An outcome that is a single value is written as it is, and any other in the JSON binding of QTI values, as is a string that a spreadsheet program would read as a formula or that starts with `{`; one without a value is empty. The export is recorded in the audit trail. It is sent as it is written, a part of up to 100 entries at a time: a failure of the kernel after the first part, or a rescoring or a computation of the cohort scores that began or ended since, ends the answer before its last chunk.",
+        "description": "The results of a published or closed examination as comma-separated values: a first line that names the columns `reference`, `name`, `room`, `groups`, `attempt`, `attempt_id`, `status`, `started_at`, `completed_at`, `released_at`, `withdrawn`, `report_number` and `withdrawn_report_numbers` in one with score reports, `sections_cut_short` in one whose test has an adaptive section, `terminated`, `rank` and `rank_final` in an examination that ranks, `within_cut` in one whose rank states a cut, empty until the ranks are final, and each outcome the test declares, and a row for each attempt, and on request for each candidate who made none, in the order of the candidates' references. The rank of an entry stands in the row of the attempt it is ranked by, and is empty where that attempt's result has changed since the ranks were computed. The names of the groups the candidate is in stand with `;` between two. `report_number` is that of the report issued for the attempt, and `withdrawn_report_numbers` are those withdrawn since, with a space between two: once the examination is deleted, nothing else tells them. The sections a CAT engine's failure cut short are named by their QTI identifiers, with a space between two. An outcome that is a single value is written as it is, and any other in the JSON binding of QTI values, as is a string that a spreadsheet program would read as a formula or that starts with `{`; one without a value is empty. The export is recorded in the audit trail. It is sent as it is written, a part of up to 100 entries at a time: a failure of the kernel after the first part, or a rescoring or a computation of the cohort scores that began or ended since, ends the answer before its last chunk.",
         "operationId": "export_results",
         "parameters": [
           {
@@ -15775,7 +15823,7 @@
           "invigilation"
         ],
         "summary": "Resume an examination",
-        "description": "Resumes every attempt that was suspended with the examination, and leaves one that was suspended by itself or with its room, before or since; where none was suspended with the examination, it resumes each of these, unless `leave_narrower` asks for them to be left. It leaves one whose candidate is on a break, and gives back a break that the suspension took over: the candidate is on it again, with the time of breaks that was left then. It answers with the number resumed, how many of these are on a break again, how many it left suspended, and each entry whose attempt could not be. A request that names a room acts on the attempts of that room alone, those suspended with it or with the examination. In an examination with rooms, an invigilator or a coordinator who is not an administrator acts on the attempts their assignments cover alone. The resumption of every room moves the `closes_at` of the examination and of each room later by as long as they were suspended, where it is near and by its `ends_at` at the latest. Of a suspension and a resumption at once, the one asked for later decides over each attempt that both reach. A repeat with the idempotency key of a request that completed changes none, and answers so. A request may send no body.",
+        "description": "Resumes every attempt that was suspended with the examination, and leaves one that was suspended by itself or with its room, before or since; where none was suspended with the examination, it resumes each of these, unless `leave_narrower` asks for them to be left. A request that names entries resumes their attempts alone, whoever each is suspended with, but one suspended after the request had begun, and leaves the examination suspended where it is. A resumption leaves one whose candidate is on a break, and gives back a break that the suspension took over: the candidate is on it again, with the time of breaks that was left then. It answers with the number resumed, how many of these are on a break again, how many it left suspended, and each entry whose attempt could not be. A request that names a room acts on the attempts of that room alone, those suspended with it or with the examination. In an examination with rooms, an invigilator or a coordinator who is not an administrator acts on the attempts their assignments cover alone. The resumption of every room moves the `closes_at` of the examination and of each room later by as long as they were suspended, where it is near and by its `ends_at` at the latest. Of a suspension and a resumption at once, the one asked for later decides over each attempt that both reach. A repeat with the idempotency key of a request that completed changes none, and answers so. A request may send no body.",
         "operationId": "resume_examination",
         "parameters": [
           {
@@ -23286,7 +23334,7 @@
             }
           },
           "409": {
-            "description": "The response awaits a mark, or the kernel does not hold its scores yet: `response_not_settled`",
+            "description": "The response awaits a mark, as it does once a rescoring has given an outcome another range than its marks were given in, or the kernel does not hold its scores yet: `response_not_settled`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -23681,7 +23729,7 @@
           "marking"
         ],
         "summary": "Record a mark",
-        "description": "Records the marker's value for each outcome of a response reserved to them. The mark settles the response with one marker, and, as the second of two, when the examination's resolution gives each outcome a score; the kernel then receives each score, with the response's identifier as its scorer identifier, at once or, where it does not answer, as soon as it does. The first of two marks, and two marks no resolution settles, leave the response to another marker. The answer does not say which, since the marker would learn how another marked.",
+        "description": "Records the marker's value for each outcome of a response reserved to them. The mark settles the response with one marker, and, as the second of two, when the examination's resolution gives each outcome a score; the kernel then receives each score, with the response's identifier as its scorer identifier, at once or, where it does not answer, as soon as it does. The first of two marks, and two marks no resolution settles, leave the response to another marker. So does a mark given in the ranges that the marker was shown, where a rescoring has given the outcomes others since: it counts once a version gives them again. The answer says none of this, since the marker would learn how another marked.",
         "operationId": "record_mark",
         "parameters": [
           {
@@ -23966,7 +24014,7 @@
             }
           },
           "404": {
-            "description": "No response has the identifier that a mark of the marker counts for, or it names another type: `not_found`",
+            "description": "No response has the identifier that a mark of the marker counts for, as none does that was given in other ranges than the version of the item has that scores the response, or it names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -26856,7 +26904,7 @@
           "content"
         ],
         "summary": "List the tests an examination may offer",
-        "description": "The tests of the item bank by identifier, title, and version, newest first, a page at a time, also for who creates examinations and need not read content, each with the outline of its latest version.",
+        "description": "The tests of the item bank by identifier, title, and version, newest first, a page at a time, also for who creates examinations and need not read content, each with when and by whom it was made and the outline of its latest version.",
         "operationId": "list_tests",
         "parameters": [
           {
@@ -28512,7 +28560,8 @@
         "required": [
           "candidates",
           "still_writing",
-          "leaves_engine_score"
+          "leaves_engine_score",
+          "compares_candidates"
         ],
         "properties": {
           "candidates": {
@@ -28520,6 +28569,10 @@
             "format": "int64",
             "description": "How many candidates were given the question by now.",
             "minimum": 0
+          },
+          "compares_candidates": {
+            "type": "boolean",
+            "description": "Whether the examination ranks its candidates or computes cohort scores,\nby which whoever had the question right may fall, since everyone has its\npoints."
           },
           "leaves_engine_score": {
             "type": "boolean",
@@ -29955,7 +30008,8 @@
           "completed_at",
           "status",
           "outcomes",
-          "cut_short"
+          "cut_short",
+          "terminated"
         ],
         "properties": {
           "attempt": {
@@ -30009,6 +30063,10 @@
           "status": {
             "$ref": "#/components/schemas/Standing",
             "description": "Where the result stands: `final`, or what it awaits: the end of a\nrescoring with `awaiting_rescoring`, a mark with `awaiting_marking`,\nanother score, such as that of an interview, with `awaiting_outcome`,\nor the scores over everyone in the examination with\n`awaiting_cohort_scores`. Never `cancelled`, which no candidate reads."
+          },
+          "terminated": {
+            "type": "boolean",
+            "description": "Whether staff ended the attempt for misconduct, and none has lifted\nthat since."
           }
         }
       },
@@ -30869,11 +30927,12 @@
             "type": "boolean",
             "description": "Whether it corrects an item, and a CAT engine computes a score of the\ntest, such as an ability, which a rescoring leaves as it was."
           },
-          "marks_out_of_range": {
-            "type": "integer",
-            "format": "int64",
-            "description": "How many responses have a score by their marks or a correction outside\nthe range that the version gives their outcome, by which a maximum\nmistyped shows. Absent where a rescoring with it would be refused, and\nof an item annulled elsewhere.",
-            "minimum": 0
+          "marks_in_other_ranges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MarksInOtherRange"
+            },
+            "description": "The marks that count and that the version gives other ranges than they\nwere given in, so that a rescoring with it has their responses marked\nagain. Absent where a rescoring with it would be refused, and of an item\nannulled elsewhere."
           },
           "other_files": {
             "type": "boolean",
@@ -30983,6 +31042,7 @@
           "response",
           "outcome",
           "value",
+          "ranges",
           "reason",
           "corrected_by",
           "corrected_at"
@@ -31001,17 +31061,33 @@
             "$ref": "#/components/schemas/CorrectionId",
             "description": "Its identifier."
           },
+          "other_ranges": {
+            "type": "object",
+            "description": "The ranges in the version that scores the response, where a rescoring\nhas put one in place since that gives others: the correction counts\nagain once a version gives those it was given in.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ValueRange"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
           "outcome": {
             "type": "string",
             "description": "The outcome whose score it replaced."
           },
+          "ranges": {
+            "type": "object",
+            "description": "The range of each outcome of the response, by its identifier, in the\nversion of the item that it was given in.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ValueRange"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
           "reason": {
             "type": "string",
             "description": "Why."
-          },
-          "refused": {
-            "type": "string",
-            "description": "Why it counts no more, where it lies outside the range that a rescoring\nhas given the outcome since."
           },
           "response": {
             "$ref": "#/components/schemas/ResponseToMarkId",
@@ -31381,9 +31457,14 @@
         "description": "Where a ranked entry stands as to the cut of its examination's rank.",
         "required": [
           "within",
-          "entries_within"
+          "entries_within",
+          "eligible"
         ],
         "properties": {
+          "eligible": {
+            "type": "boolean",
+            "description": "Whether its result counts for the cut: it holds true the outcome that\nthe cut names as `eligible`, or the cut names none. One that does not\nis outside it at any rank."
+          },
           "entries_within": {
             "type": "integer",
             "format": "int32",
@@ -31505,12 +31586,17 @@
           "entry",
           "room",
           "access_code",
-          "entry_url"
+          "entry_url",
+          "attempt_open"
         ],
         "properties": {
           "access_code": {
             "type": "string",
             "description": "The access code, 12 symbols of the digits and the capital letters\nother than `I`, `L`, `O`, and `U`."
+          },
+          "attempt_open": {
+            "type": "boolean",
+            "description": "Whether an attempt of the entry is open, which whoever entered with\nthe code writes."
           },
           "entry": {
             "$ref": "#/components/schemas/EntryId",
@@ -32074,7 +32160,7 @@
       },
       "EventType": {
         "type": "string",
-        "description": "What changed, as an event of the log names it.\n\n- `candidate.created`: A candidate record was created.\n- `candidate.changed`: A candidate record's name, reference, or PNP document was changed.\n- `candidate.erased`: The kernel removed the data of an erased candidate record.\n- `content.versioned`: A version of a content object was stored.\n- `content.deleted`: A content object was deleted.\n- `examination.created`: An examination was created.\n- `examination.changed`: An examination's settings were changed.\n- `examination.published`: An examination was published.\n- `examination.closed`: An examination was closed, on request or at its end.\n- `examination.rescored`: A rescoring of an examination ended.\n- `examination.deleted`: An examination was deleted.\n- `entry.added`: A candidate was entered in an examination.\n- `entry.withdrawn`: An entry was withdrawn.\n- `entry.reinstated`: A withdrawn entry was reinstated.\n- `entry.deleted`: An entry of a draft was deleted.\n- `entry.waiting`: An access code was accepted, and its entry waits.\n- `entry.admitted`: A waiting entry was admitted.\n- `entry.refused`: A waiting entry was refused, by a request or by the end of admission.\n- `entry.completed`: An entry's attempt was completed.\n- `attempt.started`: The candidate of an admitted entry started an attempt.\n- `attempt.suspended`: An attempt was suspended.\n- `attempt.resumed`: A suspended attempt was resumed.\n- `attempt.time_granted`: A timed unit of an attempt was given time.\n- `attempt.terminated`: An attempt was terminated.\n- `attempt.termination_lifted`: The termination of an attempt was lifted.\n- `incident.recorded`: An incident was recorded.\n- `response.created`: A completed attempt left a response to mark.\n- `response.awaiting_adjudication`: Two marks of a response gave it no score.\n- `response.settled`: The marks of a response gave it its scores.\n- `response.reopened`: A rescoring let go what settled a response, which awaits a mark\n  again.\n- `score.corrected`: A score of a settled response was replaced.\n- `result.finalized`: The result of an entry's attempt became final.\n- `result.revised`: A final result came to hold other outcomes, or to await a score\n  again.\n- `result.cancelled`: The candidate of an entry cancelled the result of an attempt.\n- `results.released`: Results of an examination were released.",
+        "description": "What changed, as an event of the log names it.\n\n- `candidate.created`: A candidate record was created.\n- `candidate.changed`: A candidate record's name, reference, or PNP document was changed.\n- `candidate.erased`: The kernel removed the data of an erased candidate record.\n- `content.versioned`: A version of a content object was stored.\n- `content.deleted`: A content object was deleted.\n- `examination.created`: An examination was created.\n- `examination.changed`: An examination's settings were changed.\n- `examination.published`: An examination was published.\n- `examination.closed`: An examination was closed, on request or at its end.\n- `examination.rescored`: A rescoring of an examination ended.\n- `examination.deleted`: An examination was deleted.\n- `entry.added`: A candidate was entered in an examination.\n- `entry.withdrawn`: An entry was withdrawn.\n- `entry.reinstated`: A withdrawn entry was reinstated.\n- `entry.deleted`: An entry of a draft was deleted.\n- `entry.waiting`: An access code was accepted, and its entry waits.\n- `entry.admitted`: A waiting entry was admitted.\n- `entry.refused`: A waiting entry was refused, by a request or by the end of admission.\n- `entry.completed`: An entry's attempt was completed.\n- `attempt.started`: The candidate of an admitted entry started an attempt.\n- `attempt.suspended`: An attempt was suspended.\n- `attempt.resumed`: A suspended attempt was resumed.\n- `attempt.time_granted`: A timed unit of an attempt was given time.\n- `attempt.terminated`: An attempt was terminated.\n- `attempt.termination_lifted`: The termination of an attempt was lifted.\n- `incident.recorded`: An incident was recorded.\n- `response.created`: A completed attempt left a response to mark.\n- `response.awaiting_adjudication`: Two marks of a response gave it no score.\n- `response.settled`: The marks of a response gave it its scores.\n- `response.reopened`: A rescoring gave an outcome of a response another range than marks\n  of it were given in, and it awaits a mark again.\n- `score.corrected`: A score of a settled response was replaced.\n- `result.finalized`: The result of an entry's attempt became final.\n- `result.revised`: A final result came to hold other outcomes, or to await a score\n  again.\n- `result.cancelled`: The candidate of an entry cancelled the result of an attempt.\n- `results.released`: Results of an examination were released.",
         "enum": [
           "candidate.created",
           "candidate.changed",
@@ -32435,7 +32521,7 @@
               },
               "marked": {
                 "type": "boolean",
-                "description": "Whether a marker has marked a response of it, for a request with\n`marks:read`, so that `GET\n/v1/examinations/{examination}/markers/comparison` may have markers to\ncompare once `responses_to_mark` is 0. A mark that a rescoring let go\nis none."
+                "description": "Whether a marker has marked a response of it, for a request with\n`marks:read`, so that `GET\n/v1/examinations/{examination}/markers/comparison` may have markers to\ncompare once `responses_to_mark` is 0. A mark that waits for the range it\nwas given in is none."
               },
               "maximum_seconds": {
                 "type": "integer",
@@ -33601,7 +33687,7 @@
           },
           "still_suspended": {
             "type": "integer",
-            "description": "The attempts that a resumption left suspended, since each was suspended\nby itself, or with its room alone where the request resumes every room.",
+            "description": "The attempts that a resumption left suspended, since each was suspended\nby itself, or with its room alone where the request resumes every room,\nor again after the request had begun.",
             "minimum": 0
           }
         }
@@ -34506,6 +34592,7 @@
           "id",
           "marked_by",
           "values",
+          "ranges",
           "marked_at"
         ],
         "properties": {
@@ -34526,9 +34613,25 @@
             "type": "string",
             "description": "Who gave it: the identifier of a staff member or of a platform\ncredential."
           },
-          "refused": {
-            "type": "string",
-            "description": "Why it counts no more, where a score that its response had, from this\nmark, another, or a correction, lies outside the range that a rescoring\nhas given the outcome since."
+          "other_ranges": {
+            "type": "object",
+            "description": "The ranges in the version that scores the response, where a rescoring\nhas put one in place since that gives others: the mark counts again once\na version gives those it was given in.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ValueRange"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "ranges": {
+            "type": "object",
+            "description": "The range of each outcome, by its identifier, in the version of the item\nthat the mark was given in.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ValueRange"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
           },
           "replaced_at": {
             "type": "string",
@@ -34667,6 +34770,41 @@
             "format": "double",
             "description": "With 2 markers, the difference of their marks at most that\n`resolution` resolves, 0 or more; marks further apart await\nadjudication.",
             "minimum": 0
+          }
+        }
+      },
+      "MarksInOtherRange": {
+        "type": "object",
+        "description": "The marks that were given an outcome of an item in one range, where a\ncorrected version gives it another.",
+        "required": [
+          "item",
+          "outcome",
+          "responses",
+          "given",
+          "gives"
+        ],
+        "properties": {
+          "given": {
+            "$ref": "#/components/schemas/ValueRange",
+            "description": "The range that the marks were given in."
+          },
+          "gives": {
+            "$ref": "#/components/schemas/ValueRange",
+            "description": "The range that the version gives."
+          },
+          "item": {
+            "type": "string",
+            "description": "The title of the item, as the candidates were given it."
+          },
+          "outcome": {
+            "type": "string",
+            "description": "The outcome's identifier."
+          },
+          "responses": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many responses have such a mark.",
+            "minimum": 1
           }
         }
       },
@@ -35862,7 +36000,7 @@
       },
       "OutcomeChange": {
         "type": "object",
-        "description": "An outcome of the test before and after a change of a result.",
+        "description": "An outcome of the test, or of a question, before and after a change of a\nresult.",
         "required": [
           "identifier"
         ],
@@ -37872,7 +38010,7 @@
           "ranked": {
             "type": "integer",
             "format": "int32",
-            "description": "How many entries of the examination are ranked.",
+            "description": "How many entries of the examination are ranked, with those whose\ncandidate was erased while they were.",
             "minimum": 1
           },
           "to_rank": {
@@ -37931,7 +38069,7 @@
           },
           "values": {
             "type": "object",
-            "description": "A value for each outcome to mark, by its identifier: a number of the\noutcome's type within its range.",
+            "description": "A value for each outcome to mark, by its identifier: a number of the\noutcome's type within its range, as the response was shown to the marker\nlast.",
             "additionalProperties": {
               "type": "number",
               "format": "double"
@@ -38014,6 +38152,34 @@
           "response": {
             "$ref": "#/components/schemas/ResponseToMarkId",
             "description": "The response it marks."
+          }
+        }
+      },
+      "RecordedTermination": {
+        "type": "object",
+        "description": "A termination of an attempt, the measure for misconduct, or its lifting.",
+        "required": [
+          "type",
+          "actor",
+          "occurred_at"
+        ],
+        "properties": {
+          "actor": {
+            "type": "string",
+            "description": "Who asked for it: the identifier of a staff member or of a platform\ncredential."
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why."
+          },
+          "type": {
+            "type": "string",
+            "description": "Which of the two: `attempt.terminated` or\n`attempt.termination_lifted`."
           }
         }
       },
@@ -38327,6 +38493,16 @@
           "reference": {
             "type": "string",
             "description": "Its reference."
+          }
+        }
+      },
+      "ReplaceAccessCode": {
+        "type": "object",
+        "description": "A request to replace an access code.",
+        "properties": {
+          "include_open_attempt": {
+            "type": "boolean",
+            "description": "Whether the browser that has the open attempt is put out as well, since\nsomebody else than the candidate writes there. The attempt stays open,\nwith its answers and its time, and whoever enters with the new code goes\non in it."
           }
         }
       },
@@ -38925,7 +39101,7 @@
       },
       "ResponseState": {
         "type": "string",
-        "description": "Where a response to mark stands.\n\n- `awaiting_first`: No mark of it counts: nobody has marked it, or a rescoring narrowed\n  the range, and the score that its marks gave lies outside it.\n- `awaiting_second`: One of two markers has marked it.\n- `awaiting_adjudication`: Its two marks give an outcome no score: they differ by more than\n  the tolerance, their mean is no whole number where its type is\n  `integer`, or what they give lies outside its range.\n- `settling`: Its marks, or a correction, give its scores, which the kernel does\n  not hold yet.\n- `settled`: The kernel holds its scores.",
+        "description": "Where a response to mark stands.\n\n- `awaiting_first`: No mark of it counts: nobody has marked it, or a rescoring has given\n  an outcome another range than its marks were given in.\n- `awaiting_second`: One of two markers has marked it.\n- `awaiting_adjudication`: Its two marks give an outcome no score: they differ by more than\n  the tolerance, or their mean is no whole number where its type is\n  `integer`.\n- `settling`: Its marks, or a correction, give its scores, which the kernel does\n  not hold yet.\n- `settled`: The kernel holds its scores.",
         "enum": [
           "awaiting_first",
           "awaiting_second",
@@ -39027,6 +39203,7 @@
           "terminated",
           "withdrawn",
           "withdrawals",
+          "terminations",
           "status",
           "cancellable",
           "candidate_outcomes",
@@ -39147,6 +39324,13 @@
           "terminated": {
             "type": "boolean",
             "description": "Whether a request terminated the attempt, the measure for misconduct,\nand none has lifted that since."
+          },
+          "terminations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordedTermination"
+            },
+            "description": "Each termination of the attempt that a request asked for, and then the\nlifting of it, if any."
           },
           "test_title": {
             "type": "string",
@@ -39271,15 +39455,24 @@
       },
       "ResumeEach": {
         "type": "object",
-        "description": "A request to resume every attempt of an examination.",
+        "description": "A request to resume every attempt of an examination, or those it names.",
         "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EntryId"
+            },
+            "description": "The entries whose attempts alone to resume, 1 to 1,000, such as those\nan invigilator sees suspended, whoever each is suspended with.",
+            "maxItems": 1000,
+            "minItems": 1
+          },
           "leave_narrower": {
             "type": "boolean",
             "description": "Whether to leave each attempt suspended that was suspended by itself,\nor with its room where the request resumes every room, also where none\nis suspended so widely any more, as a client asks that has read that\nsome were, and that a colleague may have resumed since; false when\nomitted."
           },
           "room": {
             "type": "string",
-            "description": "The room alone to act on, of 1 to 100 characters; every room when\nomitted.",
+            "description": "The room alone to act on, of 1 to 100 characters, in a request that\nnames no entries; every room when omitted.",
             "maxLength": 100,
             "minLength": 1
           }
@@ -39330,7 +39523,7 @@
             "items": {
               "$ref": "#/components/schemas/OutcomeChange"
             },
-            "description": "Each outcome of the test it was given from outside."
+            "description": "Each outcome it was given from outside: of the test, or of the question\nof `response`, without a label."
           },
           "given_by": {
             "type": "string",
@@ -39356,6 +39549,10 @@
               "$ref": "#/components/schemas/RescoringOfResult"
             },
             "description": "Each rescoring that put another version of a question or of the test in\nplace, of one that is `rescored`."
+          },
+          "response": {
+            "$ref": "#/components/schemas/ResponseToMarkId",
+            "description": "The response to mark whose score it replaced, of a `correction`."
           },
           "revised_at": {
             "type": "string",
@@ -39991,12 +40188,23 @@
         "type": "object",
         "description": "A mark as a marker is shown it beside its response, without who gave it.",
         "required": [
-          "values"
+          "values",
+          "ranges"
         ],
         "properties": {
           "comment": {
             "type": "string",
             "description": "What the marker noted, if anything."
+          },
+          "ranges": {
+            "type": "object",
+            "description": "The range of each outcome, by its identifier, in the version of the item\nthat the mark was given in.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ValueRange"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
           },
           "values": {
             "type": "object",
@@ -40684,6 +40892,10 @@
             "type": "boolean",
             "description": "Whether the candidate may read the comment of the marker's mark with\ntheir result, where a score rests on the mark, as the examination's\n`marker_comments_shown` stated when the marker took the response."
           },
+          "earlier_mark": {
+            "$ref": "#/components/schemas/ShownMark",
+            "description": "The last mark of those that the marker gave the response in other ranges\nthan the outcomes have, and that do not count, if there is one: a\nrescoring has changed the ranges since."
+          },
           "examination_title": {
             "type": "string",
             "description": "The title of its examination."
@@ -40727,10 +40939,6 @@
           "own_mark": {
             "$ref": "#/components/schemas/Mark",
             "description": "The mark that the marker gave the response, where they read it again\nto change it."
-          },
-          "refused_mark": {
-            "$ref": "#/components/schemas/ShownMark",
-            "description": "The last mark that the marker gave the response and that a rescoring\nhas let go, if there is one: it has given an outcome a range that does\nnot hold the score, which may have been another marker's."
           },
           "reservation_ends_at": {
             "type": [
@@ -40990,9 +41198,19 @@
             "type": "object",
             "required": [
               "id",
-              "version"
+              "version",
+              "created_at"
             ],
             "properties": {
+              "created_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When its first version was created."
+              },
+              "created_by": {
+                "type": "string",
+                "description": "The name of the staff member who assembled its first version; absent\nfor a test that came in a package or that a platform credential\nassembled, and once the staff member is removed."
+              },
               "id": {
                 "$ref": "#/components/schemas/TestId",
                 "description": "Its identifier in the kernel."
@@ -42071,6 +42289,22 @@
             "description": "Their roles, one or more, each once; kept when omitted.",
             "minItems": 1,
             "uniqueItems": true
+          }
+        }
+      },
+      "ValueRange": {
+        "type": "object",
+        "description": "What a version of an item lets an outcome be given.",
+        "properties": {
+          "maximum": {
+            "type": "number",
+            "format": "double",
+            "description": "The greatest value, when the version declares one."
+          },
+          "minimum": {
+            "type": "number",
+            "format": "double",
+            "description": "The least value: the one the version declares, or 0 where it declares a\ngreatest alone."
           }
         }
       },

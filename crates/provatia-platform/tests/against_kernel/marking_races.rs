@@ -6,7 +6,7 @@
 
 use std::time::Duration;
 
-use provatia_kernel_client::{ItemResult, ResultStatus};
+use provatia_kernel_client::{ItemResult, ItemVersion, Rescoring, ResultStatus};
 use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
 use provatia_platform::database::organization_transaction;
@@ -17,10 +17,10 @@ use serde_json::{Value, json};
 use crate::following::attempt_of_no_entry;
 use crate::instance::{Answer, wait_for_locks};
 use crate::marking::essay_scored_for;
-use crate::rescoring::{rescore, rescore_essay, rescore_with};
+use crate::rescoring::{replacement, rescore, rescore_essay, rescore_with};
 use crate::support::{
-    Published, essay_package, essay_worth, essays_written, essays_written_through, hold_next_page,
-    marked_by_one, the_attempt, with_test, within,
+    Published, attempts, essay_package, essay_worth, essays_written, essays_written_through,
+    hold_next_page, marked_by_one, the_attempt, with_test, within,
 };
 use crate::two_markers::{
     marks_held, recorded, result, send_due, state, take_adjudication, take_and_mark,
@@ -243,9 +243,10 @@ async fn an_adjudication_the_kernel_does_not_get_is_sent_by_the_queue_and_releas
     );
 }
 
-/// platform/marking#Mark that a rescoring has put outside the range
+/// The rescoring reaches the result once it is read and before the kernel has
+/// the scores that are sent on it: it would take the 4 as one of 10.
 #[tokio::test]
-async fn a_mark_the_kernel_refuses_is_kept_with_why_and_its_response_awaits_another() {
+async fn a_mark_on_its_way_as_a_rescoring_gives_another_range_scores_nothing() {
     let proxy = RecordingProxy::start().await;
     let published = essay_through(&proxy, &json!({ "markers": 1 })).await;
     let ani = marker(&published, "ani@example.org").await;
@@ -253,31 +254,152 @@ async fn a_mark_the_kernel_refuses_is_kept_with_why_and_its_response_awaits_anot
         .staff_session("dewi@example.org", &[Role::Administrator])
         .await;
     let response = taken(&published, &ani).await;
-    let five = json!({ "SCORE": 5 });
-    let marked = unheard(&proxy, published.mark(&ani, &response, &five)).await;
+    let scores = proxy.hold_change(SCORES);
+    let four = json!({ "SCORE": 4 });
+
+    let (marked, ()) = tokio::join!(published.mark(&ani, &response, &four), async {
+        scores.arrived().await;
+        rescore_essay(&published, &dewi, 10).await;
+        scores.release();
+    });
+
     assert_eq!(marked.status(), StatusCode::CREATED, "{}", marked.text());
-
-    rescore_essay(&published, &dewi, 4).await;
-    send_due(&published).await;
-
-    let path = format!("/v1/responses/{response}/marks");
-    let marks = published.instance.read(&path, &dewi).await;
-    assert_eq!(marks["state"], "awaiting_first", "{marks}");
-    assert_eq!(marks["marks"][0]["values"], json!({ "SCORE": 5.0 }));
     assert_eq!(
-        marks["marks"][0]["refused"],
-        "5 exceeds the declared maximum 4"
+        held(&published, &dewi, &response).await,
+        json!(["awaiting_first", [[4.0, out_of(5), out_of(10)]]])
     );
-    let again = take_and_mark(&published, &ani, &json!(4)).await;
-    assert_eq!(again.status(), StatusCode::CREATED, "{}", again.text());
-    assert_eq!(marks_held(&published).await, (1, 1));
     let (status, _, score) = result(&published).await;
-    assert_eq!((status, score), (ResultStatus::Final, Some(4.0)));
+    assert_eq!(
+        (status, score),
+        (ResultStatus::PendingExternalScoring, None)
+    );
+    let again = take_and_mark(&published, &ani, &json!(8)).await;
+    assert_eq!(again.status(), StatusCode::CREATED, "{}", again.text());
+    let (status, _, score) = result(&published).await;
+    assert_eq!((status, score), (ResultStatus::Final, Some(8.0)));
     let twice = vec!["ani@example.org".to_owned(); 2];
     assert_eq!(recorded(&published).await, (twice, 1, 0));
 }
 
-/// platform/marking#Mark that a rescoring lets go
+/// The ranges of an essay of one outcome that is worth `maximum`.
+fn out_of(maximum: u32) -> Value {
+    json!({ "SCORE": { "minimum": 0.0, "maximum": f64::from(maximum) } })
+}
+
+/// Where `response` stands, and its marks: the score of each, the ranges it was
+/// given in, and those it waits under, as `session` reads them.
+async fn held(published: &Published, session: &str, response: &str) -> Value {
+    let path = format!("/v1/responses/{response}/marks");
+    let held = published.instance.read(&path, session).await;
+    let marks = held["marks"].as_array().expect("the marks").iter();
+    let marks = marks.map(|mark| {
+        json!([
+            mark["values"]["SCORE"],
+            mark["ranges"],
+            mark["other_ranges"]
+        ])
+    });
+    json!([held["state"], marks.collect::<Vec<_>>()])
+}
+
+/// platform/marking#Essay worth half as much
+#[tokio::test]
+async fn every_mark_out_of_10_waits_once_the_essay_is_worth_5() {
+    let published = essays_written(4, &essay_worth(10), &json!({ "markers": 1 })).await;
+    let ani = marker(&published, "ani@example.org").await;
+    let dewi = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+    let mut responses = Vec::new();
+    for points in [10, 8, 5, 0] {
+        let response = taken(&published, &ani).await;
+        let given = published
+            .mark(&ani, &response, &json!({ "SCORE": points }))
+            .await;
+        assert_eq!(given.status(), StatusCode::CREATED, "{}", given.text());
+        responses.push((response, f64::from(points)));
+    }
+    published.final_results(4).await;
+
+    rescore_essay(&published, &dewi, 5).await;
+
+    for (response, points) in &responses {
+        assert_eq!(
+            held(&published, &dewi, response).await,
+            json!(["awaiting_first", [[points, out_of(10), out_of(5)]]])
+        );
+    }
+    published.final_results(0).await;
+    let eight = &responses[1].0;
+    let taken = async || -> Value { published.take(&ani).await.json() };
+    let mut shown = taken().await;
+    while shown["id"] != json!(eight) {
+        let response = shown["id"].as_str().expect("an identifier");
+        let reservation = format!("/v1/responses/{response}/reservation");
+        let returned = published.instance.delete(&reservation, &ani).await;
+        assert_eq!(returned.status(), StatusCode::NO_CONTENT);
+        shown = taken().await;
+    }
+    let four = published.mark(&ani, eight, &json!({ "SCORE": 4 })).await;
+    assert_eq!(four.status(), StatusCode::CREATED, "{}", four.text());
+    assert_eq!(
+        held(&published, &dewi, eight).await,
+        json!([
+            "settled",
+            [[8.0, out_of(10), out_of(5)], [4.0, out_of(5), null]]
+        ])
+    );
+    published.final_results(1).await;
+}
+
+/// platform/marking#Essay worth twice as much
+#[tokio::test]
+async fn a_mark_out_of_5_waits_once_the_essay_is_worth_10() {
+    let (published, dewi) = given_5().await;
+    published.final_results(1).await;
+
+    rescore_with(&published, &dewi, &essay_alone(10), "examination-essay").await;
+
+    assert_eq!(state(&published).await, "awaiting_first");
+    let (status, _, score) = result(&published).await;
+    assert_eq!(
+        (status, score),
+        (ResultStatus::PendingExternalScoring, None)
+    );
+}
+
+/// platform/marking#Marker who was shown the earlier range
+#[tokio::test]
+async fn a_mark_is_held_to_the_range_that_its_marker_was_shown() {
+    let (published, ani) = marked_by_one(1).await;
+    let dewi = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+    let response = taken(&published, &ani).await;
+    rescore_essay(&published, &dewi, 10).await;
+
+    let marked = published
+        .mark(&ani, &response, &json!({ "SCORE": 4 }))
+        .await;
+
+    assert_eq!(marked.status(), StatusCode::CREATED, "{}", marked.text());
+    assert_eq!(
+        held(&published, &dewi, &response).await,
+        json!(["awaiting_first", [[4.0, out_of(5), out_of(10)]]])
+    );
+    let shown: Value = published.take(&ani).await.json();
+    assert_eq!(
+        json!([shown["outcomes"][0]["maximum"], shown["earlier_mark"]]),
+        json!([10.0, { "values": { "SCORE": 4.0 }, "ranges": out_of(5) }])
+    );
+    let eight = published
+        .mark(&ani, &response, &json!({ "SCORE": 8 }))
+        .await;
+    assert_eq!(eight.status(), StatusCode::CREATED, "{}", eight.text());
+    let (status, _, score) = result(&published).await;
+    assert_eq!((status, score), (ResultStatus::Final, Some(8.0)));
+}
+
 /// platform/marking#Mark that a rescoring let go
 #[tokio::test]
 async fn a_mark_that_a_rescoring_lets_go_is_shown_to_its_marker_alone_and_given_anew() {
@@ -298,9 +420,10 @@ async fn a_mark_that_a_rescoring_lets_go_is_shown_to_its_marker_alone_and_given_
         state(&published).await == "awaiting_first"
     })
     .await;
-    let refused = "5 exceeds the declared maximum 4";
-    let kept = published.instance.read(&marks, &dewi).await;
-    assert_eq!(kept["marks"][0]["refused"], refused, "{kept}");
+    assert_eq!(
+        held(&published, &dewi, &response).await,
+        json!(["awaiting_first", [[5.0, out_of(5), out_of(4)]]])
+    );
     let (status, _, score) = result(&published).await;
     assert_eq!(
         (status, score),
@@ -311,7 +434,7 @@ async fn a_mark_that_a_rescoring_lets_go_is_shown_to_its_marker_alone_and_given_
         json!([
             shown["id"],
             shown["outcomes"][0]["maximum"],
-            shown["refused_mark"]
+            shown["earlier_mark"]
         ]),
         json!([response, 4.0, null])
     );
@@ -320,8 +443,8 @@ async fn a_mark_that_a_rescoring_lets_go_is_shown_to_its_marker_alone_and_given_
     assert_eq!(returned.status(), StatusCode::NO_CONTENT);
     let shown: Value = published.take(&ani).await.json();
     assert_eq!(
-        shown["refused_mark"],
-        json!({ "values": { "SCORE": 5.0 }, "comment": "Names iron oxide." })
+        shown["earlier_mark"],
+        json!({ "values": { "SCORE": 5.0 }, "ranges": out_of(5), "comment": "Names iron oxide." })
     );
     let anew = published
         .mark(&ani, &response, &json!({ "SCORE": 4 }))
@@ -355,14 +478,14 @@ async fn a_marker_is_not_told_the_score_of_a_colleague_that_a_rescoring_lets_go(
     .await;
     let shown: Value = published.take(&ani).await.json();
     assert_eq!(
-        json!([shown["marks"], shown["refused_mark"]]),
-        json!([null, { "values": { "SCORE": 3.0 } }])
+        json!([shown["marks"], shown["earlier_mark"]]),
+        json!([null, { "values": { "SCORE": 3.0 }, "ranges": out_of(5) }])
     );
 }
 
 /// platform/marking#Maximum lowered by mistake and raised again
 #[tokio::test]
-async fn a_mark_let_go_counts_again_once_a_version_allows_it_unless_one_was_given_since() {
+async fn a_mark_counts_again_in_its_range_and_the_one_given_between_waits() {
     let (published, ani) = marked_by_one(2).await;
     let dewi = published
         .staff_session("dewi@example.org", &[Role::Administrator])
@@ -375,24 +498,14 @@ async fn a_mark_let_go_counts_again_once_a_version_allows_it_unless_one_was_give
         assert_eq!(given.status(), StatusCode::CREATED, "{}", given.text());
         response
     };
-    // Of the response `response`, where it stands, and each mark with why it
-    // does not count.
-    let held = async |response: &str| {
-        let path = format!("/v1/responses/{response}/marks");
-        let held = published.instance.read(&path, &dewi).await;
-        let marks = held["marks"].as_array().expect("the marks").iter();
-        let marks = marks.map(|mark| json!([mark["values"]["SCORE"], mark["refused"]]));
-        json!([held["state"], marks.collect::<Vec<_>>()])
-    };
     let responses = [mark(5).await, mark(5).await];
     rescore_essay(&published, &dewi, 4).await;
-    let refused = "5 exceeds the declared maximum 4";
+    let five = json!([5.0, out_of(5), out_of(4)]);
     for response in &responses {
-        let awaiting = json!(["awaiting_first", [[5.0, refused]]]);
-        within(Duration::from_secs(60), async || {
-            held(response).await == awaiting
-        })
-        .await;
+        assert_eq!(
+            held(&published, &dewi, response).await,
+            json!(["awaiting_first", [five]])
+        );
     }
     let anew = mark(4).await;
 
@@ -400,13 +513,95 @@ async fn a_mark_let_go_counts_again_once_a_version_allows_it_unless_one_was_give
 
     published.final_results(2).await;
     for response in &responses {
-        let expected = if *response == anew {
-            json!(["settled", [[5.0, refused], [4.0, null]]])
-        } else {
-            json!(["settled", [[5.0, null]]])
-        };
-        assert_eq!(held(response).await, expected);
+        let mut marks = vec![json!([5.0, out_of(5), null])];
+        if *response == anew {
+            marks.push(json!([4.0, out_of(4), out_of(5)]));
+        }
+        assert_eq!(
+            held(&published, &dewi, response).await,
+            json!(["settled", marks])
+        );
     }
+    for attempt in attempts(&published).await {
+        let read = published.kernel.get_result_scores(&attempt).await;
+        let items = read.expect("the result").items;
+        let essay = items.iter().find(|item| item.key == "ESSAY");
+        let essay = essay.expect("the essay");
+        assert_eq!(essay.outcomes["SCORE"].number(), Some(5.0));
+    }
+}
+
+/// What the kernel answers of the delivery of `published` between accepting a
+/// rescoring with `replacement` and scoring its one attempt with it, which is
+/// over too soon for a marker to come before it.
+async fn accepted(published: &Published, replacement: &ItemVersion) -> Value {
+    let path = format!("/v1/deliveries/{}", published.delivery);
+    let url = provatia_kernel_testing::kernel_url().join(&path);
+    let read = reqwest::Client::new()
+        .get(url.expect("a path"))
+        .bearer_auth(&published.api_credential)
+        .send()
+        .await
+        .expect("the kernel answers");
+    let mut delivery: Value = read.json().await.expect("the delivery");
+    delivery["replacements"] =
+        json!([{ "item": replacement.item.as_str(), "version": replacement.version }]);
+    for (member, value) in [
+        ("status", json!(200)),
+        ("code", json!("")),
+        ("detail", json!("")),
+    ] {
+        assert!(delivery.get(member).is_none(), "a delivery has a {member}");
+        delivery[member] = value;
+    }
+    delivery
+}
+
+/// platform/marking#Marker who is faster than the rescoring
+#[tokio::test]
+async fn a_mark_out_of_the_points_to_come_settles_once_the_rescoring_has_scored_the_response() {
+    let proxy = RecordingProxy::start().await;
+    let content = (&essay_alone(5)[..], 1);
+    let marking = json!({ "markers": 1 });
+    let published = essays_written_through(proxy.url().as_str(), content, &marking).await;
+    let ani = marker(&published, "ani@example.org").await;
+    let stored = replacement(&published, &essay_alone(10), "examination-essay").await;
+    let by = ItemVersion {
+        item: stored["item"].as_str().expect("the item").to_owned().into(),
+        version: serde_json::from_value(stored["version"].clone()).expect("its version"),
+    };
+    let delivery = proxy.hold(&format!("/deliveries/{}", published.delivery));
+    let (shown, ()) = tokio::join!(published.take(&ani), async {
+        delivery.arrived().await;
+        delivery.refuse(accepted(&published, &by).await);
+    });
+    let shown: Value = shown.json();
+    assert_eq!(shown["outcomes"][0]["maximum"], 10.0, "{shown}");
+    let response = shown["id"].as_str().expect("an identifier");
+
+    let given = published.mark(&ani, response, &json!({ "SCORE": 8 })).await;
+
+    assert_eq!(given.status(), StatusCode::CREATED, "{}", given.text());
+    assert_eq!(state(&published).await, "settling");
+    let (status, _, score) = result(&published).await;
+    assert_eq!(
+        (status, score),
+        (ResultStatus::PendingExternalScoring, None)
+    );
+    let rescoring = Rescoring::ItemVersion(by);
+    let rescored = published
+        .kernel
+        .rescore_delivery(&published.delivery, &rescoring, "elsewhere")
+        .await;
+    rescored.expect("the kernel rescores");
+    within(Duration::from_secs(30), || async {
+        send_due(&published).await;
+        state(&published).await == "settled"
+    })
+    .await;
+    let (status, _, score) = result(&published).await;
+    assert_eq!((status, score), (ResultStatus::Final, Some(8.0)));
+    assert_eq!(marks_held(&published).await, (1, 0));
 }
 
 /// The files of the essay package, whose essay is worth `maximum` and goes
@@ -460,49 +655,6 @@ async fn a_mark_let_go_counts_again_in_the_version_it_was_given_in() {
         (status, score) == (ResultStatus::Final, Some(5.0))
     })
     .await;
-}
-
-/// The queue stores that a version refuses the mark as the follower reads that
-/// the one which allows it is in place again.
-#[tokio::test]
-async fn a_mark_counts_again_though_its_refusal_is_stored_as_a_version_that_allows_it_comes() {
-    let (published, dewi) = given_5().await;
-    let pool = &published.instance.database.pool;
-    let waits_in = async |statement: &str| {
-        within(Duration::from_secs(60), async || {
-            let waits: bool = sqlx::query_scalar(
-                "SELECT EXISTS (SELECT FROM pg_stat_activity
-                                WHERE datname = current_database() AND wait_event_type = 'Lock'
-                                  AND strpos(query, $1) > 0)",
-            )
-            .bind(statement)
-            .fetch_one(pool)
-            .await
-            .expect("the activity is read");
-            waits
-        })
-        .await;
-    };
-    let mut held = pool.begin().await.expect("a transaction");
-    sqlx::query("SELECT FROM marks FOR UPDATE")
-        .execute(&mut *held)
-        .await
-        .expect("the mark is held");
-
-    rescore_with(&published, &dewi, &essay_alone(4), "examination-essay").await;
-    waits_in("UPDATE marks SET refusal").await;
-    tokio::join!(put_back(&published, &dewi), async {
-        waits_in("WHERE examination_id = ANY($1) OR delivery_id = ANY($2)").await;
-        held.commit().await.expect("the mark is free");
-    });
-
-    within(Duration::from_secs(60), async || {
-        state(&published).await == "settled"
-    })
-    .await;
-    assert_eq!(marks_held(&published).await, (1, 0));
-    let (status, _, score) = result(&published).await;
-    assert_eq!((status, score), (ResultStatus::Final, Some(5.0)));
 }
 
 /// A mark of 101 outcomes, one more than a request to the kernel takes: the

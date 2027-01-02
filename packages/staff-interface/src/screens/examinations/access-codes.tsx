@@ -8,18 +8,23 @@
  */
 import type {
   DisclosedAccessCode,
+  Entry,
   ExaminationInFull,
   Me,
   ReplacedAccessCode,
 } from "@provatia/platform-client";
-import { type ReactNode, useCallback, useState } from "react";
+import { type ReactNode, useCallback, useRef, useState } from "react";
 
+import { request } from "../../api/api.ts";
 import { useEvery, usePagedRows } from "../../api/lists.ts";
 import { useLoaded } from "../../api/loading.ts";
 import { useOperation } from "../../api/operation.ts";
 import { RefusalNotice } from "../../api/refusal.tsx";
-import { Button, Row, Select } from "../../components/index.ts";
-import { ConfirmedButton } from "../../forms/confirmed-button.tsx";
+import { Button, Checkbox, Row, Select } from "../../components/index.ts";
+import {
+  type Confirmation,
+  ConfirmedButton,
+} from "../../forms/confirmed-button.tsx";
 import { saveFile } from "../../forms/file-button.tsx";
 import { byName } from "../../language/by-name.ts";
 import { grouped } from "../../language/grouped.ts";
@@ -82,6 +87,37 @@ function groupsOf(
   return all.length > 1 ? all : [];
 }
 
+/**
+ * What replacing the code of `name` does to whoever takes the test with it,
+ * and the choice to stop them, which the platform cannot make: it does not
+ * know who entered.
+ */
+function CodeInUse({
+  name,
+  onChange,
+}: {
+  readonly name: string;
+  readonly onChange: (isStopped: boolean) => void;
+}): ReactNode {
+  const words = examinationsStrings.useStrings().examinations;
+  const [isStopped, setIsStopped] = useState(false);
+  return (
+    <>
+      <p>{words.replaceCodeConsequences}</p>
+      <p>{words.codeInUse}</p>
+      <Checkbox
+        label={words.stopOther(name)}
+        description={words.stopOtherDescription(name)}
+        isSelected={isStopped}
+        onChange={(isSelected) => {
+          setIsStopped(isSelected);
+          onChange(isSelected);
+        }}
+      />
+    </>
+  );
+}
+
 function Codes({
   examination,
   codes,
@@ -109,16 +145,50 @@ function Codes({
     (code: DisclosedAccessCode) => holderOf(code, words.entryNumbered),
     [words],
   );
+  const stops = useRef(false);
   const replace = useStableCallback(async (code: DisclosedAccessCode) => {
     const answer = await replacing.send<ReplacedAccessCode>(
       "POST",
       `/v1/examinations/${id}/entries/${code.entry}/access-code`,
+      stops.current ? { body: { include_open_attempt: true } } : {},
     );
     if (answer !== undefined) {
       say(words.codeReplaced(holder(code)));
-      onChanged();
     }
+    // Refused where whoever writes could not be stopped, with a new code.
+    onChanged();
   });
+  /** What is asked before `code` is replaced, with which somebody writes if `isInUse`. */
+  const askingOf = useStableCallback(
+    (code: DisclosedAccessCode, isInUse: boolean): Confirmation => {
+      stops.current = false;
+      return {
+        title: words.replaceCodeTitle(holder(code)),
+        consequences: isInUse ? (
+          <CodeInUse
+            name={holder(code)}
+            onChange={(isStopped) => {
+              stops.current = isStopped;
+            }}
+          />
+        ) : (
+          words.replaceCodeConsequences
+        ),
+        readAgain: async () => {
+          const now = await request<Entry>(
+            "GET",
+            `/v1/examinations/${id}/entries/${code.entry}`,
+          );
+          if (!now.ok) {
+            return now;
+          }
+          return now.value.attempt_open === isInUse
+            ? true
+            : askingOf(code, now.value.attempt_open);
+        },
+      };
+    },
+  );
   const copyLink = useCopyLink();
   const row = useCallback(
     (code: DisclosedAccessCode) => (
@@ -139,10 +209,7 @@ function Codes({
                 label={words.replaceCode}
                 name={words.replaceCodeOf(holder(code))}
                 variant="text"
-                confirmation={{
-                  title: words.replaceCodeTitle(holder(code)),
-                  consequences: words.replaceCodeConsequences,
-                }}
+                confirmation={() => askingOf(code, code.attempt_open)}
                 onConfirm={() => replace(code)}
               />
             ) : null}
@@ -152,7 +219,7 @@ function Codes({
         {[code.reference, ...(code.groups ?? [])].join(", ")}
       </Row>
     ),
-    [strings, words, isOpen, copyLink, replace, holder],
+    [strings, words, isOpen, copyLink, replace, askingOf, holder],
   );
   return (
     <>

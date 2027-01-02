@@ -96,7 +96,7 @@ A cohort score SHALL be computed over, and written to, every completed attempt o
 - **THEN** each cohort score is computed over the 29 others and written to them alone
 
 ### Requirement: Cohort scores after a withdrawal
-A withdrawal or a reinstatement after the close SHALL leave the cohort scores written before as they are until they are computed again. It SHALL make a computation due only where none has written the scores yet, as when the withdrawn entry was the last that awaited a mark, or where a result of the reinstated entry awaits one.
+A withdrawal, a reinstatement, or the erasure of a candidate after the close SHALL leave the cohort scores written before as they are until they are computed again. It SHALL make a computation due only where none has written the scores yet, as when the entry that is gone was the last that awaited a mark, or where a result of the reinstated entry awaits one.
 
 #### Scenario: Entry withdrawn after the computation
 - **WHEN** an entry of an examination whose `standardised` cohort scores were computed over 3 entries is withdrawn, and a staff member asks for them to be computed again an hour later
@@ -252,8 +252,8 @@ The assessment platform SHALL compute every cohort score of an examination withi
 From the moment a computation is due until one has written the scores, also while it waits for a mark or was refused, no cohort score of the results it covers SHALL count. Until then each completed one SHALL have the status `awaiting_cohort_scores`, unless it is cancelled or awaits another score, SHALL hold every score but these and what the test makes of them, and SHALL be neither released, ranked, nor reported. An ability of "Abilities at completion" awaits its own attempt alone.
 
 #### Scenario: Mark let go after the computation
-- **WHEN** a rescoring with a version of an essay that is worth 4 points lets go of the mark of 5 that one of three attempts of a closed examination was given, after the cohort scores of the three were computed
-- **THEN** that result has the status `awaiting_marking` and the two others `awaiting_cohort_scores`, none holds a cohort score, has a rank, or can be released, and the examination names no last computation, until the essay is marked again and, within 60 seconds, all three are `final` with a score computed over the three
+- **WHEN** the cohort scores of the three attempts of a closed examination are computed, a rescoring with a version of its essay that is worth 4 points and no more 5 has their marks given again, and two of the three are
+- **THEN** the third result has the status `awaiting_marking` and the two others `awaiting_cohort_scores`, none holds a cohort score, has a rank, or can be released, and the examination names no last computation, until the third essay is marked too and, within 60 seconds, all three are `final` with a score computed over the three
 
 #### Scenario: Interview of one candidate put right
 - **WHEN** two candidates of a closed examination have 600 and 400 as the cohort score of a total that counts an interview, the second is given 550 for the interview in place of 400, and a staff member reads the results and the count of the release before the kernel has taken it

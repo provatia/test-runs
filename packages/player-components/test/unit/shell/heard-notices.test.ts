@@ -1,6 +1,7 @@
 /**
  * What the notices say where the status that shows them does not reach: beneath
- * an open dialog, and to a candidate who writes on at a pause.
+ * an open dialog, to a candidate who writes on at a pause, and once a recording
+ * is over that they came over.
  */
 import type { Snapshot } from "@provatia/attempt-controller";
 import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
@@ -30,12 +31,18 @@ beforeEach(() => {
   });
 });
 
-/** A page as the player's, which holds the notices and `beside`. */
-async function placePage(beside: readonly Element[]) {
+/**
+ * A page as the player's, which holds the notices, of an attempt that is as
+ * `first` at first, and `beside`.
+ */
+async function placePage(
+  beside: readonly Element[],
+  first: Partial<Snapshot> = {},
+) {
   const page = document.createElement("div");
   const root = page.attachShadow({ mode: "open" });
   const notices = document.createElement("provatia-notices");
-  notices.snapshot = snapshotAt("I1");
+  notices.snapshot = snapshotAt("I1", first);
   for (const element of [...beside, notices]) {
     inEnglish(element);
     root.append(element);
@@ -210,4 +217,214 @@ test("nothing is said again for a key that writes nothing, for a control that is
   await show({});
   await pass(5_000);
   expect(heard).toEqual([]);
+});
+
+/**
+ * An audio of the page, and an interaction that records the candidate, each
+ * with what starts and ends its sound.
+ */
+function sounds() {
+  const audio = document.createElement("audio");
+  let isPlaying = false;
+  let isStuck = false;
+  Object.defineProperties(audio, {
+    paused: { get: () => !isPlaying },
+    readyState: {
+      get: () =>
+        isStuck
+          ? HTMLMediaElement.HAVE_CURRENT_DATA
+          : HTMLMediaElement.HAVE_ENOUGH_DATA,
+    },
+  });
+  const recorder = Object.assign(document.createElement("div"), {
+    needsSilence: false,
+  });
+  return {
+    "a recording plays": {
+      element: audio,
+      sound: (isOn: boolean) => {
+        isPlaying = isOn;
+      },
+      stick: () => {
+        isStuck = true;
+      },
+    },
+    "an answer is recorded": {
+      element: recorder,
+      sound: (isOn: boolean) => {
+        recorder.needsSilence = isOn;
+      },
+    },
+  };
+}
+
+const left = (seconds: number) =>
+  ({
+    unit: "test",
+    identifier: "T1",
+    number: 1,
+    seconds,
+    running: true,
+  }) as const;
+
+/** The live region that shows the notices of `notices`. */
+const statusOf = (notices: HTMLElement) =>
+  notices.shadowRoot?.querySelector('[part="notices"]');
+
+/**
+ * player/shell#Time warning over a recording that plays once
+ * player/shell#More time during a spoken answer
+ */
+test.for(["a recording plays", "an answer is recorded"] as const)(
+  "what the notices begin to say while %s is shown at once, and said once it is over",
+  async (what) => {
+    const { element, sound } = sounds()[what];
+    const { notices, show } = await placePage([element], {
+      timers: [left(181)],
+      timeWarningMinutes: 3,
+    });
+    const heard = listenTo(notices.renderRoot);
+    sound(true);
+
+    await pass(1_000);
+    await show({ timers: [left(180)], timeWarningMinutes: 3 });
+    const shown = statusOf(notices);
+    expect(shown?.textContent.trim()).toBe(STRINGS.timeLeft("3 minutes"));
+    expect(shown?.ariaLive).toBe("off");
+    await pass(5_000);
+    await show({ timers: [left(475)], timeWarningMinutes: 3 });
+    await pass(5_000);
+    expect(heard).toEqual([]);
+
+    sound(false);
+    await pass(400);
+    expect(heard).toEqual([]);
+    await pass(1_000);
+    const moreTime = `${STRINGS.moreTime} ${STRINGS.timeLeft("7 minutes, 55 seconds")}`;
+    expect(heard).toEqual([moreTime]);
+    // What comes while the notice is still shown is heard as well, and what
+    // comes once none is, from the status that shows it.
+    await show({ timers: [left(468)], ...PAUSED });
+    await pass(SPOKEN_MILLISECONDS);
+    expect(heard).toEqual([moreTime, STRINGS.suspended]);
+    await show({ timers: [left(468)] });
+    await pass(68_000);
+    await show({ timers: [left(400)] });
+    expect(shown?.textContent.trim()).toBe("");
+    expect(shown?.ariaLive).toBe(null);
+  },
+);
+
+/** player/shell#Warning that has gone by the end of a recording */
+test("of a time warned of whose notice has gone by the end of a recording, what is left then is said", async () => {
+  const { element, sound } = sounds()["a recording plays"];
+  const { notices, show } = await placePage([element], {
+    timers: [left(301)],
+  });
+  const heard = listenTo(notices.renderRoot);
+  sound(true);
+  for (let seconds = 300; seconds >= 180; seconds -= 30) {
+    await pass(seconds === 300 ? 1_000 : 30_000);
+    await show({ timers: [left(seconds)] });
+  }
+  expect(statusOf(notices)?.textContent.trim()).toBe("");
+  expect(statusOf(notices)?.ariaLive).toBe("off");
+
+  sound(false);
+  await pass(1_500);
+  expect(heard).toEqual([STRINGS.timeLeft("3 minutes")]);
+  await show({ timers: [left(179)] });
+  expect(statusOf(notices)?.ariaLive).toBe(null);
+});
+
+test("what comes between two recordings that follow each other at once waits for the second", async () => {
+  const { element, sound } = sounds()["a recording plays"];
+  const { notices, show } = await placePage([element], {
+    timers: [left(301)],
+  });
+  const heard = listenTo(notices.renderRoot);
+  sound(true);
+  await pass(1_000);
+  await show({ timers: [left(300)] });
+  await pass(400);
+  sound(false);
+  await pass(300);
+  sound(true);
+  await pass(3_000);
+  expect(heard).toEqual([]);
+  sound(false);
+  await pass(1_500);
+  expect(heard).toEqual([STRINGS.timeLeft("5 minutes")]);
+});
+
+/** player/shell#Time warning over a recording that plays once */
+test("what comes over a recording while a dialog is open is said from within the dialog once the recording is over", async () => {
+  const component = display();
+  const { element, sound } = sounds()["a recording plays"];
+  const { root, show } = await placePage([component, element], {
+    timers: [left(301)],
+  });
+  const dialog = () => component.shadowRoot?.querySelector("dialog");
+  await vi.waitFor(() => {
+    expect(dialog()).toBeTruthy();
+  });
+  dialog()?.showModal();
+  const beneath = listenTo(root);
+  const within = listenTo(dialog() as Node);
+  sound(true);
+  await pass(1_000);
+  await show({ timers: [left(300)] });
+  await pass(3_000);
+  expect(within).toEqual([]);
+
+  sound(false);
+  await pass(1_500);
+  expect(within).toEqual([STRINGS.timeLeft("5 minutes")]);
+  expect(beneath).toEqual([]);
+});
+
+/** player/shell#Recording that stands still without a connection */
+test("that the connection is lost is said where the recording lacks its next part", async () => {
+  const { element, sound, stick } = sounds()["a recording plays"];
+  const { notices, show } = await placePage([element]);
+  sound(true);
+  await show({ isConnected: false });
+  stick();
+  await pass(3_000);
+  await notices.updateComplete;
+  const status = statusOf(notices);
+  expect(status?.textContent.trim()).toBe(STRINGS.offline);
+  expect(status?.ariaLive).toBe(null);
+});
+
+test("a recording that repeats itself without end holds nothing back", async () => {
+  const { element, sound } = sounds()["a recording plays"];
+  const { notices, show } = await placePage([element]);
+  element.loop = true;
+  sound(true);
+  await show(PAUSED);
+  expect(statusOf(notices)?.textContent.trim()).toBe(STRINGS.suspended);
+  expect(statusOf(notices)?.ariaLive).toBe(null);
+});
+
+/** player/shell#Answer saved while a recording plays */
+test("the save state changes over a recording without being said", async () => {
+  const { element, sound } = sounds()["a recording plays"];
+  const indicator = document.createElement("provatia-save-indicator");
+  await placePage([element, indicator]);
+  const status = indicator.shadowRoot?.querySelector("[role=status]");
+  sound(true);
+  for (const state of ["saving", "saved"] as const) {
+    indicator.state = state;
+    await indicator.updateComplete;
+    expect(status?.textContent).toBe(ENGLISH.strings.save[state]);
+    expect(status?.ariaLive).toBe("off");
+  }
+
+  sound(false);
+  for (const state of ["saving", "saved"] as const) {
+    indicator.state = state;
+    await indicator.updateComplete;
+  }
+  expect(status?.ariaLive).toBe(null);
 });

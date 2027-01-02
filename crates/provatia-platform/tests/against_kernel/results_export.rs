@@ -101,6 +101,7 @@ async fn an_export_has_a_row_for_each_attempt_and_a_column_for_each_outcome() {
             "completed_at",
             "released_at",
             "withdrawn",
+            "terminated",
             "SCORE",
             "PASSED"
         ]

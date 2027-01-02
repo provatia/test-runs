@@ -19,11 +19,12 @@ use crate::cohort_scores::{
 };
 use crate::instance::Answer;
 use crate::interventions::{lose, settle};
-use crate::release_at_completion::{answer, read_results};
+use crate::release_at_completion::{answer, at_completion, read_results, started};
 use crate::score_board::board;
 use crate::score_reports::{issued, look_up, reports_once, with_reports};
 use crate::support::{
-    MISCONDUCT, Published, Unserved, end, hold_next_page, open_window, taken_attempt, within,
+    MISCONDUCT, Published, Unserved, attempts, end, hold_next_page, open_window, taken_attempt,
+    within,
 };
 use crate::withdrawals::listed;
 
@@ -139,6 +140,7 @@ async fn recorded(published: &Published, reason: &str) -> (i64, i64, i64) {
 /// platform/invigilation#Lifted by who held the examination
 /// platform/invigilation#Lifted without a reason
 /// platform/invigilation#Who lifted a termination, and why
+/// platform/results#Attempt terminated and cleared
 #[tokio::test]
 async fn a_candidate_cleared_after_the_close_has_the_rank_the_report_and_the_page_of_the_others() {
     let published = closed(provatia_kernel_testing::kernel_url().as_str()).await;
@@ -198,6 +200,14 @@ async fn a_candidate_cleared_after_the_close_has_the_rank_the_report_and_the_pag
         .await;
     assert_eq!(told(&record["happenings"]), of("terminated"));
     let entry = instance.read(&of_entry, administrator).await;
+    let attempt = &attempts(&published).await[0];
+    let result = instance
+        .read(&format!("/v1/attempts/{attempt}/result"), administrator)
+        .await;
+    let terminations = result["terminations"].as_array().expect("terminations");
+    let terminations =
+        (terminations.iter()).map(|done| json!([done["type"], done["actor"], done["reason"]]));
+    assert_eq!(Vec::from_iter(terminations), of("attempt.terminated"));
     let candidate = entry["candidate_record"].as_str().expect("a record");
     let copy = document(&exported(&published, administrator, candidate).await);
     let copied = &copy["examinations"][0]["record"]["happenings"];
@@ -365,4 +375,29 @@ async fn a_cleared_candidate_shapes_the_scale_until_a_result_is_released() {
         let read = results(&published, administrator).await;
         assert_eq!(read, written(&expected), "released: {is_released}");
     }
+}
+
+/// platform/results#Export of a terminated attempt without ranks
+/// platform/results-release#Result of an attempt ended for misconduct
+#[tokio::test]
+async fn an_ending_for_misconduct_is_told_with_the_result_where_nothing_is_ranked_or_reported() {
+    let members = at_completion("score");
+    let published = Published::by_administrator((&content::files(), 2), &members).await;
+    let mut told = Vec::new();
+    for (place, (entry, _)) in published.codes.iter().enumerate() {
+        let (entry_token, token, attempt) = started(&published, place).await;
+        if place == 0 {
+            let ended = published.act(&format!("entries/{entry}/termination")).await;
+            assert_eq!(ended.status(), StatusCode::OK, "{}", ended.text());
+        } else {
+            end(&token, &attempt).await;
+        }
+        let read = read_results(&published, &entry_token).await;
+        told.push(read["results"][0]["terminated"].clone());
+    }
+    let path = format!("/v1/examinations/{}/results/export", published.examination);
+    let exported = published.instance.get(&path, &published.session).await;
+
+    assert_eq!(told, [true, false]);
+    assert_eq!(exported.columns(["terminated"]), [["true"], ["false"]]);
 }

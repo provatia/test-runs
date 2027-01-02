@@ -304,7 +304,9 @@ export const statesIn = ({
       {
         reviewable: true,
         cut_label: CUT_LABEL,
-        rank: rankOf({ cut: { entries_within: 120, within: true } }),
+        rank: rankOf({
+          cut: { entries_within: 120, within: true, eligible: true },
+        }),
       },
     ),
   },
@@ -343,6 +345,7 @@ export const statesIn = ({
         ...RESULT,
         attempt: "att_first",
         completed_at: "2027-01-10T02:41:07Z",
+        terminated: true,
         report_absence: "terminated",
       },
       { ...RESULT, report_absence: "pending" },
@@ -537,7 +540,7 @@ export const saidIn = ({
       rank: rankOf({
         rank: 121,
         ranked: 1190,
-        cut: { entries_within: 120, within: false },
+        cut: { entries_within: 120, within: false, eligible: true },
       }),
     }),
     then: see(pages.result.outsideCut),
@@ -549,7 +552,7 @@ export const saidIn = ({
       rank: rankOf({
         rank: 121,
         ranked: 1190,
-        cut: { entries_within: 120, within: false },
+        cut: { entries_within: 120, within: false, eligible: true },
         changed_at: "2027-02-05T03:00:00Z",
       }),
     }),

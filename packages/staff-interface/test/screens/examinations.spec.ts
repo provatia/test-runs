@@ -103,7 +103,12 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await expect(tests.filter({ hasText: mark }).first()).toBeVisible();
       await expect(tests.filter({ hasNotText: mark })).toHaveCount(0);
       await check();
-      await press(`${mark} Mars examination`);
+      // Its name goes on with who made it and when.
+      await reach(
+        page,
+        main.getByRole("button", { name: `${mark} Mars examination` }),
+      );
+      await page.keyboard.press("Enter");
       await press(words.whom);
       await reach(
         page,

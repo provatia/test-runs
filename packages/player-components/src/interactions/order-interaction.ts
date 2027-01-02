@@ -1,8 +1,9 @@
 import { ICON } from "@provatia/tokens/parts/icon";
-import { css, html, nothing } from "lit";
+import { css, html, nothing, type PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 
 import { copyAria, copySupportAttributes } from "../content/html-subset.js";
+import { onPictureLoaded, pictureRooms } from "../content/picture-widths.js";
 import { responseOf, valuesOf } from "../content/response-values.js";
 import { applyChoicesContainerWidth } from "../content/shared-css.js";
 import { labelOf } from "./choice-labels.js";
@@ -163,9 +164,14 @@ class ProvatiaOrderInteraction extends InteractionElement {
       .choice-label {
         text-orientation: upright;
       }
-      /* The buttons go below a content that has too little room beside them. */
+      /* The buttons go below a content that has too little room beside them,
+         which a picture has where it cannot be read. */
       .content {
-        flex: 1 1 calc(var(--provatia-semantic-size-column) / 4);
+        flex: 1 1
+          max(
+            var(--provatia-semantic-size-column) / 4,
+            var(--provatia-component-picture-room)
+          );
         min-width: 0;
         overflow-wrap: anywhere;
       }
@@ -175,8 +181,8 @@ class ProvatiaOrderInteraction extends InteractionElement {
         gap: var(--provatia-semantic-space-gap-small);
       }
       /* Side by side, as wide as one another, and none narrower than its
-         longest word beside its handle, by which they are seen to have no
-         room. */
+         longest word, or than its picture needs to be read, beside its handle,
+         by which they are seen to have no room. */
       .across :is(ol, ul) {
         display: flex;
       }
@@ -201,6 +207,10 @@ class ProvatiaOrderInteraction extends InteractionElement {
         min-width: min-content;
         overflow-wrap: normal;
       }
+      .across .content slot {
+        display: block;
+        min-width: var(--provatia-component-picture-room);
+      }
       .across .moves {
         grid-column: 1 / -1;
       }
@@ -221,6 +231,11 @@ class ProvatiaOrderInteraction extends InteractionElement {
   #target: DropPlace | undefined;
   /** The room of the choices side by side, where the content asks for it. */
   #room: Room | undefined;
+
+  constructor() {
+    super();
+    onPictureLoaded(this, () => this.requestUpdate());
+  }
 
   protected override renderContent(): void {
     const choices = [...this.interaction.children].filter(
@@ -545,6 +560,18 @@ class ProvatiaOrderInteraction extends InteractionElement {
         control: take,
         told: taken,
       })}`;
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
+    super.updated(changed);
+    const rooms = pictureRooms(
+      this,
+      (picture) =>
+        picture.closest('[slot^="choice-"]')?.assignedSlot?.parentElement,
+    );
+    for (const [{ style }, room] of rooms) {
+      style.setProperty("--provatia-component-picture-room", room);
+    }
   }
 
   protected override render() {

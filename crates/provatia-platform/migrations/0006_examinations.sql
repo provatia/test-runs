@@ -610,7 +610,11 @@ GRANT SELECT, INSERT,
 -- when that is another than the final one before it, NULL while it is the
 -- first. No key leads from entry_ranks or final_ranks to an entry, whose
 -- deletion would lock rows a computation writes; the next one leaves the entry
--- out.
+-- out. erased holds of each entry whose candidate was erased while it was
+-- ranked ("Erased candidates in a rank") an object of the scores that the rank
+-- compares and, where it is true, the outcome of eligibility of its cut, by
+-- outcome, in the order of their values, and nothing that tells whose they are;
+-- they are counted in ranked and within_cut.
 CREATE TABLE rankings (
     organization_id uuid        NOT NULL,
     examination_id  uuid        NOT NULL,
@@ -618,6 +622,7 @@ CREATE TABLE rankings (
     to_rank         integer     NOT NULL DEFAULT 0 CHECK (to_rank >= 0),
     is_final        boolean     NOT NULL DEFAULT false,
     within_cut      integer     CHECK (within_cut BETWEEN 0 AND ranked),
+    erased          jsonb       NOT NULL DEFAULT '[]',
     due_at          timestamptz,
     computed_at     timestamptz,
     PRIMARY KEY (organization_id, examination_id),
@@ -631,7 +636,7 @@ CREATE INDEX rankings_due ON rankings (organization_id, due_at) WHERE due_at IS 
 CALL provatia_isolate('rankings');
 
 GRANT SELECT, INSERT, DELETE,
-      UPDATE (ranked, to_rank, is_final, within_cut, due_at, computed_at) ON rankings
+      UPDATE (ranked, to_rank, is_final, within_cut, erased, due_at, computed_at) ON rankings
     TO provatia_platform_organization;
 
 CREATE TABLE entry_ranks (

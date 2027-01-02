@@ -37,7 +37,7 @@ interface Line {
   readonly value: string;
   /**
    * Beside the rank, that it is not final, or when it changed, and whether it
-   * is within the cut.
+   * is within the cut, or outside it at any rank.
    */
   readonly notes?: readonly string[];
   /** The score of a CAT engine that it is, where it may be changed. */
@@ -165,6 +165,7 @@ export function Scores({
   const { rank } = result;
   if (rank && examination?.rank?.shown_to_candidates === areRead) {
     const { cut: rule } = examination.rank;
+    const asked = inOrder.find(({ id }) => id === rule?.eligible);
     lines.push({
       id: "rank",
       name: words.rank,
@@ -177,10 +178,20 @@ export function Scores({
           ? [words.rankAwaits(rank.to_rank)]
           : rank.changed_at === undefined
             ? []
-            : [words.placeChanged(shownMoment(rank.changed_at, language))]),
+            : [
+                words.placeChanged(
+                  shownMoment(rank.changed_at, language),
+                  rank.cut !== undefined,
+                ),
+              ]),
         ...(rank.cut === undefined || rule === undefined
           ? []
-          : [words.cutRule(rank.cut.within, rule.label)]),
+          : [
+              words.cutRule(rank.cut.within, rule.label),
+              ...(rank.cut.eligible || rule.eligible === undefined
+                ? []
+                : [words.cutAsks(asked?.name ?? rule.eligible)]),
+            ]),
       ],
     });
   }

@@ -9,7 +9,7 @@ import type {
   ObservedEntry,
   Scope,
 } from "@provatia/platform-client";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import { useLoaded } from "../../../api/loading.ts";
 import { type Operation, useOperation } from "../../../api/operation.ts";
@@ -29,7 +29,7 @@ import {
   shownRemaining,
 } from "../../../time/shown.ts";
 import { useStableCallback } from "../../../stable-callback.ts";
-import { useToast } from "../../../toast.tsx";
+import { endOffer, useToast } from "../../../toast.tsx";
 import type { Reach } from "../reach.ts";
 import { Behind, UnreadObservation } from "./behind.tsx";
 import { CommonEnd } from "./common-end.tsx";
@@ -166,6 +166,7 @@ function Services({
   const [services, leaveOut] = useSteady<HTMLDivElement>();
   const { attempt } = entry;
   const name = nameOf(entry);
+  const isHeld = attempt?.state === "suspended" && !isOnBreak(entry);
 
   const serve = async (
     operation: string,
@@ -229,7 +230,8 @@ function Services({
           {!isOnBreak(entry) ? null : (
             <Button onPress={resume}>{words.endBreak}</Button>
           )}
-          {attempt.state === "suspended" && !isOnBreak(entry) ? (
+          {/* One button that says the other, so that it keeps the focus. */}
+          {isHeld ? (
             <Button
               // Who waits at another computer is admitted to it first.
               variant={entry.state === "waiting" ? "secondary" : "primary"}
@@ -238,8 +240,7 @@ function Services({
             >
               {words.resume}
             </Button>
-          ) : null}
-          {attempt.state !== "suspended" || isOnBreak(entry) ? (
+          ) : (
             <Button
               onPress={() =>
                 serve(
@@ -252,7 +253,8 @@ function Services({
             >
               {words.pause}
             </Button>
-          ) : isPausedWithOthers(entry) ? (
+          )}
+          {isHeld && isPausedWithOthers(entry) ? (
             <Button onPress={() => serve("suspension", words.keptPaused(name))}>
               {words.keepPaused}
             </Button>
@@ -308,6 +310,13 @@ export function InvigilatedEntry({
   const record = useLoaded<EntryRecord>(`${path}/record`);
   const serving = useOperation();
   const entry = observation.value;
+  const isTaking = entry?.attempt !== undefined;
+  useEffect(() => {
+    // Nobody is resumed whose attempt is over.
+    if (!isTaking) {
+      endOffer();
+    }
+  }, [isTaking]);
   const standing = `${entry?.state ?? ""} ${entry?.attempt?.state ?? ""}`;
   /** Where the entry stood as something was last done for it. */
   const [servedAt, setServedAt] = useState(standing);

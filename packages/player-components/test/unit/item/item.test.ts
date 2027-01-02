@@ -30,6 +30,7 @@ import {
   bodyRoot,
   directionOf,
   partOf,
+  placeInPage,
   placeItem,
   renderBody,
   shown,
@@ -484,6 +485,21 @@ test("audio and video offer the browser's controls of playback, also where conte
       '<track kind="captions" src="https://kernel.example/v1/assets/grant/root/video/orbit.vtt" srclang="en"></video><provatia-volume-control></provatia-volume-control>',
     ].join(""),
   );
+});
+
+/** player/rendering#Recording that names no way to start it */
+test("the browser's controls of a recording are as high in a question as in any page", async () => {
+  const { body } = await renderBody(
+    itemMarkup('<p>Listen.</p><audio src="/orbit.mp3"/>'),
+  );
+  const plain = document.createElement("audio");
+  plain.controls = true;
+  placeInPage(plain);
+  const heights = [body.querySelector("audio"), plain].map(
+    (audio) => audio?.getBoundingClientRect().height,
+  );
+  expect(heights[1]).toBeGreaterThan(20);
+  expect(heights[0]).toBe(heights[1]);
 });
 
 test("a boolean attribute that is true is carried over empty, and one that is false is not carried over", async () => {

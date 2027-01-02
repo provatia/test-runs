@@ -38,7 +38,9 @@ export const ENGLISH = {
     "Groups on one line, with ; between two. A line break or a tab in this cell leaves open where a group ends",
   quote: 'A text with " is saved between two of them, as in an Excel file',
   /** Of a table that shows how a list was read. */
-  firstLines: "The first lines of the list",
+  firstLines: "The first lines of the list, and its last",
+  /** How many stand between the first lines and the last. */
+  between: (count: number) => `And ${shown(count)} more between them.`,
   /** A column by its name here and what the file calls it. */
   named: (name: string, heading: string) => `${name} (${heading})`,
   hidden: (count: number) =>

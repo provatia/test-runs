@@ -7,7 +7,7 @@ use provatia_platform::access::Role;
 use provatia_platform::examinations::entries;
 use provatia_platform::id::{EntryId, ExaminationId, MarkId, ResponseToMarkId, StaffMemberId};
 use provatia_platform::marking::marks::{self, Mark};
-use provatia_platform::marking::outcome_values::OutcomeValues;
+use provatia_platform::marking::outcome_values::{OutcomeRanges, OutcomeValues};
 use provatia_platform::marking::{self, NewResponse, TakenFor, settlements};
 use provatia_platform::records::StaffActor;
 use provatia_service_testing::database_now;
@@ -119,11 +119,12 @@ pub(crate) async fn give_marks(instance: &Instance, marker: &str, responses: &[R
                 response: *response,
                 marked_by: StaffActor::StaffMember(marker.parse().expect("an identifier")),
                 values: values.clone(),
+                ranges: OutcomeRanges::new(),
                 comment: None,
                 comment_shown: false,
                 marked_at,
                 replaced_at: None,
-                refusal: None,
+                other_ranges: None,
             },
         )
         .await

@@ -25,7 +25,7 @@ use crate::database::{organization_transaction, read_time};
 use crate::examinations::endpoints::found;
 use crate::examinations::{self, entries};
 use crate::id::{ExaminationId, MarkId, ResponseToMarkId};
-use crate::marking::outcome_values::{checked_values, described_item, numbers};
+use crate::marking::outcome_values::{checked_values, described_item, numbers, ranges_of};
 use crate::marking::{self, ResponseState, markers, settlements};
 use crate::records::AuditRecord;
 use crate::results;
@@ -135,7 +135,7 @@ pub(crate) fn entity_tag(mark: Option<&Mark>) -> EntityTag {
             ("ETag" = String, description = "The entity tag of what the next change is made on"),
         )),
         (status = 403, description = NOT_CHOSEN),
-        (status = 404, description = "No response has the identifier that a mark of the marker counts for, or it names another type: `not_found`"),
+        (status = 404, description = "No response has the identifier that a mark of the marker counts for, as none does that was given in other ranges than the version of the item has that scores the response, or it names another type: `not_found`"),
         (status = 409, description = "The mark stood as it was recorded, or its result is released, a score of the response is corrected, or a third marker has taken it for adjudication: `mark_stands`; or the kernel does not hold its scores yet: `response_not_settled`"),
         (status = 422, description = "A value is missing, not of its outcome's type, outside its range, or of no outcome to mark, or the comment is invalid: `invalid_request`"),
         KernelProblems,
@@ -187,9 +187,13 @@ async fn replace(
     let held = marking::load(&mut transaction, response).await?;
     let own = super::load_own(&mut transaction, response, marker).await?;
     transaction.commit().await?;
-    let (held, _) = held.zip(own).ok_or_else(|| unmarked(response))?;
+    let (held, own) = held.zip(own).ok_or_else(|| unmarked(response))?;
     let (_, described) = described_item(state, client, organization, &held).await?;
-    let values = checked_values(&held, &described, &request.values)?;
+    let ranges = ranges_of(&described, &held.outcomes);
+    if own.mark.ranges != ranges {
+        return Err(unmarked(response));
+    }
+    let values = checked_values(&held, (&described, &ranges), &request.values)?;
     change(
         &state.database,
         organization,
@@ -227,22 +231,21 @@ async fn replace(
                     format!("the scores of {response} wait for the kernel"),
                 ));
             }
-            let marked_at = read_time(&mut *transaction).await?;
-            super::update_replaced(&mut *transaction, own.mark.id, marked_at).await?;
             let mark = Mark {
                 id: MarkId::generate(),
                 values,
                 comment: request.comment,
-                marked_at,
+                marked_at: read_time(&mut *transaction).await?,
                 ..own.mark
             };
+            super::update_replaced(&mut *transaction, &mark).await?;
             super::insert(&mut *transaction, organization, &mark).await?;
             let record = AuditRecord::new("mark.change", &response);
             if gives_the_same {
                 return Ok(Changed::recorded(mark, record));
             }
             let marks = super::list_counted(&mut *transaction, &[response]).await?;
-            let state = settlements::state_by(examination.settings.marking, &marks, &described);
+            let state = settlements::state_by(examination.settings.marking, &marks);
             let mut events = Vec::new();
             // Written again, the state it has would end the reservation of
             // another marker.

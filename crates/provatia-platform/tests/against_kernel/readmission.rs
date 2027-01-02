@@ -185,6 +185,51 @@ async fn a_code_replaced_during_the_attempt_leaves_it_to_its_candidate() {
     assert_eq!(followed(&published, &first).await["state"], "admitted");
 }
 
+/// platform/entries#Somebody else who writes with the code
+#[tokio::test]
+async fn whoever_writes_with_a_code_seen_is_put_out_and_its_candidate_goes_on() {
+    let published = Published::of_package(&timed_package(1..=2, 3_000), 1).await;
+    let entry = published.entry();
+    let stranger = admitted(&published, entry).await;
+    let (token, attempt) = taken_attempt(&published, &stranger).await;
+    let examination = format!("/v1/examinations/{}", published.examination);
+    let (instance, session) = (&published.instance, &published.session);
+    let listed = format!("{examination}/access-codes");
+    let listed: Value = instance.get(&listed, session).await.json();
+    assert_eq!(listed["data"][0]["attempt_open"], true, "{listed}");
+
+    let replaced = instance
+        .post(
+            &format!("{examination}/entries/{entry}/access-code"),
+            session,
+            &json!({ "include_open_attempt": true }),
+        )
+        .await;
+
+    let code = replaced.json_with(StatusCode::OK)["access_code"].clone();
+    assert_eq!(
+        kernel_status(&token, &attempt).await,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(followed(&published, &stranger).await["ended"], "replaced");
+    let refused = published
+        .as_candidate(
+            Method::POST,
+            "/v1/entry/candidate-session-tokens",
+            &stranger,
+        )
+        .await;
+    assert_eq!(refused.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(published.entries().await[0]["state"], "admitted");
+    let entered = instance.enter(code.as_str().expect("a code")).await;
+    let entered = entered.json_with(StatusCode::CREATED);
+    published.admit(entry).await;
+    let candidate = entered["entry_token"].as_str().expect("an entry token");
+    let (renewed, same) = taken_attempt(&published, candidate).await;
+    assert_eq!(same, attempt);
+    assert_eq!(kernel_status(&renewed, &attempt).await, StatusCode::OK);
+}
+
 /// platform/admission#Time runs out while waiting for a readmission
 #[tokio::test]
 async fn an_entry_whose_attempt_runs_out_while_it_waits_is_completed_and_says_so() {

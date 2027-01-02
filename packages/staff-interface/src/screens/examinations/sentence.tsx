@@ -48,6 +48,7 @@ import {
   wallClockOf,
 } from "../../time/wall-clock.ts";
 import { holding } from "./filtered.ts";
+import { madeOf } from "./offered.ts";
 import { READS, type Settings } from "./settings/settings.ts";
 import { WayToGroups } from "./way-to-groups.tsx";
 
@@ -107,6 +108,8 @@ export function groupsOf(takers: Takers | undefined): readonly Group[] {
 interface Option<Value> {
   readonly value: Value;
   readonly label: string;
+  /** What tells it from another with its label, under that. */
+  readonly note?: string;
 }
 
 /** The choice of one of `options`, in a popover. */
@@ -137,7 +140,7 @@ export function Options<Value>({
       aria-busy={isAwaitingOthers}
       data-stays-open={staysOpen || undefined}
     >
-      {options.map(({ value, label }, index) => (
+      {options.map(({ value, label, note }, index) => (
         // By its place, the option that has the focus keeps it as the list
         // that is awaited comes.
         <li key={index}>
@@ -153,7 +156,13 @@ export function Options<Value>({
               }
             }}
           >
-            {label}
+            {note === undefined ? (
+              label
+            ) : (
+              <span className="staff-option-told">
+                <span>{label}</span> <small>{note}</small>
+              </span>
+            )}
           </button>
         </li>
       ))}
@@ -253,6 +262,7 @@ export function TestChoice({
   readonly onChoose: (test: Test) => void;
 }): ReactNode {
   const words = examinationsStrings.useStrings().examinations;
+  const language = useLanguage();
   const [sought, setSought] = useState("");
   const tests = usePages<Test>(
     sought === ""
@@ -293,6 +303,7 @@ export function TestChoice({
           options={tests.rows.map((test) => ({
             value: test,
             label: test.title,
+            note: sentenceCase(madeOf(test, words, language), language),
           }))}
           isAwaitingOthers={tests.isOfEarlierList}
           onChoose={onChoose}

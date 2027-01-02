@@ -358,6 +358,32 @@ async fn a_recording_of_the_recording_interaction_is_recorded_and_retrieved() {
     );
 }
 
+/// kernel/candidate-session#Recording with the state of its interaction
+#[tokio::test]
+async fn a_recording_carries_the_state_of_its_interaction_and_no_other_file_does() {
+    let attempt = recording().await;
+    let cut = attempt
+        .upload_with_state("I1", ("upload-1", 0), "cut 5.0", vec![0x1a; 400])
+        .await;
+    uploaded_file(&cut);
+    let view = attempt.item().await.json();
+    assert_eq!(
+        view["portable_custom_interactions"][0]["state"],
+        json!("cut 5.0")
+    );
+
+    let attempt = uploading(None).await;
+    let refused = attempt
+        .upload_with_state("I1", ("upload-1", 0), "cut 5.0", vec![0x1a; 400])
+        .await;
+    assert_eq!(
+        (refused.status, refused.code()),
+        (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_request"))
+    );
+    assert_eq!(refused.json()["errors"][0]["field"], json!("state"));
+    assert_nothing_recorded(&attempt).await;
+}
+
 /// kernel/candidate-session#File of a portable custom interaction too large
 #[tokio::test]
 async fn a_recording_of_21_mb_is_refused() {

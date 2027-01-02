@@ -4,7 +4,7 @@ import type {
   ObservedEntry,
   Scope,
 } from "@provatia/platform-client";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -13,6 +13,7 @@ import { ENGLISH } from "../../../../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../../src/locales/examinations/english.ts";
 import { InvigilatedEntry } from "../../../../../src/screens/examinations/invigilation/entry.tsx";
 import { Everyone } from "../../../../../src/screens/examinations/invigilation/everyone.tsx";
+import { IncidentForm } from "../../../../../src/screens/examinations/invigilation/incident-form.tsx";
 import { useObservedRoom } from "../../../../../src/screens/examinations/invigilation/observation.ts";
 import { Invigilation } from "../../../../../src/screens/examinations/invigilation/screen.tsx";
 import { WrittenDown } from "../../../../../src/screens/examinations/invigilation/written-down.tsx";
@@ -215,6 +216,7 @@ test("pausing everyone reaches the room and not those counted, and says how many
  * platform/staff-interface/invigilation#Attempts resumed one by one
  * platform/staff-interface/invigilation#Invigilator of one room of a paused examination
  * platform/staff-interface/invigilation#Resumed past the end of admission
+ * platform/staff-interface/accessibility#Examination resumed with the keyboard
  */
 test("while the whole examination is paused, the room says that nobody can start, and who may resumes it in every room", async () => {
   onTestFinished(() => sessionStorage.clear());
@@ -274,9 +276,13 @@ test("while the whole examination is paused, the room says that nobody can start
   const { host } = shownTo(null);
   await expect.poll(() => headingOf(host)).toBe(words.wholePaused);
   choose(host, words.room, "Lab 2");
-  press(await shownButton(host, words.resumeWhole));
+  const resume = await shownButton(host, words.resumeWhole);
+  resume.focus();
+  press(resume);
 
   await expect.poll(() => headingOf(host)).toBe(words.allIsWell);
+  expect(resume.isConnected).toBe(false);
+  expect(host.contains(document.activeElement)).toBe(true);
   expect(sent).toEqual([
     [
       "/v1/examinations/exm_1/resumption",
@@ -945,6 +951,44 @@ function taking(
     },
   };
 }
+
+test("those of a large examination who are admitted before the connection ends are said to be, beside why", async () => {
+  const waiting = Array.from({ length: 1_001 }, (_, place) => ({
+    ...entry(`Candidate${String(place)}`),
+    state: "waiting" as const,
+    waiting_began_at: "2027-01-11T08:10:00Z",
+  }));
+  const connection = Promise.withResolvers<never>();
+  let asked = 0;
+  answerRequests((path, body) => {
+    if (body !== undefined) {
+      asked += 1;
+      return asked === 1
+        ? { admitted: 1_000, not_admitted: [] }
+        : connection.promise;
+    }
+    return path === "/v1/examinations/exm_1"
+      ? PLANETS
+      : path.includes("/observation/counts")
+        ? counted(1_001)
+        : path.includes("standing=waiting")
+          ? { data: waiting }
+          : { data: [] };
+  });
+  const { host } = showScreen(
+    <Toasts>{screenTo("admission:write", "invigilation:read")}</Toasts>,
+  );
+  const words = EXAMINATIONS.invigilation;
+  const said = () => host.querySelector(".staff-toast")?.textContent;
+
+  press(await shownButton(host, words.admitEveryone(1_001)));
+  await expect.poll(said).toBe(words.admittedCount(1_000));
+  connection.reject(new TypeError("Failed to fetch"));
+
+  await expect.poll(() => host.textContent).toContain(ENGLISH.unavailable);
+  await expect.poll(said).toBe(words.admittedCount(1_000));
+  expect(asked).toBe(2);
+});
 
 /** platform/staff-interface/invigilation#Room that comes back after a power cut */
 test("those who come back to a paused attempt are admitted at one press, each by a request of its own", async () => {
@@ -1878,38 +1922,52 @@ test.each([
 
 /**
  * The screen of an examination whose every attempt is paused, each with as
- * many as `extents` says at first, and what it asks for.
+ * many as `extents` says at first, but for one on a break of their own, and
+ * what it asks for.
  */
 async function everyonePaused(
   ...extents: readonly ("entry" | "room" | "break")[]
 ) {
   const asked: string[] = [];
-  const names = ["Ani", "Budi", "Citra", "Dewi"];
+  const names = ["Ani", "Budi", "Citra"];
   let now = extents;
   answerRequests((path, body) => {
     if (path.endsWith("/resumption")) {
-      asked.push(body === undefined ? path : `${path} ${body}`);
-      return { changed: 2, on_break: 1, still_suspended: 0, not_changed: [] };
+      asked.push(`${path} ${body ?? ""}`);
+      const breaks = extents.filter((extent) => extent === "break");
+      return {
+        changed: 2,
+        on_break: breaks.length,
+        still_suspended: 0,
+        not_changed: [],
+      };
     }
     return path === "/v1/examinations/exm_1"
-      ? { ...PLANETS, covers_every_entry: true }
-      : path.endsWith("/counts")
+      ? {
+          ...PLANETS,
+          covers_every_entry: true,
+          rooms: [roomWith("Lab 1", 4), roomWith("Lab 2", 1)],
+        }
+      : path.includes("/counts")
         ? { ...counted(0), suspended: now.length }
         : path.includes("standing=suspended")
           ? {
-              data: now.map((extent, place) => {
-                const paused = taking(
-                  names[place] ?? "",
-                  "suspended",
-                  extent === "break" ? "entry" : extent,
-                );
-                return extent === "break" && paused.attempt !== undefined
-                  ? {
-                      ...paused,
-                      attempt: { ...paused.attempt, break_held: true },
-                    }
-                  : paused;
-              }),
+              data: [
+                ...now.map((extent, place) => {
+                  const paused = taking(
+                    names[place] ?? "",
+                    "suspended",
+                    extent === "break" ? "entry" : extent,
+                  );
+                  return extent === "break" && paused.attempt !== undefined
+                    ? {
+                        ...paused,
+                        attempt: { ...paused.attempt, break_held: true },
+                      }
+                    : paused;
+                }),
+                onBreak("Dewi", 2),
+              ],
             }
           : { data: [] };
   });
@@ -1921,6 +1979,7 @@ async function everyonePaused(
   return {
     asked,
     button,
+    host,
     /** Has the platform answer from now on that `those` are paused. */
     change: (...those: readonly ("entry" | "room")[]) => {
       now = those;
@@ -1934,22 +1993,28 @@ async function everyonePaused(
   };
 }
 
-/** What the screen asks for, to resume the entry of `name` alone. */
-const resumed = (name: string) =>
-  `/v1/examinations/exm_1/entries/${entry(name).id}/resumption`;
+/** What the screen asks for, to resume the entries of `names` alone. */
+const resumed = (...names: readonly string[]) =>
+  `/v1/examinations/exm_1/resumption ${JSON.stringify({ entries: names.map((name) => entry(name).id) })}`;
 
 /** platform/staff-interface/invigilation#Room paused as those paused alone are resumed */
-test("those shown as paused alone are resumed each by a request of its own, and nobody who was paused since", async () => {
-  const { asked, button, change, said } = await everyonePaused(
-    "entry",
-    "entry",
-  );
-  change("entry", "entry", "room");
-  button.click();
+test.each(["", "Lab 1"])(
+  "those shown as paused alone are resumed by one request, and nobody who was paused since: %j",
+  async (room) => {
+    onTestFinished(() => sessionStorage.clear());
+    const { asked, change, host, readAgain, said } = await everyonePaused(
+      "entry",
+      "entry",
+    );
+    choose(host, EXAMINATIONS.invigilation.room, room);
+    const button = await readAgain();
+    change("entry", "entry", "room");
+    button.click();
 
-  await expect.poll(said).toBe("2 go on.");
-  expect(asked).toEqual([resumed("Ani"), resumed("Budi")]);
-});
+    await expect.poll(said).toBe("2 go on.");
+    expect(asked).toEqual([resumed("Ani", "Budi")]);
+  },
+);
 
 /** platform/staff-interface/invigilation#Last of those paused with others gone */
 test("those paused alone are resumed once nobody is paused with others any more", async () => {
@@ -1962,16 +2027,16 @@ test("those paused alone are resumed once nobody is paused with others any more"
   (await readAgain()).click();
 
   await expect.poll(said).toBe("2 go on.");
-  expect(asked).toEqual([resumed("Ani"), resumed("Budi")]);
+  expect(asked).toEqual([resumed("Ani", "Budi")]);
 });
 
 /** platform/staff-interface/invigilation#Everyone resumed beside one paused alone in a break */
-test("a break that the pause of one alone took over is given back with everyone", async () => {
+test("a break that the pause of one alone took over is said to be given back", async () => {
   const { asked, button, said } = await everyonePaused("entry", "break");
   button.click();
 
   await expect.poll(said).toBe("1 goes on. 1 is on a break again.");
-  expect(asked).toEqual(["/v1/examinations/exm_1/resumption"]);
+  expect(asked).toEqual([resumed("Ani", "Budi")]);
 });
 
 /** platform/staff-interface/invigilation#Room paused beside one admitted */
@@ -1994,6 +2059,114 @@ test("the pause of a room says how many who are admitted can still start", async
   await expect
     .poll(() => host.querySelector(".staff-toast")?.textContent)
     .toContain(`${words.pausedCount(2)} ${words.mayStillStart(2)}`);
+});
+
+/** platform/staff-interface/actions#Examination closed after a pause */
+test.each([{ isHeld: false }, { isHeld: true }])(
+  "the pause of everyone is taken back no longer once the examination is over, the pointer being on the notice: $isHeld",
+  async ({ isHeld }) => {
+    let state = "published";
+    answerRequests((path) =>
+      path === "/v1/examinations/exm_1"
+        ? { ...PLANETS, state }
+        : path.endsWith("/counts")
+          ? counted(0, 2)
+          : path.endsWith("/suspension")
+            ? { changed: 2, on_break: 0, still_suspended: 0, not_changed: [] }
+            : { data: [] },
+    );
+    const words = EXAMINATIONS.invigilation;
+    const { host } = showScreen(
+      <Toasts>{screenTo("invigilation:read", "invigilation:write")}</Toasts>,
+    );
+    (await shownButton(host, words.wholeRoom)).click();
+    (await shownButton(host, words.pauseEveryone(2))).click();
+    const undo = page.getByRole("button", { name: ENGLISH.undo });
+    await expect.element(undo).toBeVisible();
+    if (isHeld) {
+      await undo.hover();
+    }
+    const paused = performance.now();
+
+    state = "closed";
+    document.dispatchEvent(new Event("visibilitychange"));
+    await expect.poll(() => host.textContent).toContain(words.notOpen.closed);
+
+    await expect.element(undo).not.toBeInTheDocument();
+    const said = host.querySelector(".staff-toast")?.textContent;
+    expect(said).toBe(isHeld ? words.pausedCount(2) : "");
+    // By itself it goes after 6 seconds.
+    expect(performance.now() - paused).toBeLessThan(5000);
+  },
+);
+
+/** platform/staff-interface/actions#Paused candidate whose attempt ends */
+test("the pause of one candidate is taken back no longer once their attempt is over", async () => {
+  let observed: object = taking("Ani", "in_progress");
+  answerRequests((path) =>
+    path === "/v1/examinations/exm_1"
+      ? PLANETS
+      : path.endsWith("/record")
+        ? { happenings: [] }
+        : path.endsWith("/suspension")
+          ? {}
+          : observed,
+  );
+  const words = EXAMINATIONS.invigilation;
+  const { host } = showScreen(
+    <Toasts>
+      <InvigilatedEntry
+        id="exm_1"
+        entry="ent_Ani"
+        me={staff(["invigilation:read", "invigilation:write"])}
+      />
+    </Toasts>,
+  );
+  (await shownButton(host, words.pause)).click();
+  const undo = page.getByRole("button", { name: ENGLISH.undo });
+  await undo.hover();
+
+  observed = { ...entry("Ani"), state: "completed" };
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.element(undo).not.toBeInTheDocument();
+  const said = host.querySelector(".staff-toast")?.textContent;
+  expect(said).toBe(words.pausedOne("Ani"));
+});
+
+/** platform/staff-interface/actions#Incident recorded after the close */
+test("an incident recorded after the close is still said to be recorded on the screen of the examination", async () => {
+  answerRequests((path) =>
+    path === "/v1/examinations/exm_1"
+      ? { ...PLANETS, state: "closed" }
+      : path.endsWith("/counts")
+        ? counted(0, 0)
+        : { data: [] },
+  );
+  const words = EXAMINATIONS.incidents;
+  function Recording(): ReactNode {
+    const [isRecorded, setIsRecorded] = useState(false);
+    return isRecorded ? (
+      screenTo("invigilation:read", "invigilation:write")
+    ) : (
+      <IncidentForm
+        path="/v1/examinations/exm_1"
+        onRecorded={() => setIsRecorded(true)}
+      />
+    );
+  }
+  const { host } = showScreen(
+    <Toasts>
+      <Recording />
+    </Toasts>,
+  );
+  await page.getByLabelText(words.text).fill("The light failed.");
+  (await shownButton(host, words.record)).click();
+
+  await expect
+    .poll(() => host.textContent)
+    .toContain(EXAMINATIONS.invigilation.notOpen.closed);
+  await drawn();
+  expect(host.querySelector(".staff-toast")?.textContent).toBe(words.recorded);
 });
 
 /** platform/staff-interface/invigilation#Candidate kept paused */

@@ -8,9 +8,14 @@ import { BLUE, held, pasted, read, RED, told } from "./told.ts";
 const paragraphs = (...lines: readonly string[]) =>
   lines.map((line) => `<p class=MsoNormal>${line}</p>`).join("\n");
 
+/** A table of `rows`, whose cells a `|` parts. */
+const table = (...rows: readonly string[]) =>
+  `<table>${rows
+    .map((cells) => `<tr><td>${cells.split("|").join("</td><td>")}</td></tr>`)
+    .join("")}</table>`;
+
 /** A table with one row of `cells`. */
-const row = (...cells: readonly string[]) =>
-  `<table><tr>${cells.map((cell) => `<td>${cell}</td>`).join("")}</tr></table>`;
+const row = (...cells: readonly string[]) => table(cells.join("|"));
 
 /** `words` in the font `font`, as Word sets a sign that it inserts. */
 const signed = (font: string, words: string) =>
@@ -433,4 +438,40 @@ test("a table is named where it stood, unless it sets out options or an explanat
   expect(pasted(row("Red?", "Venus", "Mars", "B")).text).toBe(
     "Red?\tVenus\tMars\tB",
   );
+});
+
+/** platform/staff-interface/questions#Keys in a table of a document */
+test("a table of keys behind the questions answers them, in columns and in rows", () => {
+  const asked = [1, 2, 3].flatMap((number) => [
+    `${number}. Ask ${number}?`,
+    ...["A. Venus", "B. Mars", "C. Io"],
+  ]);
+  const answered = (...right: readonly string[]) =>
+    right.map(
+      (each, index) => `Ask ${index + 1}? | A Venus, B Mars, C Io | ${each}`,
+    );
+  for (const keys of [
+    ["No|Kunci", "1|B", "2|A", "3|C"],
+    ["1.|<b>B</b>", "2.|<b>A</b>", "3.|<b>C</b>"],
+    ["No|Jawaban|Skor", "1|B|2", "2|A|2", "3|C|1"],
+    ["No|Kunci|No|Kunci", "1|B|3|C", "2|A||"],
+    ["1. B|2. A|3. C"],
+    [`No. Soal${"|Jawaban|No. Soal".repeat(3)}|Jawaban`, "1|B|2|A|3|C||"],
+    ["No|1|2|3", "Kunci|B|A|C"],
+    ["1|2|3|", "B|A|C|"],
+    ["Nomor Soal|1|2", "Kunci Jawaban|B|A", "Nomor Soal|3|", "Kunci|C|"],
+  ]) {
+    const { text } = pasted(paragraphs(...asked) + table(...keys));
+    expect(blocksOf(text).map(told)).toEqual(answered("B", "A", "C"));
+  }
+  // None is of a number by its place, and figures are no keys.
+  for (const figures of [
+    ["No|1|2|3", "Kunci|B||C"],
+    ["No|1|2|", "Kunci||B|A"],
+    ["x|1|2|3", "y|B|A|C"],
+    ["No|Variabel|Nilai", "1|a|5", "2|b|7", "3|c|9"],
+  ]) {
+    const { text } = pasted(paragraphs(...asked) + table(...figures));
+    expect(blocksOf(text).map(told)).toEqual(answered("?", "?", "? | table"));
+  }
 });

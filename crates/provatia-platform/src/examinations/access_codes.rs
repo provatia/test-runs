@@ -9,7 +9,8 @@ use std::slice;
 use axum::Json;
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{FromRef, Query, State};
-use provatia_api::{Page, PageQuery, fingerprint};
+use provatia_api::{Members, Page, PageQuery, fingerprint, member};
+use provatia_kernel_client::ProblemCode;
 use provatia_service::log;
 use provatia_service::sealing::{OpenError, SealingKey, SealingKeys};
 use serde::{Deserialize, Serialize};
@@ -25,10 +26,12 @@ use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, act_once, authorize, change, held_scopes};
 use crate::api::filter_text;
 use crate::api::idempotency::IdempotencyKey;
+use crate::api::kernel;
 use crate::api::path_id::{PathId, PathIds};
-use crate::api::problem::{ApiError, ENTRY_NOT_ASSIGNED};
+use crate::api::problem::{ApiError, ENTRY_NOT_ASSIGNED, KernelProblems};
 use crate::candidates::{self, CandidateQuery, groups, photos};
 use crate::id::{EntryId, ExaminationId, OrganizationId};
+use crate::kernel::Tenant;
 use crate::notifications::Subject;
 use crate::records::AuditRecord;
 use crate::staff::assignments;
@@ -216,6 +219,9 @@ pub(crate) struct DisclosedAccessCode {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     has_photo: Option<bool>,
+    /// Whether an attempt of the entry is open, which whoever entered with
+    /// the code writes.
+    attempt_open: bool,
 }
 
 /// The access codes a disclosure is limited to.
@@ -317,6 +323,7 @@ pub(crate) async fn disclose(
                     has_photo: photos
                         .as_ref()
                         .map(|photos| photos.contains(&code.candidate_record)),
+                    attempt_open: code.attempt_open,
                 });
             }
             Ok(Changed::recorded(
@@ -376,6 +383,30 @@ pub(crate) struct ReplacedAccessCode {
     entry_url: Option<String>,
 }
 
+/// A request to replace an access code.
+#[derive(Debug, Default, ToSchema)]
+pub(crate) struct ReplaceAccessCode {
+    /// Whether the browser that has the open attempt is put out as well, since
+    /// somebody else than the candidate writes there. The attempt stays open,
+    /// with its answers and its time, and whoever enters with the new code goes
+    /// on in it.
+    #[schema(required = false, nullable = false)]
+    include_open_attempt: Option<bool>,
+}
+
+impl ReplaceAccessCode {
+    /// The request `members` hold, if the request has a body.
+    fn read(members: Option<Members<ApiError>>) -> Result<Self, ApiError> {
+        let Some(mut members) = members else {
+            return Ok(Self::default());
+        };
+        let include_open_attempt = members.optional("include_open_attempt", member::boolean);
+        members.finish(Some(Self {
+            include_open_attempt,
+        }))
+    }
+}
+
 #[utoipa::path(
     post,
     path = "/examinations/{examination}/entries/{entry}/access-code",
@@ -384,7 +415,8 @@ pub(crate) struct ReplacedAccessCode {
     summary = "Replace an access code",
     description = "Gives an entry of a published or closed examination a new access code, which the answer \
                    discloses, and from then on refuses the earlier one. Every entry token of the entry ends too, \
-                   `replaced`, but that of the browser that has an open attempt. An entry that waited is `admitted` \
+                   `replaced`, but that of the browser that has an open attempt, unless `include_open_attempt` asks \
+                   for it. An entry that waited is `admitted` \
                    with an open attempt; otherwise it is `absent`, or `completed` when it has completed an attempt, \
                    as is one admitted with none open.",
     params(
@@ -392,10 +424,12 @@ pub(crate) struct ReplacedAccessCode {
         ("entry" = EntryId, Path, description = "The entry"),
         IdempotencyKey,
     ),
+    request_body = Option<ReplaceAccessCode>,
     responses(
         (status = 200, description = "The entry, with its new access code", body = ReplacedAccessCode),
         (status = 403, description = ENTRY_NOT_ASSIGNED),
         (status = 409, description = "The examination is a draft, whose entries have no access code: `examination_not_published`"),
+        KernelProblems,
     ),
     security(("staff_session" = ["entries:write"]), ("platform_credential" = ["entries:write"])),
 )]
@@ -404,14 +438,20 @@ pub(crate) async fn replace(
     authenticated: Authenticated,
     key: IdempotencyKey,
     PathIds(examination, entry): PathIds<ExaminationId, EntryId>,
+    members: Result<Option<Members<ApiError>>, ApiError>,
 ) -> Result<Json<ReplacedAccessCode>, ApiError> {
+    let puts_out = ReplaceAccessCode::read(members?)?.include_open_attempt == Some(true);
     let organization = authenticated.organization();
     let once = key.of(fingerprint(
         "replace access code",
-        &[examination.uuid().as_bytes(), entry.uuid().as_bytes()],
+        &[
+            examination.uuid().as_bytes(),
+            entry.uuid().as_bytes(),
+            &[u8::from(puts_out)],
+        ],
     ));
     let actor = authenticated.actor();
-    act_once(
+    let replaced = act_once(
         &state.database,
         organization,
         actor,
@@ -423,7 +463,7 @@ pub(crate) async fn replace(
             let held = lock_entry(transaction, actor, examination, entry).await?;
             let issued = issue(&state.secret_keys, organization, entry);
             entries::update_access_code(transaction, slice::from_ref(&issued)).await?;
-            let left = admission::replace_entry_tokens(transaction, &held).await?;
+            let left = admission::replace_entry_tokens(transaction, &held, puts_out).await?;
             let event = left.map(|state| admission::refused_event(examination, entry, state));
             Ok(Changed::new(
                 Json(ReplacedAccessCode {
@@ -444,7 +484,31 @@ pub(crate) async fn replace(
             }))
         },
     )
-    .await
+    .await?;
+    if puts_out {
+        revoke_open_attempt(&state.tenant(organization), entry).await?;
+    }
+    Ok(replaced)
+}
+
+/// Has the kernel refuse every candidate session token of the open attempt of
+/// `entry`, if it has one. A browser whose entry token has not ended takes the
+/// attempt again with it.
+async fn revoke_open_attempt(tenant: &Tenant, entry: EntryId) -> Result<(), ApiError> {
+    let mut transaction = tenant.begin().await?;
+    let held = entries::load(&mut transaction, entry).await?;
+    transaction.commit().await?;
+    let open = held.filter(|held| held.open_attempt);
+    let Some(attempt) = open.and_then(|held| held.attempt) else {
+        return Ok(());
+    };
+    let client = tenant.client().await?;
+    match client.revoke_candidate_session_tokens(&attempt).await {
+        Err(error) if !error.is_refused_with(&ProblemCode::NotFound) => {
+            Err(kernel::failure(&error))
+        }
+        _ => Ok(()),
+    }
 }
 
 #[cfg(test)]

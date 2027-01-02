@@ -6,18 +6,17 @@
 //! holds the scores they give: the request that gave the last one sends them
 //! at once, and the queue's worker what such a request left, as when the
 //! kernel was gone. Nothing changes them meanwhile, since a response takes no
-//! mark, no change of one, and no correction while it is settling. A rescoring
-//! that narrows the range of an outcome has the kernel refuse a score, or let
-//! go one it held, which is then sent again to learn why. The marks and the
-//! corrections that gave the score are kept with why, and count as none; the
-//! response awaits a first mark. Until it is given one, they are sent once more
-//! whenever a rescoring puts another version in place. A correction alone counts
-//! as none where the kernel still holds the score that it was to replace.
+//! mark, no change of one, and no correction while it is settling.
+//!
+//! The kernel is sent them while the version that scores the response gives its
+//! outcomes the ranges that they were given in. A rescoring that puts another in
+//! place has those count that were given in its ranges, and lets the others wait
+//! for a version that gives theirs ([`super::update_rescored`]), so that every
+//! score rests on marks of one range.
 
 use provatia_api::EntityTag;
 use provatia_kernel_client::{
-    AttemptResult, Client, ContentDescription, ProblemCode, QtiValue, RequestError, ScoredItem,
-    SuppliedScore,
+    AttemptResult, Client, ProblemCode, QtiValue, RequestError, ScoredItem, SuppliedScore, Tagged,
 };
 use provatia_qti::decimal;
 use provatia_service::log;
@@ -27,14 +26,14 @@ use time::OffsetDateTime;
 
 use super::corrections::{self, Correction};
 use super::marks::{self, Mark};
-use super::outcome_values::{OutcomeValues, within_ranges};
+use super::outcome_values::{OutcomeRanges, OutcomeValues, ranges_of, version_of_scores};
 use super::settings::{MarkingSettings, Resolution};
-use super::{HeldResponse, ResponseState};
+use super::{HeldResponse, RescoredResponse, ResponseState};
 use crate::cohort_scoring::standing_scale;
 use crate::decimals::settled;
+use crate::examinations;
 use crate::examinations::entries::{self, ReadOutcomes};
-use crate::examinations::{self, HeldBack};
-use crate::id::{CorrectionId, MarkId, OrganizationId, ResponseToMarkId};
+use crate::id::{OrganizationId, ResponseToMarkId};
 use crate::kernel::{Tenant, TenantError, if_held, supply_scores};
 use crate::queue::Kind;
 use crate::records::event_type::EventType;
@@ -43,18 +42,13 @@ use crate::results;
 use crate::state::ApiState;
 
 /// Where a response stands that `marks`, those that count, in the order they
-/// were given, mark under `settings`, once one of them is new: its scores are
-/// sent, where they give each outcome one within the range that `described`
-/// declares, or it awaits another marker.
-pub(super) fn state_by(
-    settings: MarkingSettings,
-    marks: &[Mark],
-    described: &ContentDescription,
-) -> ResponseState {
+/// were given, mark under `settings`, once they are others than before: its
+/// scores are sent, where they give each outcome one, or it awaits another
+/// marker.
+pub(super) fn state_by(settings: MarkingSettings, marks: &[Mark]) -> ResponseState {
     match scores(settings, marks) {
-        // A mark given before a rescoring may lie outside the range since.
-        Some(scores) if within_ranges(described, &scores) => ResponseState::Settling,
-        _ => ResponseState::awaiting(marks.len()),
+        Some(_) => ResponseState::Settling,
+        None => ResponseState::awaiting(marks.len()),
     }
 }
 
@@ -145,16 +139,6 @@ fn mean(first: &QtiValue, second: &QtiValue) -> Option<QtiValue> {
     Some(QtiValue(json!({ "base": { "float": mean } })))
 }
 
-/// Why the kernel refused the scores of a response.
-#[derive(Debug)]
-pub(crate) struct Refusal {
-    /// What it says of them.
-    pub(crate) why: String,
-    /// The version of the item whose range they lie outside, where another
-    /// may have them count again.
-    pub(crate) version: Option<i64>,
-}
-
 /// The marks and the corrections of a response that count, each in the order
 /// they were given.
 pub(crate) struct Given {
@@ -169,7 +153,7 @@ impl Given {
         response: ResponseToMarkId,
     ) -> Result<Self, sqlx::Error> {
         let mut corrections = corrections::list(transaction, &[response]).await?;
-        corrections.retain(|correction| correction.refusal.is_none());
+        corrections.retain(|correction| correction.other_ranges.is_none());
         Ok(Self {
             marks: marks::list_counted(transaction, &[response]).await?,
             corrections,
@@ -186,25 +170,17 @@ impl Given {
         scores
     }
 
+    /// Whether each mark was given in `ranges`, as each correction then was.
+    pub(crate) fn is_in(&self, ranges: &OutcomeRanges) -> bool {
+        self.marks.iter().all(|mark| mark.ranges == *ranges)
+    }
+
     /// The entity tag of what a correction is made on: of the marks and the
     /// corrections that count, of which each stays as it was given.
     pub(crate) fn entity_tag(&self) -> EntityTag {
         let marks = self.marks.iter().map(|mark| mark.id.to_string());
         let corrections = self.corrections.iter().map(|given| given.id.to_string());
         EntityTag::of_value(&marks.chain(corrections).collect::<Vec<_>>())
-    }
-
-    /// Has each of the marks and the corrections count no more, whose scores
-    /// the kernel refused as `refusal` says.
-    async fn update_refusal(
-        &self,
-        transaction: &mut PgConnection,
-        refusal: &Refusal,
-    ) -> Result<(), sqlx::Error> {
-        let marks: Vec<MarkId> = self.marks.iter().map(|mark| mark.id).collect();
-        marks::update_refusal(&mut *transaction, &marks, refusal).await?;
-        let corrections: Vec<CorrectionId> = self.corrections.iter().map(|one| one.id).collect();
-        corrections::update_refusal(transaction, &corrections, refusal).await
     }
 }
 
@@ -259,12 +235,86 @@ pub(crate) async fn send_at_once(
     }
 }
 
+/// How often the scores of a response are sent at once, each time on its result
+/// as it is then, where another score or a rescoring has revised it meanwhile;
+/// the queue sends them after that. Chosen: more than the essays of a test that
+/// several markers mark in one moment.
+const TRIES: usize = 5;
+
+/// How the version that scores a settling response stands to its marks.
+enum Scoring {
+    /// It gives the ranges that they were given in, and the kernel holds the
+    /// scores.
+    AsGiven,
+    /// It gives others, and a rescoring is yet to put another in its place.
+    Before,
+    /// It gives others, which a rescoring has put in place.
+    Since(RescoredResponse),
+}
+
+/// How the version that scores `held`, of `tenant`, which `client` is of, and
+/// whose attempt has `result`, stands to what it is `given`.
+async fn scoring(
+    (tenant, client): (&Tenant, &Client),
+    (held, given): (&HeldResponse, &Given),
+    result: &AttemptResult<Vec<ScoredItem>>,
+) -> Result<Scoring, TenantError> {
+    let item = super::item_of(result, &held.key)?;
+    let described = (tenant.descriptions())
+        .of_item(
+            client,
+            tenant.organization,
+            (&item.item, item.scored_version),
+        )
+        .await?;
+    let ranges = ranges_of(&described, &held.outcomes);
+    if given.is_in(&ranges) {
+        return Ok(Scoring::AsGiven);
+    }
+    let delivery = client.get_delivery(&result.delivery).await?;
+    if version_of_scores(item, &delivery.replacements) != item.scored_version {
+        return Ok(Scoring::Before);
+    }
+    Ok(Scoring::Since(RescoredResponse::new(held, item, ranges)))
+}
+
+/// Has the kernel hold `scores`, those that `given` gives the settling response
+/// `held` of `tenant`, which `client` is of, where the version that scores it
+/// gives the ranges that they were given in, on its result as it was read, so
+/// that no rescoring comes between. Returns how the version stands to them,
+/// with the result as the kernel then holds it, `None` where the attempt is
+/// erased there since.
+async fn scored(
+    (tenant, client): (&Tenant, &Client),
+    (held, given): (&HeldResponse, &Given),
+    scores: &OutcomeValues,
+) -> Result<(Scoring, Option<AttemptResult<Vec<ScoredItem>>>), TenantError> {
+    let why = given.corrections.last().map(|given| given.reason.as_str());
+    let mut tries = 0;
+    loop {
+        let read = client.get_tagged_result_scores(&held.attempt).await;
+        let Some(Tagged { value: result, tag }) = if_held(read)? else {
+            return Ok((Scoring::AsGiven, None));
+        };
+        let scoring = scoring((tenant, client), (held, given), &result).await?;
+        if !matches!(scoring, Scoring::AsGiven) {
+            return Ok((scoring, Some(result)));
+        }
+        tries += 1;
+        match supply(client, (held, &result, &tag), scores, why).await {
+            Ok(supplied) => return Ok((scoring, Some(supplied.unwrap_or(result)))),
+            Err(error)
+                if tries < TRIES && error.is_refused_with(&ProblemCode::PreconditionFailed) => {}
+            Err(error) => return Err(error.into()),
+        }
+    }
+}
+
 /// Has the kernel hold the scores of `response`, of `tenant`, when it is
 /// settling, and settles it, in the name of who gave the last mark or
-/// correction. Where the kernel refuses them, nothing that the response was
-/// given counts any more, and it awaits a first mark; but where it refuses a
-/// correction and holds the score before, the correction alone counts no more,
-/// unless a rescoring goes on, which may yet widen the range: it is sent again.
+/// correction. Where the version that scores it gives other ranges than these
+/// were given in, they wait: for a rescoring that goes on, or, once that has
+/// scored it, as [`super::update_rescored`] says.
 ///
 /// # Errors
 ///
@@ -286,17 +336,8 @@ pub async fn send(tenant: &Tenant, response: &ResponseToMarkId) -> Result<(), Te
     let given = Given::load(&mut transaction, held.id).await?;
     let client = tenant.client_in(&mut transaction).await?;
     transaction.commit().await?;
-    let was_held_back = examination.held_back;
     let scores = given.scores(examination.settings.marking);
-    let mark = given.marks.last().expect("a settling response is marked");
-    let why = given.corrections.last().map(|given| given.reason.as_str());
-    let (result, refusal) = supply(client, &held, &scores, why).await?;
-    let awaits = match (&refusal, &result) {
-        (Some(_), Some(result)) => {
-            super::awaits(super::item_of(result, &held.key)?, &held.outcomes)
-        }
-        _ => false,
-    };
+    let (scoring, result) = scored((tenant, client), (&held, &given), &scores).await?;
     let mut transaction = tenant.begin().await?;
     let Some(examination) = examinations::lock_shared(&mut transaction, held.examination).await?
     else {
@@ -306,46 +347,35 @@ pub async fn send(tenant: &Tenant, response: &ResponseToMarkId) -> Result<(), Te
     if super::lock(&mut transaction, held.id).await?.as_ref() != Some(&held) {
         return Ok(());
     }
-    let is_rescored = [was_held_back, examination.held_back].contains(&Some(HeldBack::Rescoring));
-    let mut state = ResponseState::Settled;
-    let mut event = None;
-    match (given.corrections.last(), refusal) {
-        (None, None) => {
-            let settled = held.event(EventType::ResponseSettled, state);
-            event = Some((Actor::from_staff(mark.marked_by), settled));
-        }
-        (Some(correction), None) => {
-            let corrected = held.event(EventType::ScoreCorrected, state);
-            event = Some((Actor::from_staff(correction.corrected_by), corrected));
-        }
-        (Some(_), Some(_)) if !awaits && is_rescored => state = ResponseState::Settling,
-        (Some(correction), Some(refusal)) if !awaits => {
-            // It never gave the score, and no version has it do so.
-            let refusal = Refusal {
-                version: None,
-                ..refusal
-            };
-            corrections::update_refusal(&mut transaction, &[correction.id], &refusal).await?;
-        }
-        (_, Some(refusal)) => {
-            given.update_refusal(&mut transaction, &refusal).await?;
-            if awaits {
-                super::update_let_go(&mut transaction, &[held.id]).await?;
+    let (actor, events) = match scoring {
+        Scoring::AsGiven => {
+            let state = ResponseState::Settled;
+            super::update_state(&mut transaction, held.id, state).await?;
+            if let Some(correction) = given.corrections.last() {
+                let corrected = held.event(EventType::ScoreCorrected, state);
+                (Actor::from_staff(correction.corrected_by), vec![corrected])
+            } else {
+                let mark = given.marks.last().expect("a settling response is marked");
+                let settled = held.event(EventType::ResponseSettled, state);
+                (Actor::from_staff(mark.marked_by), vec![settled])
             }
-            state = ResponseState::AwaitingFirst;
-            let reopened = held.event(EventType::ResponseReopened, state);
-            event = Some((Actor::AssessmentPlatform, reopened));
         }
-    }
-    super::update_state(&mut transaction, held.id, state).await?;
+        // The follower has them sent once the rescoring has scored it.
+        Scoring::Before => {
+            super::update_state(&mut transaction, held.id, ResponseState::Settling).await?;
+            (Actor::AssessmentPlatform, Vec::new())
+        }
+        Scoring::Since(rescored) => {
+            let made = super::update_rescored(&mut transaction, &[&rescored]).await?;
+            (Actor::AssessmentPlatform, made.events)
+        }
+    };
     let read = result.as_ref().map(ReadOutcomes::from);
     entries::update_outcomes(&mut transaction, read.as_ref().as_slice()).await?;
     if !examination.settings.cohort_scores.is_empty() {
         standing_scale::make_due_of(&mut transaction, &[(held.examination, held.entry)]).await?;
     }
-    if let Some((actor, event)) = event {
-        records::write(&mut transaction, tenant.organization, actor, &[], &[event]).await?;
-    }
+    records::write(&mut transaction, tenant.organization, actor, &[], &events).await?;
     // Of scores that it held already, the kernel makes no revision that the
     // follower would hear of.
     results::propagate(&mut transaction, &[(held.examination, held.entry)]).await?;
@@ -354,25 +384,23 @@ pub async fn send(tenant: &Tenant, response: &ResponseToMarkId) -> Result<(), Te
 }
 
 /// Has the kernel take each of `scores`, those of `response`, which is
-/// settling, that its result does not hold, with the response's identifier as
-/// their scorer identifier, and `why` they were corrected, where they were, by
-/// which its revisions tell a correction from a mark. Returns the result as the
-/// kernel then holds it, `None` of an attempt erased there since, and why it
-/// refuses the scores, if it does.
+/// settling, that `result`, its attempt's, which has the tag `tag`, does not
+/// hold, with the response's identifier as their scorer identifier, and `why`
+/// they were corrected, where they were, by which its revisions tell a
+/// correction from a mark. Returns the result as the kernel then holds it,
+/// `None` where it holds them all already, or the attempt is erased there since.
 ///
 /// # Errors
 ///
-/// Returns the failure of a request to the kernel.
+/// Returns the failure of a request to the kernel, which refuses them where the
+/// result is revised since.
 async fn supply(
     client: &Client,
-    response: &HeldResponse,
+    (response, result, tag): (&HeldResponse, &AttemptResult<Vec<ScoredItem>>, &str),
     scores: &OutcomeValues,
     why: Option<&str>,
-) -> Result<(Option<AttemptResult<Vec<ScoredItem>>>, Option<Refusal>), RequestError> {
-    let Some(result) = if_held(client.get_result_scores(&response.attempt).await)? else {
-        return Ok((None, None));
-    };
-    let item = super::item_of(&result, &response.key)?;
+) -> Result<Option<AttemptResult<Vec<ScoredItem>>>, RequestError> {
+    let item = super::item_of(result, &response.key)?;
     let is_held = |outcome: &str, score: &QtiValue| {
         (item.outcomes.iter())
             .find(|(identifier, _)| identifier.as_str() == outcome)
@@ -395,27 +423,15 @@ async fn supply(
     // answers as it did before a rescoring let the score go.
     let identifier = response.id.to_string();
     let cause = format!("{identifier} {:?}", response.scores_due_at);
-    let (attempt, by) = (&response.attempt, (identifier.as_str(), why));
-    match supply_scores(client, attempt, cause.as_bytes(), by, &missing, None).await {
-        Err(RequestError::Problem(problem)) if problem.code == ProblemCode::InvalidRequest => {
-            let faults: Vec<String> = problem.errors.into_iter().map(|one| one.detail).collect();
-            let refusal = Refusal {
-                why: faults.join("; "),
-                version: Some(item.scored_version.into()),
-            };
-            // A rescoring may have let go what was held before.
-            let result = if_held(client.get_result_scores(attempt).await)?;
-            Ok((result, Some(refusal)))
-        }
-        // It takes none where it holds them all.
-        supplied => Ok((supplied?.or(Some(result)), None)),
-    }
+    let by = (identifier.as_str(), why);
+    let (attempt, cause) = (&response.attempt, cause.as_bytes());
+    supply_scores(client, attempt, cause, by, &missing, Some(tag)).await
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::id::StaffMemberId;
+    use crate::id::{MarkId, StaffMemberId};
     use crate::records::StaffActor;
 
     /// A mark of `number` for an outcome of base type `float`.
@@ -467,11 +483,12 @@ mod tests {
             response: ResponseToMarkId::generate(),
             marked_by: StaffActor::StaffMember(StaffMemberId::generate()),
             values: OutcomeValues::from([("SCORE".to_owned(), float(score))]),
+            ranges: OutcomeRanges::new(),
             comment: None,
             comment_shown: true,
             marked_at: OffsetDateTime::UNIX_EPOCH,
             replaced_at: None,
-            refusal: None,
+            other_ranges: None,
         };
         // The first is 0.1 added a hundred times.
         for (scores, behind) in [([9.999_999_999_999_98, 10.0], 2), ([9.999_999, 10.0], 1)] {

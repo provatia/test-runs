@@ -1,7 +1,7 @@
 //! Marks: a marker's value for each outcome of a response to mark, with an
-//! optional comment. One that its marker replaced counts no more, nor does one
-//! whose scores the kernel refused ([`settlements`]). The module owns the
-//! table `marks`.
+//! optional comment. One that its marker replaced counts no more, and one that
+//! was given in other ranges than the version gives which scores the response
+//! counts once a version gives them again. The module owns the table `marks`.
 
 pub(crate) mod endpoints;
 pub(crate) mod own;
@@ -17,9 +17,9 @@ use uuid::Uuid;
 
 use super::HeldNumber;
 use crate::id::{EntryId, ExaminationId, MarkId, OrganizationId, ResponseToMarkId};
-use crate::marking::outcome_values::OutcomeValues;
+use crate::marking::outcome_values::{OutcomeRanges, OutcomeValues};
 use crate::marking::settings::MarkingSettings;
-use crate::marking::settlements::{self, Refusal};
+use crate::marking::settlements;
 use crate::records::StaffActor;
 
 /// A mark.
@@ -37,6 +37,9 @@ pub struct Mark {
     /// A value for each outcome.
     #[sqlx(rename = "outcome_values", json)]
     pub values: OutcomeValues,
+    /// The range of each outcome in the version that it was given in.
+    #[sqlx(rename = "outcome_ranges", json)]
+    pub ranges: OutcomeRanges,
     /// What the marker noted, if anything.
     pub comment: Option<String>,
     /// Whether the marker was told that the candidate may read the comment.
@@ -45,16 +48,18 @@ pub struct Mark {
     pub marked_at: OffsetDateTime,
     /// When its marker gave another in its place, if they did.
     pub replaced_at: Option<OffsetDateTime>,
-    /// Why the kernel refused its scores, if it did.
-    pub refusal: Option<String>,
+    /// The ranges in the version that scores the response, while they are
+    /// others, so that it does not count.
+    #[sqlx(json(nullable))]
+    pub other_ranges: Option<OutcomeRanges>,
 }
 
 /// The columns of a [`Mark`], a row of `marks` named `mark`.
 macro_rules! mark_columns {
     () => {
         "mark.mark_id, mark.response_id, mark.marked_by AS actor, mark.marked_by_id AS actor_id,
-         mark.outcome_values, mark.comment, mark.comment_shown, mark.marked_at, mark.replaced_at,
-         mark.refusal"
+         mark.outcome_values, mark.outcome_ranges, mark.comment, mark.comment_shown,
+         mark.marked_at, mark.replaced_at, mark.other_ranges"
     };
 }
 
@@ -90,7 +95,7 @@ macro_rules! stands {
             " OR mark.adjudicated
               OR (SELECT true FROM corrections AS correction
                   WHERE correction.response_id = response.response_id
-                    AND correction.refusal IS NULL LIMIT 1) IS NOT NULL)"
+                    AND correction.other_ranges IS NULL LIMIT 1) IS NOT NULL)"
         )
     };
 }
@@ -133,19 +138,13 @@ pub async fn insert(
         .iter()
         .map(|(outcome, value)| (outcome, &value.0))
         .collect();
-    // What the kernel refused before stays refused under every version.
     sqlx::query(
-        "WITH marks_before AS (
-             UPDATE marks SET refused_version = NULL
-             WHERE response_id = $3 AND refused_version IS NOT NULL),
-         corrections_before AS (
-             UPDATE corrections SET refused_version = NULL
-             WHERE response_id = $3 AND refused_version IS NOT NULL)
-         INSERT INTO marks
+        "INSERT INTO marks
            (organization_id, mark_id, response_id, examination_id, marked_by, marked_by_id,
-            outcome_values, comment, comment_shown, marked_at, replaced_at, refusal)
+            outcome_values, outcome_ranges, comment, comment_shown, marked_at, replaced_at,
+            other_ranges)
          VALUES ($1, $2, $3, (SELECT examination_id FROM responses WHERE response_id = $3), $4, $5,
-                 $6, $7, $8, $9, $10, $11)",
+                 $6, $7, $8, $9, $10, $11, $12)",
     )
     .bind(organization)
     .bind(mark.id)
@@ -153,11 +152,12 @@ pub async fn insert(
     .bind(mark.marked_by.kind())
     .bind(mark.marked_by.uuid())
     .bind(Json(values))
+    .bind(Json(&mark.ranges))
     .bind(&mark.comment)
     .bind(mark.comment_shown)
     .bind(mark.marked_at)
     .bind(mark.replaced_at)
-    .bind(&mark.refusal)
+    .bind(mark.other_ranges.as_ref().map(Json))
     .execute(transaction)
     .await?;
     Ok(())
@@ -295,18 +295,25 @@ pub(crate) async fn load_stands_at_once(
     .await
 }
 
-/// Has `mark` count no more, since its marker gave another in its place at
-/// `replaced_at`.
+/// Has `mark`, which is not stored yet, take the place of the one that its
+/// marker gave the response in the same ranges before, if they did, which
+/// counts no more.
 pub(crate) async fn update_replaced(
     transaction: &mut PgConnection,
-    mark: MarkId,
-    replaced_at: OffsetDateTime,
+    mark: &Mark,
 ) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE marks SET replaced_at = $2 WHERE mark_id = $1")
-        .bind(mark)
-        .bind(replaced_at)
-        .execute(transaction)
-        .await?;
+    sqlx::query(
+        "UPDATE marks SET replaced_at = $5
+         WHERE response_id = $1 AND marked_by = $2 AND marked_by_id = $3
+           AND outcome_ranges = $4 AND replaced_at IS NULL",
+    )
+    .bind(mark.response)
+    .bind(mark.marked_by.kind())
+    .bind(mark.marked_by.uuid())
+    .bind(Json(&mark.ranges))
+    .bind(mark.marked_at)
+    .execute(transaction)
+    .await?;
     Ok(())
 }
 
@@ -323,20 +330,39 @@ pub(crate) async fn update_adjudicated(
     Ok(())
 }
 
-/// Has each of `marks` count no more, whose scores the kernel refused as
-/// `refusal` says.
-pub(crate) async fn update_refusal(
+/// Has each mark of `responses`, but those that another took the place of,
+/// count where it was given in the ranges that stand in the same place of
+/// `ranges`, those of the version that scores the response. Returns the
+/// responses of which a mark is changed.
+pub(super) async fn update_ranges(
     transaction: &mut PgConnection,
-    marks: &[MarkId],
-    refusal: &Refusal,
-) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE marks SET refusal = $2, refused_version = $3 WHERE mark_id = ANY($1)")
-        .bind(marks)
-        .bind(&refusal.why)
-        .bind(refusal.version)
-        .execute(transaction)
-        .await?;
-    Ok(())
+    responses: &[ResponseToMarkId],
+    ranges: &[Json<&OutcomeRanges>],
+) -> Result<Vec<ResponseToMarkId>, sqlx::Error> {
+    let mut changed = Vec::new();
+    // Those that cease to count first, since a marker may have given both, and
+    // has one that counts.
+    for statement in [
+        "UPDATE marks SET other_ranges = version.ranges
+         FROM unnest($1::uuid[], $2::jsonb[]) AS version (response_id, ranges)
+         WHERE marks.response_id = version.response_id AND marks.replaced_at IS NULL
+           AND marks.outcome_ranges <> version.ranges
+           AND marks.other_ranges IS DISTINCT FROM version.ranges
+         RETURNING marks.response_id",
+        "UPDATE marks SET other_ranges = NULL
+         FROM unnest($1::uuid[], $2::jsonb[]) AS version (response_id, ranges)
+         WHERE marks.response_id = version.response_id AND marks.replaced_at IS NULL
+           AND marks.outcome_ranges = version.ranges AND marks.other_ranges IS NOT NULL
+         RETURNING marks.response_id",
+    ] {
+        let updated: Vec<ResponseToMarkId> = sqlx::query_scalar(statement)
+            .bind(responses)
+            .bind(ranges)
+            .fetch_all(&mut *transaction)
+            .await?;
+        changed.extend(updated);
+    }
+    Ok(changed)
 }
 
 /// The comments that the candidate of a settled response reads beside their
@@ -373,7 +399,7 @@ pub(crate) async fn list_shown(
         "SELECT response.response_id, response.attempt_id, response.item_number,
                 EXISTS (SELECT FROM corrections AS correction
                         WHERE correction.response_id = response.response_id
-                          AND correction.refusal IS NULL) AS corrected
+                          AND correction.other_ranges IS NULL) AS corrected
          FROM responses AS response
          WHERE response.entry_id = $1 AND response.state = 'settled'
          ORDER BY response.attempt_id, response.place",

@@ -4,13 +4,14 @@
  */
 import type { QtiValue } from "@provatia/kernel-client";
 import { expect, onTestFinished, test, vi } from "vitest";
-import { userEvent } from "vitest/browser";
 
 import { RetrieveFileEvent } from "../../src/index.ts";
 import { ENGLISH_RECORDING } from "../../src/locales/recording-english.ts";
-import { accessibleNodes } from "../accessibility-tree.ts";
 import {
+  buttons,
+  focused,
   placeRecording,
+  press,
   recordASecond,
   said,
   waitToSay,
@@ -18,28 +19,6 @@ import {
 
 const BEGIN_EARLY = ' data-begin-early="true"';
 const PLAYBACK = ' data-playback="true"';
-
-/** The names of the buttons that assistive technology is offered. */
-async function buttons(): Promise<string[]> {
-  return (await accessibleNodes())
-    .filter(({ role }) => role === "button")
-    .map(({ name }) => name);
-}
-
-/** What has the focus within `component`. */
-function focused(component: Element): string | undefined {
-  return component.shadowRoot?.activeElement?.textContent.trim();
-}
-
-/** Presses, by the keyboard alone, the button `name` of `component`. */
-async function press(component: Element, name: string): Promise<void> {
-  await expect.poll(buttons).toContain(name);
-  for (let tabs = 0; tabs < 5 && focused(component) !== name; tabs += 1) {
-    await userEvent.tab();
-  }
-  expect(focused(component)).toBe(name);
-  await userEvent.keyboard("{Enter}");
-}
 
 /** The file that the response `value` holds. */
 function fileOf(value: QtiValue | undefined): { mime: string; data: string } {
@@ -56,17 +35,19 @@ test("the candidate ends a preparation of 420 seconds by the keyboard, and the i
   });
   const heard = await waitToSay(
     component,
-    "Prepare your answer. Recording starts in 420 seconds.",
+    ENGLISH_RECORDING.preparing(420, 45),
   );
   await press(component, ENGLISH_RECORDING.begin);
   const recording = "Recording. Speak now, for up to 45 seconds.";
   await waitToSay(component, recording, heard);
   expect(heard.slice(-2)).toEqual([
-    "Prepare your answer. Recording starts in 420 seconds.",
+    ENGLISH_RECORDING.preparing(420, 45),
     recording,
   ]);
   await expect.poll(() => focused(component)).toBe(recording);
-  expect(reported.map(({ state }) => state)).toEqual(["recording"]);
+  await expect
+    .poll(() => reported.map(({ state }) => state))
+    .toEqual(["recording"]);
   expect(await buttons()).toEqual([]);
   item.remove();
 });
@@ -175,9 +156,9 @@ test("a recording that is played falls silent as the test is paused, and plays a
     response: 4,
     attributes: PLAYBACK,
   });
+  await waitToSay(component, ENGLISH_RECORDING.recorded);
   const play = vi.spyOn(HTMLMediaElement.prototype, "play");
   onTestFinished(() => play.mockRestore());
-  await waitToSay(component, ENGLISH_RECORDING.recorded);
   await press(component, ENGLISH_RECORDING.play);
   await expect.poll(buttons).toEqual([ENGLISH_RECORDING.stopPlaying]);
   const audio = play.mock.contexts[0] as HTMLAudioElement;

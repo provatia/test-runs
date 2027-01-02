@@ -110,7 +110,7 @@ export const INDONESIAN: Strings = {
     heard: "Ya, terdengar",
     notHeard: "Tidak",
     speak: (seconds) =>
-      `Sekarang rekam suara Anda paling lama ${String(seconds)} detik, lalu dengarkan. Rekaman ini tetap di perangkat ini, dan dihapus saat Anda meninggalkan halaman ini.`,
+      `Sekarang rekam suara Anda setelah nada pendek, paling lama ${String(seconds)} detik, lalu dengarkan. Rekaman ini tetap di perangkat ini, dan dihapus saat Anda meninggalkan halaman ini.`,
     record: "Rekam",
     stop: "Berhenti",
     asking: "Izinkan mikrofon saat browser meminta.",
@@ -166,7 +166,7 @@ export const INDONESIAN: Strings = {
     kept: "Anda mempertahankan hasil ini.",
     cancelled: "Anda membatalkan hasil ini. Hasil ini tidak akan dirilis.",
     reopened:
-      "Anda membatalkan hasil ini. Setelah itu skor ujian ini dihitung ulang, dan skor Anda berubah. Hasil ini tetap batal, kecuali Anda mempertahankannya, sekarang atau nanti dengan kode yang sama.",
+      "Anda membatalkan hasil ini. Setelah itu skor ujian ini dihitung ulang, dan skor Anda berubah. Hasil ini tetap batal, kecuali Anda mempertahankannya, sekarang atau dengan kode yang sama sampai skor Anda berubah lagi.",
     tooLate:
       "Hasil ini tidak dibatalkan: ujiannya sudah ditutup, dan hasilnya dipertahankan.",
     changed:
@@ -210,11 +210,15 @@ export const INDONESIAN: Strings = {
       } Kode yang sama menampilkan peringkat akhirnya nanti.`,
     rankChanged: (time) =>
       `Posisi Anda di antara yang diperingkat berubah pada ${time}.`,
+    standingChanged: (time) =>
+      `Peringkat Anda, atau apakah Anda masuk dalam batasnya, berubah pada ${time}.`,
     rankToCome: "Peringkat Anda menyusul. Kode yang sama menampilkannya nanti.",
     withinCut: "Anda masuk dalam batas peringkat",
     outsideCut: "Anda di luar batas peringkat",
     cutRule: (organization) =>
       `${organization} menerapkan aturan ini pada peringkat ujian ini.`,
+    cutUnmet:
+      "Yang dihitung hanya peserta yang juga memenuhi syaratnya selain peringkat, misalnya skor minimum untuk lulus. Anda tidak memenuhinya.",
     review: "Lihat jawaban saya",
     reviewWithSolutions: "Lihat jawaban dan pembahasan",
     attemptsLeft: (left) =>

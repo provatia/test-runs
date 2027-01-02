@@ -97,6 +97,15 @@ const UNDER_WAY = {
 /** What the row of a question says whose right answer alone is another. */
 const KEY_CHANGED = "Changed: the right answer.";
 
+/** The marks of an essay out of 10 points, which a version halves. */
+const HALVED = {
+  item: "Essay",
+  outcome: "SCORE",
+  responses: 12,
+  given: { minimum: 0, maximum: 10 },
+  gives: { minimum: 0, maximum: 5 },
+};
+
 /**
  * The page of rescoring where `corrected` was corrected, for a staff member
  * whose scopes are `scopes`, and what it asks of the API to change.
@@ -384,7 +393,7 @@ test("a question on a later page of the list is found there, and marks given sin
     return path.endsWith("/corrected-content")
       ? { data: [isRead ? TEST : QUESTION], next_cursor: "second" }
       : path.endsWith("?cursor=second")
-        ? { data: [{ ...QUESTION, marks_out_of_range: 2 }] }
+        ? { data: [{ ...QUESTION, marks_in_other_ranges: [HALVED] }] }
         : CLOSED;
   });
   const { host } = showScreen(<Rescoring id="exm_1" scopes={ADMINISTRATOR} />);
@@ -444,13 +453,22 @@ test("a rescoring refused for a released result that lacks a score leads to it b
 });
 
 /** platform/rescoring#Maximum mistyped */
-test("a version that does not allow marks given says how many answers have one", async () => {
+test("a version worth other points says how many answers were marked out of how many, and that they would be marked again", async () => {
+  const style = { ...HALVED, outcome: "STYLE", responses: 1 };
   const { notes } = await shown([
-    { ...TEST, items: [HELD], marks_out_of_range: 2 },
-    { ...QUESTION, marks_out_of_range: 0 },
+    { ...TEST, items: [HELD], marks_in_other_ranges: [HALVED] },
+    { ...QUESTION, id: "itm_2", marks_in_other_ranges: [HALVED, style] },
+    { ...QUESTION, marks_in_other_ranges: [] },
   ]);
+  const twelve =
+    "12 answers were marked out of 10 points, and this version is marked out of 5 points. They would have to be marked again.";
   expect(notes.map((said) => said.slice(1))).toEqual([
-    [WORDS.correctedWithIt(1), WORDS.marksOutOfRange(2)],
+    [WORDS.correctedWithIt(1), `Essay: ${twelve}`],
+    [
+      KEY_CHANGED,
+      `SCORE: ${twelve}`,
+      "STYLE: 1 answer was marked out of 10 points, and this version is marked out of 5 points. It would have to be marked again.",
+    ],
     [KEY_CHANGED],
   ]);
 });

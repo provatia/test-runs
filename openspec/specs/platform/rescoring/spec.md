@@ -50,7 +50,7 @@ A request with `results:write` SHALL rescore a published or closed examination, 
 - **THEN** the audit trail holds the record of the earlier rescoring alone
 
 ### Requirement: Final result that a rescoring opens again
-A result that was final SHALL be so no more where the processing of the version that a rescoring puts in place stops, until a later rescoring scores it, and where that version does not allow the points of a mark, until the response is marked again or a later version allows them (`specs/platform/marking` "Scores that a rescoring lets go").
+A result that was final SHALL be so no more where the processing of the version that a rescoring puts in place stops, until a later rescoring scores it, and where that version gives an outcome another range than its mark was given in, until the response is marked again or a later version gives that range (`specs/platform/marking` "Marks in another range").
 
 #### Scenario: Final result that awaits its score again
 - **WHEN** an administrator rescores a closed examination that ranks its entries with a version of `q7` whose response processing stops at the kernel's bound on its work (`specs/kernel/results` "Processing that stopped"), and then with one whose processing ends
@@ -58,7 +58,7 @@ A result that was final SHALL be so no more where the processing of the version 
 
 #### Scenario: Essay worth fewer points
 - **WHEN** the test of a closed examination counts a question of 2 points, one of 5 twice, and an essay of 10 points, one candidate has 22 of 22 with the mark 10, another 18 of 22 with the mark 8, both released and ranked, and an administrator rescores the examination with a version of the test whose essay is worth 8
-- **THEN** the second is ranked first with 18 of 20, and the first has no rank and awaits a mark, their total without a value for staff and for the candidate, until the essay is marked 8 and they are first with 20 of 20
+- **THEN** neither has a rank, and both await a mark, their totals without a value for staff and for the candidates, until the essays are marked 8 and 4 and the first is first with 20 of 20 and the second has 14 of 20
 
 ### Requirement: Annulling a question
 A request with `results:write` SHALL annul a question of a published or closed examination, through the kernel (`specs/kernel/results` "Annulling an item"), with a reason of 1 to 500 characters, so that everyone who was given it has its points. The audit trail SHALL name who annulled which question, and the result of each attempt that has its points SHALL give who annulled it, when, and why, also once a later rescoring took its place.
@@ -210,7 +210,7 @@ A request with `results:read` SHALL list each result whose score, or by which th
 
 #### Scenario: Candidates gone since
 - **WHEN** Budi's candidate record is erased, and Citra's entry is withdrawn
-- **THEN** the list holds Dedi alone, and no row of the assessment platform tells what the scores or the ranks of the other two were
+- **THEN** the list holds Dedi alone, and nothing kept of the comparison tells what the scores or the ranks of the other two were
 
 ### Requirement: Results that a rescoring has pass or not
 Ahead of all others, the list of "What a rescoring changed" SHALL have the results that passed the test before the rescoring, as its outcome `PASS` has it, and do not any more, and then those that pass and did not, both in the order stated there. The examination SHALL give how many there are of each, as the comparison counted them.
@@ -351,12 +351,20 @@ What was corrected since an examination SHALL hold before its versions each item
 - **WHEN** the question is corrected, and session C is published with the corrected version
 - **THEN** the list of session C does not hold the annulment in session A
 
-### Requirement: Marks that a corrected version does not allow
-Each version that "What was corrected since an examination" lists, and that a rescoring could take, SHALL say how many responses have a score, by their marks or a correction, outside the range it gives their outcome (`specs/platform/marking` "Range of a score"). The staff interface SHALL show that number before the rescoring is asked for.
+### Requirement: Marks that a corrected version has given again
+Each version that "What was corrected since an examination" lists, and that a rescoring could take, SHALL say of how many responses a mark that counts was given in another range than it gives the outcome (`specs/platform/marking` "Marks in another range"), with the question, the outcome, and both ranges. The staff interface SHALL say so before the rescoring is asked for.
 
 #### Scenario: Maximum mistyped
-- **WHEN** the version of the test corrected since holds an essay whose maximum of 50 was lowered to 5 by mistake, and of four responses two are marked above 5, one 5, and one above 5 with a correction to 4
-- **THEN** the test is listed with 2 such responses, and the staff interface says so beside the button that rescores with it
+- **WHEN** the version of the test corrected since holds an essay whose maximum of 50 was lowered to 5 by mistake, and four responses are marked, one of them 5
+- **THEN** the test is listed with 4 responses marked from 0 to 50 where it gives 0 to 5, and the staff interface says beside the button that rescores with it that 4 answers were marked out of 50 points, that this version gives 5, and that they would have to be marked again
+
+#### Scenario: Maximum raised
+- **WHEN** the version corrected since gives 55 where four responses are marked out of 50
+- **THEN** it is listed with 4 responses marked from 0 to 50 where it gives 0 to 55
+
+#### Scenario: Text corrected
+- **WHEN** the version corrected since differs in the text of its essay and gives the same points
+- **THEN** it is listed with no such response, and the staff interface says nothing of marks
 
 ### Requirement: Scores a rescoring left
 Where a rescoring leaves an item out of a result (`specs/kernel/results` "Items a rescoring leaves out"), the result of the attempt SHALL name with the item the version it was not scored with and the reason, `tried_more_than_once`, `shown_otherwise`, or `answer_unreadable`, until a later rescoring scores the item.

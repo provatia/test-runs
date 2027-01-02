@@ -287,37 +287,60 @@ fn decode_states(
     item: &AssessmentItem,
     states: &BTreeMap<String, String>,
 ) -> Result<BTreeMap<Identifier, String>, ApiError> {
-    let bound = interaction_states::bound_responses(item);
     let mut decoded = BTreeMap::new();
     let mut errors = Vec::new();
     for (identifier, state) in states {
-        let field = provatia_api::json_pointer(&["states", identifier]);
-        let bound_to = identifier
-            .parse::<Identifier>()
-            .ok()
-            .and_then(|identifier| bound.get(&identifier).copied());
-        let Some(identifier) = bound_to else {
-            errors.push(Invalid::field(
-                field,
-                "no portable custom interaction of the item is bound to this response",
-            ));
-            continue;
-        };
-        if state.len() > MAX_STATE_BYTES {
-            errors.push(Invalid::field(
-                field,
-                format!(
-                    "holds {} bytes; a state holds at most {MAX_STATE_BYTES}",
-                    state.len()
-                ),
-            ));
-            continue;
+        match reporting(item, identifier, state) {
+            Ok(identifier) => {
+                decoded.insert(identifier, state.to_owned());
+            }
+            Err(reason) => {
+                let field = provatia_api::json_pointer(&["states", identifier]);
+                errors.push(Invalid::field(field, reason));
+            }
         }
-        decoded.insert(identifier.clone(), state.to_owned());
     }
     if errors.is_empty() {
         Ok(decoded)
     } else {
         Err(ApiError::invalid_request(errors))
     }
+}
+
+/// The identifier of the response, given as `identifier`, that the portable
+/// custom interaction of `item` is bound to which reports `state`; or why the
+/// kernel takes no such state.
+fn reporting(item: &AssessmentItem, identifier: &str, state: &str) -> Result<Identifier, String> {
+    let identifier = identifier
+        .parse::<Identifier>()
+        .ok()
+        .filter(|identifier| interaction_states::bound_responses(item).contains(identifier))
+        .ok_or("no portable custom interaction of the item is bound to this response")?;
+    if state.len() > MAX_STATE_BYTES {
+        return Err(format!(
+            "holds {} bytes; a state holds at most {MAX_STATE_BYTES}",
+            state.len()
+        ));
+    }
+    Ok(identifier)
+}
+
+/// Records `state`, which the portable custom interaction bound to `response`
+/// of the item of `item` of `attempt` reports with a file.
+///
+/// # Errors
+///
+/// Refuses a state where no portable custom interaction is bound to it
+/// (`invalid_request`).
+pub(super) fn report_state(
+    attempt: &mut AttemptSession<HeldKeys>,
+    item: &ItemKey,
+    response: &Identifier,
+    state: &str,
+) -> Result<(), ApiError> {
+    let (content, _) = attempt.item(item)?;
+    let response = reporting(content.item(), response.as_str(), state)
+        .map_err(|reason| ApiError::invalid_request(vec![Invalid::field("state", reason)]))?;
+    let states = BTreeMap::from([(response, state.to_owned())]);
+    attempt.report_states(item_index(attempt, item)?, states)
 }

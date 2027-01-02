@@ -308,7 +308,7 @@ test("Page Down goes on by no more than what can be read, where the bars take ha
 test("the text box of an essay is wholly in sight between the bars once Tab has reached it", async ({
   page,
 }) => {
-  await openHostPage(page, await startEssay());
+  await openHostPage(page, (await startEssay()).candidateSessionToken);
   await page.addStyleTag({ content: ROOM_AROUND });
   await untilBarsAreWatched(page);
   const box = page.locator("provatia-player textarea");
@@ -383,7 +383,7 @@ test("both notices of a pause in a test that closes for everyone are in sight on
 });
 
 /** player/shell#Large text on a phone */
-test("with text at 200%, the notices stand after the question once they would leave it less than half of the screen, and what the candidate reads does not move", async ({
+test("with text at 200%, the moves stand after the question once the bars would leave it less than half of the screen, the notices stay in sight, and what the candidate reads does not move", async ({
   page,
   context,
 }) => {
@@ -407,7 +407,8 @@ test("with text at 200%, the notices stand after the question once they would le
   const notice = page.locator("[data-notice]");
   await context.setOffline(true);
   await answerUnseen(choice);
-  await expect(notice).toBeVisible();
+  // As much of it as there is room for, from its first line on.
+  await expect(notice).toBeInViewport({ ratio: 0.5 });
   const above = await boxOf(page.locator("provatia-player .top"));
   const below = await boxOf(page.locator("provatia-player .bottom"));
   expect(above.top).toBe(0);
@@ -422,8 +423,108 @@ test("with text at 200%, the notices stand after the question once they would le
   await expect(page.locator('[part="next"]')).toBeInViewport({ ratio: 1 });
 });
 
+/** player/shell#Low window in the middle of a question */
+for (const [width, height] of [
+  [683, 330],
+  [320, 256],
+] as const) {
+  test(`on a screen ${width} pixels wide and ${height} high, each notice that comes in the middle of an essay is in sight, and covers neither what is written nor more than its share`, async ({
+    page,
+    context,
+    browserName,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const { attempt, candidateSessionToken } = await startEssay({
+      endsInSeconds: 312,
+    });
+    await openHostPage(page, candidateSessionToken);
+    const field = page.locator("provatia-extended-text-interaction textarea");
+    await field.waitFor();
+    await page.locator("[data-scrolls]").first().waitFor();
+    await page.addStyleTag({ content: ROOM_AROUND });
+    await field.evaluate((shown: HTMLTextAreaElement) => {
+      shown.style.height = "80px";
+    });
+    await field.focus();
+    await field.evaluate((shown) => {
+      shown.scrollIntoView({ block: "end", behavior: "instant" });
+    });
+    const moves = page.locator('[part="next"]');
+    await expect(moves).not.toBeInViewport();
+    /** Waits for the notice `name`, and looks at the room it takes. */
+    const expectInSight = async (name: string, share = 1 / 2, ratio = 1) => {
+      const notice = page.locator(`[data-notice^="${name}"]`);
+      await expect(notice).toBeInViewport({ ratio, timeout: 20_000 });
+      const { top } = await boxOf(notice);
+      expect(top).toBeGreaterThanOrEqual(Math.floor(height * (1 - share)));
+      await expect
+        .poll(async () => (await boxOf(field)).bottom)
+        .toBeLessThanOrEqual(top);
+      await expect(moves).not.toBeInViewport();
+    };
+    await expectInSight("time");
+    await context.setOffline(true);
+    await page.keyboard.type("Iron");
+    // On the lower of the two, the font of the system may leave the last line of
+    // this one and of the next no room.
+    await expectInSight("connection", 1 / 2, 0.8);
+    await context.setOffline(false);
+    await expect(page.locator('[data-notice="connection"]')).toHaveCount(0, {
+      timeout: 20_000,
+    });
+    await suspendAttempt(attempt);
+    await expectInSight("suspended", 2 / 3, 0.7);
+    await resumeAttempt(attempt);
+    await expect(page.locator('[data-notice="suspended"]')).toHaveCount(0);
+
+    // From the last control of the question on to the moves after it.
+    await field.focus();
+    // WebKit on macOS passes over buttons without the modifier.
+    const tab =
+      browserName === "webkit" && process.platform === "darwin"
+        ? "Alt+Tab"
+        : "Tab";
+    await expect(async () => {
+      await page.keyboard.press(tab);
+      await expect(moves).toBeFocused({ timeout: 100 });
+    }).toPass();
+    await expect(moves).toBeInViewport({ ratio: 1 });
+  });
+}
+
+/** player/shell#Moves reached with Tab in a low window */
+test("each move that takes the focus by a key is in sight in a low window with large text", async ({
+  page,
+  browserName,
+}) => {
+  await page.setViewportSize({ width: 320, height: 256 });
+  const { candidateSessionToken } = await startAttemptOf(PLANETS);
+  await openHostPage(page, candidateSessionToken);
+  await page.addStyleTag({ content: LARGE_TEXT });
+  await page.locator(".bottom[data-scrolls]").waitFor();
+  // WebKit on macOS passes over buttons without the modifier.
+  const modifier =
+    browserName === "webkit" && process.platform === "darwin" ? "Alt+" : "";
+  await page.locator('[part="item"] input').last().focus();
+  const controls = page.locator("provatia-player .bottom button:visible");
+  const count = await controls.count();
+  expect(count).toBeGreaterThan(1);
+  for (const key of ["Tab", "Shift+Tab"]) {
+    const reached = new Set<string>();
+    for (let press = 0; press < count; press += 1) {
+      await page.keyboard.press(`${modifier}${key}`);
+      const control = controls.and(page.locator(":focus"));
+      if ((await control.count()) === 1) {
+        reached.add(await control.innerText());
+        await expect(control).toBeInViewport({ ratio: 1 });
+      }
+    }
+    expect(reached.size).toBeGreaterThan(1);
+  }
+});
+
 /** player/shell#Room at its limit */
-test("the lower bar leaves its place once on a screen one pixel lower than twice the bars, and takes it again on one as high", async ({
+test("the moves leave their place once on a screen one pixel lower than twice the bars, and take it again on one as high", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 1600 });
@@ -434,11 +535,12 @@ test("the lower bar leaves its place once on a screen one pixel lower than twice
   const places = await page
     .locator("provatia-player .bottom")
     .evaluateHandle((bar) => {
-      const seen = [getComputedStyle(bar).position];
+      const place = () =>
+        bar.hasAttribute("data-scrolls") ? "scrolls" : "stays";
+      const seen = [place()];
       const look = () => {
-        const { position } = getComputedStyle(bar);
-        if (position !== seen.at(-1)) {
-          seen.push(position);
+        if (place() !== seen.at(-1)) {
+          seen.push(place());
         }
         requestAnimationFrame(look);
       };
@@ -446,9 +548,9 @@ test("the lower bar leaves its place once on a screen one pixel lower than twice
       return seen;
     });
   for (const [height, seen] of [
-    [2 * together, ["sticky"]],
-    [2 * together - 1, ["sticky", "static"]],
-    [2 * together, ["sticky", "static", "sticky"]],
+    [2 * together, ["stays"]],
+    [2 * together - 1, ["stays", "scrolls"]],
+    [2 * together, ["stays", "scrolls", "stays"]],
   ] as const) {
     await page.setViewportSize({ width: 320, height });
     await expect.poll(() => places.evaluate((now) => [...now])).toEqual(seen);
@@ -460,7 +562,7 @@ test("the lower bar leaves its place once on a screen one pixel lower than twice
 test("what is typed at the end of an essay longer than the screen stays in sight", async ({
   page,
 }) => {
-  await openHostPage(page, await startEssay());
+  await openHostPage(page, (await startEssay()).candidateSessionToken);
   const field = page.locator("provatia-extended-text-interaction textarea");
   await field.waitFor();
   // As high as the candidate may draw it by its handle.

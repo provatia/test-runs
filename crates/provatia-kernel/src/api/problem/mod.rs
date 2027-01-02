@@ -463,6 +463,10 @@ provatia_api::named_values! {
         AttemptSuspended = "attempt_suspended",
         /// The attempt is not suspended, so it cannot be resumed.
         AttemptNotSuspended = "attempt_not_suspended",
+        /// A suspension or a resumption of the attempt with a higher `order`
+        /// was taken before this one, which its client asked for earlier and
+        /// which therefore acts on nothing.
+        StaleOrder = "stale_order",
         /// The breaks of the attempt have taken the time its delivery allows
         /// them, so its candidate takes no further one.
         BreaksUsedUp = "breaks_used_up",
@@ -580,6 +584,7 @@ impl Code {
             | Code::AttemptNotInProgress
             | Code::AttemptSuspended
             | Code::AttemptNotSuspended
+            | Code::StaleOrder
             | Code::BreaksUsedUp
             | Code::TimedUnitEnded
             | Code::StaleRevision

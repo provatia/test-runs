@@ -59,7 +59,7 @@ Where the examination lets you in with your code alone, you go straight to step 
 
 1. Put on your headphones, or turn up your speakers. Press **Play the sound**.
 2. "Did you hear the sound?" Press **Yes, I heard it**, or **No**.
-3. Where the microphone is checked, press **Record**, speak, and press **Stop**. Allow the microphone when the browser asks. Your recording plays back, and stays on your device.
+3. Where the microphone is checked, press **Record**, speak after the short tone, and press **Stop**. Allow the microphone when the browser asks. Your recording plays back, and stays on your device.
 4. "Did you hear your voice?" Press **Yes, I heard it**, or **No**.
 
 When it works, **Start** appears. When it does not, the page says what to check, and to tell your invigilator. Press **Check again**, or **Go on without the check**.
@@ -83,8 +83,10 @@ flowchart TB
 | Mark a question to come back to | Press **Flag**. The flag stays on this device |
 | Hide the time | Press **Hide the time**. It shows itself again when a few minutes are left |
 | Highlight words | Select the words, and press **Highlight**. By the keyboard, press it first, and choose the words with the arrow keys and Enter. Press a highlight to add a **Note**, where notes are offered, or to **Take the highlight off**. Highlights and notes stay on this device |
+| Work by the keyboard alone | Move on with Tab, in Safari on a Mac with Option and Tab. Inside a list, a set of options, or a row of tools, move with the arrow keys. Press Enter to choose. To put a word into a gap without dragging it, press Enter on the word, and then on the gap |
 | Hear a recording that did not start by itself | Press **Play** beside it. The time of the question runs meanwhile |
-| Keep recordings from starting while your screen reader speaks | Before the examination, ask those who hold it to note that you use a screen reader. Each recording then waits until you press **Play**. Where the page offers **Start recordings myself**, turning it on does the same from the next question on |
+| Keep recordings from starting while your screen reader speaks | Before the examination, ask those who hold it to note that you use a screen reader. Each recording then waits until you press **Play**. Where the page offers **Start recordings myself**, turning it on does the same from the next question on. Before you speak, a short preparation then waits until you press **Start the preparation**, so that your screen reader can finish. What the page tells while a recording plays, such as the minutes left, your screen reader says after it |
+| Speak an answer | The page says how long you may prepare and then speak. Speak once you hear the short tone, and see "Recording. Speak now": your screen reader says nothing of that, so as not to speak into your answer. You answer once. Only where a pause or a lost microphone cut your answer short does **Answer again** let you give it from the start |
 | Speak an answer when the page says "Nothing is heard so far" | Speak up, or check that the microphone is connected and switched on. The recording goes on meanwhile |
 | Have an answer checked, where offered | Press **Check my answer** below the question, and read the explanation. "Tries left: …" says how often you may change your answer and check it again. An answer you do not check counts all the same |
 | Take a break, where you may | Press **Take a break**. The question closes, your time stands still, and the page shows the break time left. Press **Go on with the test** when you are back. Once your break time is used up, the time of the test runs again by itself. A break ends a recording under way |
@@ -123,13 +125,13 @@ Some examinations show your result as you end, and let you choose.
 
 You can choose until the examination closes, which the page tells. If you do not choose, the result is kept. If you closed the page first, enter the same code again. While the scores of the examination are computed again, the page says so, and offers the choice once yours is there. If your score changed after you read it, or was computed again as you chose, the page says that your choice was not saved, and shows the score to choose on.
 
-A cancelled result stays cancelled, with one exception: where the scores are computed again later and yours changes, the same code shows it and lets you keep it after all, at any time.
+A cancelled result stays cancelled, with one exception: where the scores are computed again later and yours changes, the same code shows it and lets you keep it after all, until your score changes again.
 
 ## Your result
 
 Enter the same code again once your result is released. Until then: "The results are not released yet. Enter the same code again later." Where results are not shown here, whoever gave you the code tells you yours.
 
-**Your result** shows your score as "… of …", and, where the examination shows it, "Rank … of …". Before its close this is the rank so far, which may take half a minute to appear. It stays the rank so far after the close until the results of the others are there too: the page says how many are still to come, and nothing yet of a cut. The final rank can still change when a score is corrected, or a candidate is taken out or put back. The page then says when your place changed. Where you may take it several times, the page says whether everyone's first or last attempt ranks them, and how many you have left. Where some answers wait for a marker, or a score is still to come, it says that this result may change. While the scores of the examination are computed again, it says so, and the same code shows yours later. Where the examination shows it, **The marker's comment** says why a marker gave the score; where two markers gave it together, you read both. With attempts left, the page with **Start** shows the results before it, with your answers and reports.
+**Your result** shows your score as "… of …", and, where the examination shows it, "Rank … of …". Before its close this is the rank so far, which may take half a minute to appear. It stays the rank so far after the close until the results of the others are there too: the page says how many are still to come, and nothing yet of a cut. The final rank can still change when a score is corrected, or a candidate is taken out or put back. The page then says when your place, or whether you are within the cut, changed. Where you may take it several times, the page says whether everyone's first or last attempt ranks them, and how many you have left. Where some answers wait for a marker, or a score is still to come, it says that this result may change. While the scores of the examination are computed again, it says so, and the same code shows yours later. Where the examination shows it, **The marker's comment** says why a marker gave the score; where two markers gave it together, you read both. With attempts left, the page with **Start** shows the results before it, with your answers and reports.
 
 | It says | It means |
 |---|---|
@@ -138,19 +140,19 @@ Enter the same code again once your result is released. Until then: "The results
 | "among 25 candidates" behind a score, as in "612.4 among 25 candidates" | How far above or below these candidates you are: in a tryout, 500 is the middle. It rests on who took part, so it does not compare with that of another examination, and among a few it says little: one right answer more can move it far |
 | "No score" | None could be computed from your answers. Ask whoever gave you the code what happens now |
 | "Passed", with Yes or No | Whether you have what it takes to pass, over the whole and in each section that asks for a score of its own |
-| "You are within the cut", or "outside" | Whether your rank is among those that the rule beside it takes |
+| "You are within the cut", or "outside" | Whether your rank is among those that the rule beside it takes. Some count only those who passed: where you did not, the page says so |
 | "Score: … of …", above an answer of yours | Your points for this question, and the most it gives. A score of the whole examination out of 100 is your share of all points: 26 of 35 points are 74.29. Some tests count a question more than another, or compute their score in another way; ask whoever gave you the code |
-| "This question was annulled: everyone has its points.", above an answer of yours | The question had a fault. You have all its points, whatever you answered, and no answer to it is shown as correct |
+| "This question was annulled: everyone has its points.", above an answer of yours | The question had a fault. You have all its points, whatever you answered, and no answer to it is shown as correct. So has everyone else: a rank or a score that compares you with others can fall by it, also where you had it right |
 
 Another test of the same kind would have given you a little more or less. For someone in the middle, what they can do typically lies this far from their score:
 
 | Questions | A score of 1 point for each question | A score whose middle is 500 |
 |---|---|---|
-| 20 | 2 points | 37 points |
-| 40 | 3 points | 27 points |
-| 60 | 4 points | 22 points |
+| 20 | 2 points | 40 to 65 points |
+| 40 | 3 points | 30 to 50 points |
+| 60 | 4 points | 25 to 45 points |
 
-For one in three it lies further, and on the second scale also for a score far from 500. Where each question gives 5 points, the first figure is 5 times as large. So a difference no larger than this between two candidates may be chance.
+For one in three it lies further, and on the second scale also for a score far from 500. Questions that many guess right, or that tell little between who can and who cannot, make it the larger figure. Where each question gives 5 points, the first figure is 5 times as large. Chance moves both of two candidates, so that two who can do the same may lie up to three times this far apart.
 
 | To | Press |
 |---|---|
@@ -167,7 +169,7 @@ Where the examination issues score reports, yours is issued once your result is 
 For anyone shown a score report, such as a school or an employer.
 
 1. Scan the report's QR code, or open the address printed beside it as "Report page". Or open the page **Check a score report** of the organisation that issued it, and type the **Report number**: 16 letters and digits. Press **Check**.
-2. "This report is issued, and shows the following." Compare the name, the scores, and the number with the paper: a paper with the number of another report shows other values than the page.
+2. "This report is issued, and shows the following." Compare the name, the scores, and the number with the paper: a paper with the number of another report shows other values than the page. Two people can have one name: the page does not confirm the "Reference" on the paper, so ask for a proof of identity. A change of the score can take a minute to show here.
 
 "This report was withdrawn on …" means it no longer holds. Where the page says that a newer one has taken its place, ask for its number. "No report has this number." means one of two things. Either the number is mistyped, so compare it with the paper, or the organisation no longer keeps the examination or the candidate's record, and the report may be genuine all the same. Ask the organisation that the paper names as "Issued by".
 

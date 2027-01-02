@@ -469,7 +469,12 @@ async fn an_observation_shows_what_the_kernel_held_2_seconds_before_at_most() {
         .expect("an open attempt");
     published
         .kernel
-        .suspend_attempt(&AttemptId::from(attempt.to_owned()), None, "suspend-1")
+        .suspend_attempt(
+            &AttemptId::from(attempt.to_owned()),
+            None,
+            None,
+            "suspend-1",
+        )
         .await
         .expect("the attempt is suspended");
     let suspended = Instant::now();

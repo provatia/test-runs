@@ -755,12 +755,13 @@ test("an author reads which examinations hold an earlier version, and that an ad
 
 /**
  * The page of the question at version 3 that the examination `given` holds,
- * whose annulment reaches `reached`, once its button is pressed; with the
- * requests that rescore, each answered with `answer`.
+ * whose annulment reaches `reached`, or what that answers each time, once its
+ * button is pressed; with the requests that rescore, each answered with
+ * `answer`.
  */
 async function askToAnnul(
   given: ReturnType<typeof examinationOf>,
-  reached: object,
+  reached: object | (() => object),
   answer: () => Response = () => Response.json({}, { status: 202 }),
 ) {
   const sent: unknown[] = [];
@@ -772,7 +773,7 @@ async function askToAnnul(
     undefined,
     (path, body) => {
       if (path === `/v1/examinations/${given.id}/annulments/itm_2`) {
-        return reached;
+        return typeof reached === "function" ? reached() : reached;
       }
       if (path === `/v1/examinations/${given.id}/rescoring`) {
         sent.push(JSON.parse(body ?? ""));
@@ -899,12 +900,33 @@ test("points given in an adaptive test say beforehand that a score of its engine
       still_writing: 0,
       maximum: 5,
       leaves_engine_score: true,
+      compares_candidates: false,
     },
   );
   await expect
     .element(dialog)
     .toHaveAccessibleDescription(
       `${annulment.reaches} ${annulment.released} ${annulment.leavesEngineScore}`,
+    );
+});
+
+/** platform/staff-interface/questions#Points given where candidates are compared */
+test("points given where candidates are compared say beforehand who can fall", async () => {
+  const { annulment } = ITEM_BANK.used;
+  const { dialog } = await askToAnnul(
+    examinationOf("exm_1", "Planets, June", [2, 640, 0]),
+    {
+      candidates: 640,
+      still_writing: 0,
+      maximum: 5,
+      leaves_engine_score: false,
+      compares_candidates: true,
+    },
+  );
+  await expect
+    .element(dialog)
+    .toHaveAccessibleDescription(
+      `${annulment.reaches} ${annulment.comparesCandidates}`,
     );
 });
 
@@ -916,6 +938,7 @@ test("points that a colleague gave first are said to be given, and the page show
     still_writing: 0,
     maximum: 5,
     leaves_engine_score: false,
+    compares_candidates: false,
   };
   const given = examinationOf("exm_1", "Planets, June", [2, 640, 640]);
   const { host, dialog } = await askToAnnul(given, reached, () => {
@@ -948,6 +971,7 @@ test("points of a question that a colleague rescored with since are given only o
     still_writing: 0,
     maximum: 5,
     leaves_engine_score: false,
+    compares_candidates: false,
   };
   const { host, dialog, sent } = await askToAnnul(given, reached);
   const reason = dialog.getByRole("textbox", { name: used.annulment.reason });
@@ -981,10 +1005,103 @@ test("points of a question that a colleague rescored with since are given only o
   await expect.poll(() => sent).toHaveLength(1);
 });
 
+/** Whom points of 5 reach, as the platform says, or that it is too busy to. */
+function reachedUntilBusy() {
+  const reached = {
+    candidates: 640,
+    still_writing: 0,
+    maximum: 5,
+    leaves_engine_score: false,
+    compares_candidates: false,
+  };
+  let isBusy = false;
+  return {
+    reached,
+    setBusy: (is: boolean) => {
+      isBusy = is;
+    },
+    answer: () => (isBusy ? refused(503, "temporarily_unavailable") : reached),
+  };
+}
+
+test("points that a colleague changed are asked about with what was read as they were confirmed, though nothing more can be read", async () => {
+  const { used } = ITEM_BANK;
+  const { reached, setBusy, answer } = reachedUntilBusy();
+  let read = 0;
+  const { dialog, sent } = await askToAnnul(
+    examinationOf("exm_1", "Planets, June", [3, 640, 640]),
+    () => {
+      read += 1;
+      setBusy(read > 2);
+      return answer();
+    },
+  );
+  const reason = dialog.getByRole("textbox", { name: used.annulment.reason });
+  await userEvent.fill(reason, "The key was wrong");
+  Object.assign(reached, { maximum: 2 });
+  await userEvent.click(
+    dialog.getByRole("button", { name: "Give 5 points to 640 people" }),
+  );
+
+  await expect
+    .poll(() => dialog.element().querySelector("[role=alert]")?.textContent)
+    .toBe(COMMON.changedSince);
+  await expect
+    .element(dialog)
+    .toHaveAccessibleName("Give everyone 2 points in “Planets, June”?");
+  await expect.element(reason).toHaveValue("The key was wrong");
+  expect(sent).toEqual([]);
+});
+
+/** platform/staff-interface/actions#Points for everyone refused while the platform is unavailable */
+test.for([
+  [
+    "the question",
+    () => refused(422, "invalid_request", ["/item"]),
+    COMMON.problems.temporarily_unavailable,
+  ],
+  [
+    "a result that lacks a score",
+    () => refused(409, "source_missing"),
+    COMMON.problems.source_missing,
+  ],
+] as const)(
+  "the reason for points refused for %s is kept where whom they reach cannot be read again",
+  async ([, refusal, says]) => {
+    const { used } = ITEM_BANK;
+    const { setBusy, answer } = reachedUntilBusy();
+    let isRefused = true;
+    const { host, dialog, sent } = await askToAnnul(
+      examinationOf("exm_1", "Planets, June", [3, 640, 640]),
+      answer,
+      () => {
+        setBusy(isRefused);
+        return isRefused ? refusal() : Response.json({}, { status: 202 });
+      },
+    );
+    const reason = dialog.getByRole("textbox", { name: used.annulment.reason });
+    await userEvent.fill(reason, "B and C are both right");
+    const give = dialog.getByRole("button", {
+      name: "Give 5 points to 640 people",
+    });
+    await userEvent.click(give);
+
+    await expect.poll(() => dialog.element().textContent).toContain(says);
+    await expect.element(reason).toHaveValue("B and C are both right");
+    setBusy(false);
+    isRefused = false;
+    settle();
+    await userEvent.click(give);
+    await expect.poll(() => host.textContent).toContain(used.annulled);
+    expect(sent).toHaveLength(2);
+  },
+);
+
 /** What a colleague may change alone, each told before points are given. */
 test.for([
   ["the points", { maximum: 2 }, {}],
   ["what an engine scored", { leaves_engine_score: true }, {}],
+  ["what compares candidates", { compares_candidates: true }, {}],
   ["the release", {}, { released: 1 }],
 ] as const)(
   "points for everyone wait until a change of %s is told",
@@ -996,6 +1113,7 @@ test.for([
       still_writing: 0,
       maximum: 5,
       leaves_engine_score: false,
+      compares_candidates: false,
     };
     const { dialog, sent } = await askToAnnul(given, reached);
     await userEvent.fill(
@@ -1021,6 +1139,7 @@ test("points for everyone are given though others have begun and ended since the
     still_writing: 2,
     maximum: 5,
     leaves_engine_score: false,
+    compares_candidates: false,
   };
   const { dialog, sent } = await askToAnnul(
     examinationOf("exm_1", "Planets, June", [3, 28, 0]),

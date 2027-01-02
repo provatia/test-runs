@@ -421,6 +421,41 @@ test("whoever is ticked on a room's page is assigned to it, and keeps every othe
   expect(host.textContent).not.toContain("printed before");
 });
 
+/** platform/staff-interface/examinations#Invigilator of a room renamed meanwhile */
+test("nobody is assigned to a room that a colleague has given another name since", async () => {
+  const sent: string[] = [];
+  let held = MARS;
+  const joko = member("Joko", "invigilator", null);
+  answerRequests((path, body) => {
+    if (body !== undefined) {
+      sent.push(path);
+    }
+    return path.includes("/examinations/")
+      ? held
+      : path.endsWith(joko.id)
+        ? joko
+        : { data: [{ ...joko, assignments: [] }] };
+  });
+  const { host } = showScreen(
+    <Toasts>
+      <RoomScreen id="exm_1" name="Bandung 1" me={ADMINISTRATOR} />
+    </Toasts>,
+  );
+  await userEvent.click(page.getByRole("checkbox", { name: "Joko" }));
+  held = {
+    ...MARS,
+    rooms: MARS.rooms.map((room) =>
+      room.name === "Bandung 1" ? { ...room, name: "Hall A" } : room,
+    ),
+  };
+
+  await userEvent.click(page.getByRole("button", { name: ENGLISH.save }));
+
+  await expect.poll(() => host.textContent).toContain(WORDS.isGone);
+  expect(host.textContent).not.toContain(ENGLISH.saved);
+  expect(sent).toEqual([]);
+});
+
 /** platform/staff-interface/examinations#Assignment refused */
 test("hours are not changed while an assignment is refused, and both are sent once they are saved again", async () => {
   const changes = answerFor(

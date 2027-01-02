@@ -211,7 +211,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
         .getByRole("listitem");
       await expect(history).toContainText([
         `${words.wasReleased}${DISPLAY_NAME}`,
-        `${words.markedAs("4", strings.marking.question(3))}${DISPLAY_NAME}`,
+        `${words.markedAs(words.scoreOf("4", "5"), strings.marking.question(3))}${DISPLAY_NAME}`,
         words.revisions.completion,
       ]);
       // Each question is a row with its answer and points, one never opened
@@ -371,8 +371,8 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await expect(
         main.getByRole("list", { name: words.history }).getByRole("listitem"),
       ).toContainText([
-        `${words.correctedTo("5", essay)}${DISPLAY_NAME}${reason}`,
-        `${words.markedAs("4", essay)}${DISPLAY_NAME}`,
+        `${words.correctedTo(words.scoreOf("5", "5"), essay, "4")}${DISPLAY_NAME}${reason}`,
+        `${words.markedAs(words.scoreOf("4", "5"), essay)}${DISPLAY_NAME}`,
         words.revisions.completion,
       ]);
       await expect(
@@ -386,7 +386,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
           .getByRole("table", { name: words.correctionsOf(essay) })
           .getByRole("row")
           .nth(1),
-      ).toContainText(`${DISPLAY_NAME}5${reason}`);
+      ).toContainText(`${DISPLAY_NAME}${words.scoreOf("5", "5")}${reason}`);
       await check();
     });
 

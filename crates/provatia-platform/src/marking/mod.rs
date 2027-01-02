@@ -24,16 +24,22 @@ use std::slice;
 use std::time::Duration;
 
 use provatia_api::PageRequest;
-use provatia_kernel_client::{AttemptId, AttemptResult, RequestError, ScoredItem};
+use provatia_kernel_client::{
+    AttemptId, AttemptResult, ContentDescription, RequestError, ScoredItem,
+};
 use reqwest::StatusCode;
 use serde::de::Error;
 use serde_json::{Value, json};
 use sqlx::postgres::PgRow;
+use sqlx::types::Json;
 use sqlx::{FromRow, PgConnection, Row};
 use time::OffsetDateTime;
 
 use self::markers::may_mark;
-use self::marks::changeable;
+use self::marks::{Mark, changeable};
+use self::outcome_values::{OutcomeRanges, ranges_of};
+use self::settings::MarkingSettings;
+use crate::examinations;
 use crate::examinations::entries::given_scores::LEFT_TO_THE_REQUEST;
 use crate::examinations::entries::unreleased;
 use crate::id::{EntryId, ExaminationId, OrganizationId, ResponseToMarkId};
@@ -51,14 +57,14 @@ provatia_api::named_values! {
     /// progress").
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub enum ResponseState("a state of a response to mark", "Where a response to mark stands.") {
-        /// No mark of it counts: nobody has marked it, or a rescoring narrowed
-        /// the range, and the score that its marks gave lies outside it.
+        /// No mark of it counts: nobody has marked it, or a rescoring has given
+        /// an outcome another range than its marks were given in.
         AwaitingFirst = "awaiting_first",
         /// One of two markers has marked it.
         AwaitingSecond = "awaiting_second",
         /// Its two marks give an outcome no score: they differ by more than
-        /// the tolerance, their mean is no whole number where its type is
-        /// `integer`, or what they give lies outside its range.
+        /// the tolerance, or their mean is no whole number where its type is
+        /// `integer`.
         AwaitingAdjudication = "awaiting_adjudication",
         /// Its marks, or a correction, give its scores, which the kernel does
         /// not hold yet.
@@ -100,7 +106,7 @@ impl TakenFor {
 
 /// A response to mark as the assessment platform holds it: what the kernel
 /// reads it by, which the marker is never shown.
-#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+#[derive(Debug, Clone, PartialEq, sqlx::FromRow)]
 pub struct HeldResponse {
     /// The response's identifier, the only one the marker is shown.
     #[sqlx(rename = "response_id")]
@@ -133,6 +139,9 @@ pub struct HeldResponse {
     pub reservation: Option<(StaffActor, OffsetDateTime)>,
     /// Whether that marker is told that the candidate may read their comment.
     pub(crate) comment_shown: bool,
+    /// The range of each outcome that that marker was shown last.
+    #[sqlx(json(nullable))]
+    pub(crate) shown_ranges: Option<OutcomeRanges>,
     /// From when on the queue sends the kernel its scores, while it is
     /// settling, which is another each time it is.
     pub(crate) scores_due_at: Option<OffsetDateTime>,
@@ -187,7 +196,8 @@ macro_rules! response_columns {
     () => {
         "response_id, examination_id, entry_id, attempt_id, item_key, item_title,
          item_number, outcomes, state, reserved_by AS actor,
-         reserved_by_id AS actor_id, reserved_at, comment_shown, scores_due_at, scored"
+         reserved_by_id AS actor_id, reserved_at, comment_shown, shown_ranges, scores_due_at,
+         scored"
     };
 }
 
@@ -251,6 +261,9 @@ pub async fn update_reservation(
              comment_shown = CASE
                WHEN reserved_by = $3 AND reserved_by_id = $4 THEN comment_shown
                ELSE (SELECT marker_comments_shown FROM examinations WHERE examination_id = $1)
+             END,
+             shown_ranges = CASE
+               WHEN reserved_by = $3 AND reserved_by_id = $4 THEN shown_ranges
              END
          WHERE response_id = (
              SELECT response.response_id FROM responses AS response
@@ -374,55 +387,107 @@ pub(crate) async fn list_attempts_awaiting_marks(
     Ok(attempts.into_iter().map(AttemptId::from).collect())
 }
 
-/// A response to mark whose marks and corrections a rescoring may let go, or
-/// have count again.
+/// A response to mark, with what it takes to tell whether a rescoring changes
+/// which of its marks count.
 #[derive(Debug, sqlx::FromRow)]
 pub(crate) struct Rescorable {
     attempt_id: String,
     item_key: String,
     outcomes: Vec<String>,
     state: ResponseState,
-    /// The version of the item that refused what it was given last.
-    refused_version: Option<i64>,
+    /// The ranges that each of its marks was given in, but those that another
+    /// took the place of.
+    #[sqlx(json)]
+    given_in: Vec<OutcomeRanges>,
+    /// The ranges that those of them wait for which do not count.
+    #[sqlx(json)]
+    waiting_for: Vec<OutcomeRanges>,
+}
+
+/// A response to mark whose item a rescoring has scored anew.
+#[derive(Debug)]
+pub(crate) struct RescoredResponse {
+    /// The attempt whose result holds the item.
+    pub(crate) attempt: AttemptId,
+    /// The item's key, as the result names it.
+    pub(crate) key: String,
+    /// The range of each of its outcomes in the version that scores it.
+    pub(crate) ranges: OutcomeRanges,
+    /// Whether the kernel awaits a score of one of its outcomes.
+    pub(crate) is_awaited: bool,
+    /// Whether the kernel holds no score of it.
+    pub(crate) is_let_go: bool,
+}
+
+impl RescoredResponse {
+    /// The response `held`, of which the version that gives its outcomes
+    /// `ranges` scores `item`.
+    fn new(held: &HeldResponse, item: &ScoredItem, ranges: OutcomeRanges) -> Self {
+        let (attempt, key) = (held.attempt.clone(), held.key.clone());
+        Self {
+            attempt,
+            key,
+            ranges,
+            is_awaited: awaits(item, &held.outcomes),
+            is_let_go: awaits_all(item, &held.outcomes),
+        }
+    }
 }
 
 impl Rescorable {
-    /// Whether `item`, of the result of the response's attempt, which a
-    /// rescoring revised last where `is_rescoring`, is the response's, and a
-    /// rescoring of it has let go what settled the response, or put another
-    /// version in place than the one that refused it.
-    pub(crate) fn is_rescored_in(&self, item: &ScoredItem, is_rescoring: bool) -> bool {
+    /// What a rescoring has made of the response, where `item`, of the result
+    /// of its attempt, which a rescoring revised last where `is_rescoring`, is
+    /// its item, scored by the version that `described` describes: `None`
+    /// where this has the same marks count and the kernel keep every score.
+    pub(crate) fn rescored_in(
+        &self,
+        item: &ScoredItem,
+        described: &ContentDescription,
+        is_rescoring: bool,
+    ) -> Option<RescoredResponse> {
+        let ranges = ranges_of(described, &self.outcomes);
+        let is_awaited = awaits(item, &self.outcomes);
         let may_be_let_go = match self.state {
             ResponseState::Settled => true,
-            // Its scores are on their way, or were let go or refused as they
-            // arrived, which is not stored yet.
+            // Its scores are on their way, or were let go as they arrived.
             ResponseState::Settling => {
                 is_rescoring || item.scored_version != item.delivered_version
             }
             _ => false,
         };
-        let by_another = |version: i64| version != i64::from(item.scored_version);
-        self.item_key == item.key
-            && (may_be_let_go && awaits(item, &self.outcomes)
-                || self.refused_version.is_some_and(by_another))
+        let waiting = self.given_in.iter().filter(|given| **given != ranges);
+        let is_changed = waiting.count() != self.waiting_for.len()
+            || self.waiting_for.iter().any(|awaited| *awaited != ranges);
+        (is_changed || may_be_let_go && is_awaited).then(|| RescoredResponse {
+            attempt: AttemptId::from(self.attempt_id.clone()),
+            key: self.item_key.clone(),
+            ranges,
+            is_awaited,
+            is_let_go: awaits_all(item, &self.outcomes),
+        })
     }
 
-    /// Whether the kernel holds no score of the response in `item`, its own.
-    pub(crate) fn is_let_go_in(&self, item: &ScoredItem) -> bool {
-        let mut outcomes = self.outcomes.iter();
-        outcomes.all(|outcome| awaits(item, slice::from_ref(outcome)))
+    /// Whether the response is to the item of the key `key`.
+    pub(crate) fn is_to(&self, key: &str) -> bool {
+        self.item_key == key
     }
 }
 
 /// Whether `item` awaits a score of one of `outcomes`, those that its response
 /// is marked in.
-pub(crate) fn awaits(item: &ScoredItem, outcomes: &[String]) -> bool {
+fn awaits(item: &ScoredItem, outcomes: &[String]) -> bool {
     let mut awaited = item.awaiting_scores.iter();
     awaited.any(|awaited| outcomes.iter().any(|outcome| outcome == awaited.as_str()))
 }
 
+/// Whether `item` holds a score of none of `outcomes`.
+fn awaits_all(item: &ScoredItem, outcomes: &[String]) -> bool {
+    let mut outcomes = outcomes.iter();
+    outcomes.all(|outcome| awaits(item, slice::from_ref(outcome)))
+}
+
 /// The responses to mark of each of `attempts`, of the organisation
-/// `transaction` acts for, that a rescoring may change.
+/// `transaction` acts for, that have been given a mark.
 pub(crate) async fn list_rescorable(
     transaction: &mut PgConnection,
     attempts: &[AttemptId],
@@ -433,11 +498,12 @@ pub(crate) async fn list_rescorable(
     }
     let attempts: Vec<&str> = attempts.iter().map(AttemptId::as_str).collect();
     let responses: Vec<Rescorable> = sqlx::query_as(
-        "SELECT attempt_id, item_key, outcomes, state,
-                (SELECT max(refused_version)::bigint FROM marks
-                 WHERE marks.response_id = responses.response_id) AS refused_version
-         FROM responses
-         WHERE attempt_id = ANY($1) AND state IN ('awaiting_first', 'settling', 'settled')",
+        "SELECT attempt_id, item_key, outcomes, state, jsonb_agg(outcome_ranges) AS given_in,
+                coalesce(jsonb_agg(other_ranges) FILTER (WHERE other_ranges IS NOT NULL), '[]')
+                    AS waiting_for
+         FROM responses JOIN marks USING (organization_id, response_id)
+         WHERE attempt_id = ANY($1) AND replaced_at IS NULL
+         GROUP BY organization_id, response_id",
     )
     .bind(&attempts)
     .fetch_all(transaction)
@@ -661,6 +727,26 @@ pub(crate) async fn list_counts(
     .await
 }
 
+/// Holds `ranges` as what `marker`, to whom `response` is reserved, was shown
+/// of its outcomes last.
+pub(crate) async fn update_shown_ranges(
+    transaction: &mut PgConnection,
+    (response, marker): (ResponseToMarkId, StaffActor),
+    ranges: &OutcomeRanges,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE responses SET shown_ranges = $4
+         WHERE response_id = $1 AND reserved_by = $2 AND reserved_by_id = $3",
+    )
+    .bind(response)
+    .bind(marker.kind())
+    .bind(marker.uuid())
+    .bind(Json(ranges))
+    .execute(transaction)
+    .await?;
+    Ok(())
+}
+
 /// Ends the reservation of `response` to `marker`, who returns it, and
 /// whether it was reserved to them.
 pub(crate) async fn delete_reservation(
@@ -684,7 +770,7 @@ pub(crate) async fn delete_reservation(
 
 /// Gives the response `response` the state `state`, which ends its
 /// reservation. The kernel holds scores of one from when it is settled on
-/// ([`update_let_go`]). The queue sends the kernel the scores of one that is
+/// ([`update_rescored`]). The queue sends the kernel the scores of one that is
 /// settling once the request that made it so has had time to.
 ///
 /// # Errors
@@ -695,93 +781,164 @@ pub async fn update_state(
     response: ResponseToMarkId,
     state: ResponseState,
 ) -> Result<(), sqlx::Error> {
-    let left = (state == ResponseState::Settling).then_some(LEFT_TO_THE_REQUEST);
+    update_states(transaction, &[(response, state)], LEFT_TO_THE_REQUEST).await
+}
+
+/// Gives each of `changes`, a response, the state beside it, as
+/// [`update_state`] does. The queue sends the scores of those that are settling
+/// once `left` is over.
+async fn update_states(
+    transaction: &mut PgConnection,
+    changes: &[(ResponseToMarkId, ResponseState)],
+    left: Duration,
+) -> Result<(), sqlx::Error> {
+    if changes.is_empty() {
+        return Ok(());
+    }
+    let (responses, states): (Vec<ResponseToMarkId>, Vec<&str>) = (changes
+        .iter()
+        .map(|(response, state)| (*response, state.name())))
+    .unzip();
     sqlx::query(
         "UPDATE responses
-         SET state = $2, scores_due_at = clock_timestamp() + make_interval(secs => $3),
-             scored = scored OR $2 = 'settled',
+         SET state = given.state,
+             scores_due_at = CASE given.state WHEN 'settling'
+                             THEN clock_timestamp() + make_interval(secs => $3) END,
+             scored = scored OR given.state = 'settled',
              reserved_by = NULL, reserved_by_id = NULL, reserved_at = NULL
-         WHERE response_id = $1",
+         FROM unnest($1::uuid[], $2::text[]) AS given (response, state)
+         WHERE response_id = given.response",
     )
-    .bind(response)
-    .bind(state)
-    .bind(left.as_ref().map(Duration::as_secs_f64))
+    .bind(responses)
+    .bind(states)
+    .bind(left.as_secs_f64())
     .execute(&mut *transaction)
     .await?;
-    if let Some(left) = left {
+    if (changes.iter()).any(|(_, state)| *state == ResponseState::Settling) {
         queue::insert_after(transaction, Kind::Marks, left).await?;
     }
     Ok(())
 }
 
-/// Has the kernel hold no scores of `responses`, since a rescoring let them go.
-async fn update_let_go(
+/// Has each mark and each correction of `response` count where it was given in
+/// `ranges`, those of the version that scores the response.
+pub(crate) async fn update_ranges(
     transaction: &mut PgConnection,
-    responses: &[ResponseToMarkId],
+    response: ResponseToMarkId,
+    ranges: &OutcomeRanges,
 ) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE responses SET scored = false WHERE response_id = ANY($1)")
-        .bind(responses)
-        .execute(transaction)
-        .await?;
-    Ok(())
+    let (responses, ranges) = ([response], [Json(ranges)]);
+    marks::update_ranges(&mut *transaction, &responses, &ranges).await?;
+    corrections::update_ranges(transaction, &responses, &ranges).await
 }
 
-/// Has the queue send the kernel again what the response to each of `items` was
-/// given last, once a rescoring may have changed whether it counts: the kernel
-/// then takes it, or says why not ([`settlements`]). Each is an item of an
-/// attempt, by its key, and whether a rescoring let go every score of it, so
-/// that the kernel holds none.
+/// What [`update_rescored`] changed.
+#[derive(Debug, Default)]
+pub(crate) struct Rescored {
+    /// The entries whose responses stand elsewhere than before, each with its
+    /// examination.
+    pub(crate) entries: Vec<(ExaminationId, EntryId)>,
+    /// What the log says of it.
+    pub(crate) events: Vec<Event>,
+}
+
+/// Has the marks and the corrections of each of `rescored` count that were
+/// given in its ranges, and no other, and gives it the state that those leave
+/// it in: the queue sends the kernel at once the scores that they give, where
+/// it holds others or none, and where they give none it awaits another marker.
 pub(crate) async fn update_rescored(
     transaction: &mut PgConnection,
-    items: &[(&AttemptId, &str, bool)],
-) -> Result<(), sqlx::Error> {
-    if items.is_empty() {
-        return Ok(());
+    rescored: &[&RescoredResponse],
+) -> Result<Rescored, sqlx::Error> {
+    if rescored.is_empty() {
+        return Ok(Rescored::default());
     }
-    let attempts: Vec<&str> = items.iter().map(|item| item.0.as_str()).collect();
-    let keys: Vec<&str> = items.iter().map(|item| item.1).collect();
-    let let_go: Vec<bool> = items.iter().map(|item| item.2).collect();
-    // Locked in a statement of its own: one that waited for a refusal to be
-    // stored would still read the marks as they were before it. Of a result
-    // that is final since `items` were read, the kernel holds every score.
-    let locked: Vec<(ResponseToMarkId, bool)> = sqlx::query_as(
-        "SELECT response_id, let_go AND finalized_at IS NULL FROM responses
-         JOIN unnest($1::text[], $2::text[], $3::bool[]) AS item (attempt_id, item_key, let_go)
-              USING (attempt_id, item_key)
-         JOIN entry_attempts USING (organization_id, entry_id, attempt_id)
-         ORDER BY response_id FOR UPDATE OF responses",
-    )
+    let attempts: Vec<&str> = rescored.iter().map(|one| one.attempt.as_str()).collect();
+    let keys: Vec<&str> = rescored.iter().map(|one| one.key.as_str()).collect();
+    // Locked in a statement of its own: one that waited for a mark to be
+    // stored would still read the marks as they were before it.
+    let held: Vec<HeldResponse> = sqlx::query_as(concat!(
+        "SELECT ",
+        response_columns!(),
+        " FROM responses
+         WHERE (attempt_id, item_key) IN (SELECT * FROM unnest($1::text[], $2::text[]))
+         ORDER BY response_id FOR UPDATE"
+    ))
     .bind(&attempts)
     .bind(&keys)
-    .bind(&let_go)
     .fetch_all(&mut *transaction)
     .await?;
-    let let_go = locked.iter().filter(|(_, let_go)| *let_go);
-    let let_go: Vec<ResponseToMarkId> = let_go.map(|(response, _)| *response).collect();
-    update_let_go(&mut *transaction, &let_go).await?;
-    let responses: Vec<ResponseToMarkId> = locked.iter().map(|(response, _)| *response).collect();
-    let rescored = sqlx::query(
-        "WITH marks_again AS (
-             UPDATE marks SET refusal = NULL, refused_version = NULL
-             WHERE response_id = ANY($1) AND refused_version IS NOT NULL
-             RETURNING response_id),
-         corrections_again AS (
-             UPDATE corrections SET refusal = NULL, refused_version = NULL
-             WHERE response_id = ANY($1) AND refused_version IS NOT NULL)
-         UPDATE responses
-         SET state = 'settling', scores_due_at = clock_timestamp(),
-             reserved_by = NULL, reserved_by_id = NULL, reserved_at = NULL
-         WHERE response_id = ANY($1)
-           AND (state IN ('settling', 'settled')
-                OR response_id IN (SELECT response_id FROM marks_again))",
+    let by_item: HashMap<(&str, &str), &RescoredResponse> = (rescored.iter())
+        .map(|one| ((one.attempt.as_str(), one.key.as_str()), *one))
+        .collect();
+    let held: Vec<(HeldResponse, &RescoredResponse)> = held
+        .into_iter()
+        .filter_map(|held| {
+            let rescored = *by_item.get(&(held.attempt.as_str(), held.key.as_str()))?;
+            Some((held, rescored))
+        })
+        .collect();
+    let let_go = held.iter().filter(|(_, rescored)| rescored.is_let_go);
+    let let_go: Vec<ResponseToMarkId> = let_go.map(|(held, _)| held.id).collect();
+    // Of a result that is final since it was read, the kernel holds every
+    // score.
+    sqlx::query(
+        "UPDATE responses SET scored = false FROM entry_attempts
+         WHERE response_id = ANY($1) AND finalized_at IS NULL
+           AND entry_attempts.attempt_id = responses.attempt_id",
     )
-    .bind(&responses)
+    .bind(&let_go)
     .execute(&mut *transaction)
     .await?;
-    if rescored.rows_affected() > 0 {
-        queue::insert_after(transaction, Kind::Marks, Duration::ZERO).await?;
+    let responses: Vec<ResponseToMarkId> = held.iter().map(|(held, _)| held.id).collect();
+    let ranges: Vec<Json<&OutcomeRanges>> = (held.iter())
+        .map(|(_, rescored)| Json(&rescored.ranges))
+        .collect();
+    let changed = marks::update_ranges(&mut *transaction, &responses, &ranges).await?;
+    corrections::update_ranges(&mut *transaction, &responses, &ranges).await?;
+    let mut counted: HashMap<ResponseToMarkId, Vec<Mark>> = HashMap::new();
+    for mark in marks::list_counted(&mut *transaction, &responses).await? {
+        counted.entry(mark.response).or_default().push(mark);
     }
-    Ok(())
+    let examinations: Vec<ExaminationId> = held.iter().map(|(held, _)| held.examination).collect();
+    let settings: HashMap<ExaminationId, MarkingSettings> =
+        (examinations::load_each(&mut *transaction, &examinations).await?)
+            .into_iter()
+            .map(|examination| (examination.id, examination.settings.marking))
+            .collect();
+    let mut states = Vec::new();
+    let mut made = Rescored::default();
+    for (held, rescored) in &held {
+        let marks = counted.remove(&held.id).unwrap_or_default();
+        let Some(settings) = settings.get(&held.examination) else {
+            continue;
+        };
+        let state = settlements::state_by(*settings, &marks);
+        let stays = match held.state {
+            ResponseState::Settled => {
+                state == ResponseState::Settling
+                    && !rescored.is_awaited
+                    && !changed.contains(&held.id)
+            }
+            // Sent at once: the kernel scores it by the version of its marks.
+            ResponseState::Settling => false,
+            awaiting => state == awaiting,
+        };
+        if stays {
+            continue;
+        }
+        states.push((held.id, state));
+        made.entries.push((held.examination, held.entry));
+        made.events.extend(match (held.state, state) {
+            (ResponseState::AwaitingFirst, ResponseState::AwaitingSecond) => None,
+            (_, ResponseState::AwaitingFirst | ResponseState::AwaitingSecond) => {
+                Some(held.event(EventType::ResponseReopened, state))
+            }
+            _ => held.sent_to_adjudication(state),
+        });
+    }
+    update_states(transaction, &states, Duration::ZERO).await?;
+    Ok(made)
 }
 
 /// What a response to mark is created from: an item of the result of a

@@ -7,6 +7,7 @@ import type {
   Correction,
   Mark,
   MarksOfResponse,
+  ValueRange,
 } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
@@ -19,6 +20,9 @@ import {
   examinationsStrings,
 } from "../../../locales/part-strings.ts";
 import { shownTime } from "../../../time/shown.ts";
+import { inItsRange } from "./values.tsx";
+
+type Words = ExaminationsStrings["results"];
 
 /** The outcomes markers give values to, as the marks `given` hold them. */
 export function markedOutcomes(given: MarksOfResponse): readonly string[] {
@@ -28,33 +32,91 @@ export function markedOutcomes(given: MarksOfResponse): readonly string[] {
 /** What the item says each outcome means that markers give, by identifier. */
 export type MarkedLabels = Readonly<Record<string, string>>;
 
-/** The marks `values` in one line, each with its name where they are several. */
-export function markText(
-  values: Mark["values"],
-  labels: MarkedLabels,
+/** The points `value` with those they are of, as `range` says. */
+export function pointsOf(
+  value: number,
+  range: ValueRange | undefined,
   language: Language,
+  words: Words,
+): string {
+  const { minimum, maximum } = range ?? {};
+  return inItsRange(
+    new Intl.NumberFormat(language).format(value),
+    {
+      ...(minimum === undefined || minimum === 0 ? {} : { minimum }),
+      ...(maximum === undefined ? {} : { maximum }),
+    },
+    language,
+    words,
+  );
+}
+
+/** What `range` lets a question be marked. */
+export function rangeText(
+  { minimum, maximum }: ValueRange,
+  language: Language,
+  { markedIn }: Words,
 ): string {
   const number = new Intl.NumberFormat(language);
+  return maximum === undefined
+    ? minimum === undefined
+      ? markedIn.any
+      : markedIn.atLeast(number.format(minimum))
+    : minimum === undefined || minimum === 0
+      ? markedIn.outOf(number.format(maximum))
+      : markedIn.between(number.format(minimum), number.format(maximum));
+}
+
+/** The marks of `mark` in one line, each with its name where they are several. */
+export function markText(
+  { values, ranges }: Pick<Mark, "ranges" | "values">,
+  labels: MarkedLabels,
+  language: Language,
+  words: Words,
+): string {
   const marks = Object.entries(values);
   return marks
-    .map(([outcome, value]) =>
-      marks.length === 1
-        ? number.format(value)
-        : `${number.format(value)} (${labels[outcome] ?? outcome})`,
-    )
+    .map(([outcome, value]) => {
+      const points = pointsOf(value, ranges[outcome], language, words);
+      return marks.length === 1
+        ? points
+        : `${points} (${labels[outcome] ?? outcome})`;
+    })
     .join(" + ");
 }
 
 /** Why `given`, a mark or a correction, does not count, if so. */
 export function whyUncounted(
-  given: Pick<Mark, "refused" | "replaced_at">,
-  words: ExaminationsStrings["results"],
+  given: Pick<Mark, "other_ranges" | "ranges" | "replaced_at">,
+  labels: MarkedLabels,
+  language: Language,
+  words: Words,
 ): string | undefined {
-  return given.refused !== undefined
-    ? words.outsideRange
-    : given.replaced_at !== undefined
-      ? words.changedByMarker
-      : undefined;
+  if (given.replaced_at !== undefined) {
+    return words.changedByMarker;
+  }
+  if (given.other_ranges === undefined) {
+    return undefined;
+  }
+  const since = Object.entries(given.other_ranges);
+  return since
+    .flatMap(([outcome, range]) => {
+      const before = given.ranges[outcome] ?? {};
+      if (
+        before.minimum === range.minimum &&
+        before.maximum === range.maximum
+      ) {
+        return [];
+      }
+      const reason = words.givenInOtherRange(
+        rangeText(before, language, words),
+        rangeText(range, language, words),
+      );
+      return since.length === 1
+        ? [reason]
+        : [`${labels[outcome] ?? outcome}: ${reason}`];
+    })
+    .join(" ");
 }
 
 /** The marks and the corrections `given` of the response to `question`. */
@@ -76,17 +138,18 @@ export function Marks({
 }): ReactNode {
   const words = examinationsStrings.useStrings().results;
   const language = useLanguage();
-  const number = new Intl.NumberFormat(language);
   const outcomes = markedOutcomes(given);
+  const why = (one: Mark | Correction) =>
+    whyUncounted(one, labels, language, words);
   // Only where one does not count, which is rare.
   const uncountedIn = (each: readonly (Mark | Correction)[]) =>
-    each.every((one) => whyUncounted(one, words) === undefined)
+    each.every((one) => why(one) === undefined)
       ? []
       : [
           {
             id: "uncounted",
             name: words.doesNotCount,
-            cell: (one: Mark | Correction) => whyUncounted(one, words) ?? "",
+            cell: (one: Mark | Correction) => why(one) ?? "",
           },
         ];
   return (
@@ -112,9 +175,11 @@ export function Marks({
                 outcomes.length === 1
                   ? words.mark
                   : (labels[outcome] ?? outcome),
-              cell: ({ values }: Mark) => {
+              cell: ({ values, ranges }: Mark) => {
                 const value = values[outcome];
-                return value === undefined ? "" : number.format(value);
+                return value === undefined
+                  ? ""
+                  : pointsOf(value, ranges[outcome], language, words);
               },
             })),
             {
@@ -162,7 +227,8 @@ export function Marks({
               {
                 id: "value",
                 name: words.correctedValue,
-                cell: ({ value }) => number.format(value),
+                cell: ({ outcome, value, ranges }) =>
+                  pointsOf(value, ranges[outcome], language, words),
               },
               {
                 id: "reason",

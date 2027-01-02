@@ -286,7 +286,8 @@ pub(crate) async fn load_by_attempt(
 }
 
 /// The entry of each of `attempts`, of the organisation `transaction` acts
-/// for, by attempt; an attempt of no entry is left out.
+/// for, by attempt; an attempt of no entry is left out, and one whose
+/// examination is deleted, though its rows are left.
 pub(crate) async fn list_by_attempt(
     transaction: &mut PgConnection,
     attempts: &[AttemptId],
@@ -302,7 +303,8 @@ pub(crate) async fn list_by_attempt(
     let rows: Vec<Entry> = sqlx::query_as(concat!(
         "SELECT ",
         entry_columns!(),
-        " FROM entries AS entry WHERE entry.entry_id = ANY($1)"
+        " FROM entries AS entry JOIN examinations USING (organization_id, examination_id)
+          WHERE entry.entry_id = ANY($1)"
     ))
     .bind(&named)
     .fetch_all(transaction)
@@ -348,7 +350,11 @@ pub(crate) async fn list_access_codes(
     page: PageRequest,
 ) -> Result<Vec<SealedAccessCode>, sqlx::Error> {
     let mut statement = QueryBuilder::new(
-        "SELECT entry_id, candidate_record_id, number, room, access_code FROM entries
+        "SELECT entry_id, candidate_record_id, number, room, access_code,
+                (SELECT count(*) > 0 FROM entry_attempts AS attempt
+                 WHERE attempt.entry_id = entries.entry_id AND attempt.completed_at IS NULL)
+                    AS attempt_open
+         FROM entries
          WHERE access_code IS NOT NULL AND state <> 'withdrawn' AND examination_id = ",
     );
     statement.push_bind(examination);
@@ -382,6 +388,8 @@ pub(crate) struct SealedAccessCode {
     /// The access code, sealed.
     #[sqlx(rename = "access_code")]
     pub(crate) sealed: Vec<u8>,
+    /// Whether an attempt of the entry is open.
+    pub(crate) attempt_open: bool,
 }
 
 /// When the first results of `examination` were released, if any were.

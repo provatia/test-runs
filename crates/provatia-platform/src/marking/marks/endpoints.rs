@@ -27,7 +27,9 @@ use crate::database::{organization_transaction, read_time};
 use crate::examinations;
 use crate::id::{ExaminationId, MarkId, ResponseToMarkId};
 use crate::marking::corrections::{self, CorrectionView};
-use crate::marking::outcome_values::{checked_values, described_item, numbers};
+use crate::marking::outcome_values::{
+    OutcomeRanges, ValueRange, checked_values, described_item, numbers, ranges_of,
+};
 use crate::marking::settlements::{self, Given};
 use crate::marking::taking::not_reserved;
 use crate::marking::{self, HeldResponse, MAX_COMMENT_CHARACTERS, ResponseState, markers};
@@ -39,7 +41,8 @@ use crate::state::ApiState;
 #[derive(Debug, ToSchema)]
 pub(super) struct RecordMark {
     /// A value for each outcome to mark, by its identifier: a number of the
-    /// outcome's type within its range.
+    /// outcome's type within its range, as the response was shown to the marker
+    /// last.
     #[schema(value_type = BTreeMap<String, f64>)]
     pub(super) values: Map<String, Value>,
     /// What the marker notes, of 1 to 2,000 characters, none a control
@@ -84,8 +87,10 @@ pub(crate) struct RecordedMark {
                    response with one marker, and, as the second of two, when the examination's resolution gives each \
                    outcome a score; the kernel then receives each score, with the response's identifier as its \
                    scorer identifier, at once or, where it does not answer, as soon as it does. The first of two \
-                   marks, and two marks no resolution settles, leave the response to another marker. The answer does \
-                   not say which, since the marker would learn how another marked.",
+                   marks, and two marks no resolution settles, leave the response to another marker. So does a mark \
+                   given in the ranges that the marker was shown, where a rescoring has given the outcomes others \
+                   since: it counts once a version gives them again. The answer says none of this, since the marker \
+                   would learn how another marked.",
     params(("response" = ResponseToMarkId, Path, description = "The response, reserved to the marker"), IdempotencyKey),
     request_body(content = RecordMark, content_type = "application/json"),
     responses(
@@ -154,7 +159,9 @@ async fn give(
         .ok_or_else(|| not_reserved(response))?;
     transaction.commit().await?;
     let (_, described) = described_item(state, client, organization, &held).await?;
-    let values = checked_values(&held, &described, &request.values)?;
+    let in_place = ranges_of(&described, &held.outcomes);
+    let shown = held.shown_ranges.as_ref().unwrap_or(&in_place);
+    let values = checked_values(&held, (&described, shown), &request.values)?;
     change_once(
         &state.database,
         organization,
@@ -174,15 +181,19 @@ async fn give(
                 response,
                 marked_by: marker,
                 values,
+                ranges: shown.clone(),
                 comment: request.comment.clone(),
                 comment_shown: held.comment_shown,
                 marked_at: read_time(&mut *transaction).await?,
                 replaced_at: None,
-                refusal: None,
+                other_ranges: (*shown != in_place).then(|| in_place.clone()),
             };
+            // A rescoring that is at work has yet to reach the earlier ones.
+            marking::update_ranges(&mut *transaction, response, &in_place).await?;
+            super::update_replaced(&mut *transaction, &mark).await?;
             super::insert(transaction, organization, &mark).await?;
             let marks = super::list_counted(transaction, &[response]).await?;
-            let state = settlements::state_by(examination.settings.marking, &marks, &described);
+            let state = settlements::state_by(examination.settings.marking, &marks);
             marking::update_state(transaction, response, state).await?;
             let events = held.sent_to_adjudication(state).into_iter().collect();
             let record = AuditRecord::new("mark.record", &response);
@@ -205,6 +216,10 @@ pub(crate) struct MarkView {
     /// The value of each outcome, by its identifier.
     #[schema(value_type = BTreeMap<String, f64>)]
     values: Map<String, Value>,
+    /// The range of each outcome, by its identifier, in the version of the item
+    /// that the mark was given in.
+    #[schema(value_type = BTreeMap<String, ValueRange>)]
+    ranges: OutcomeRanges,
     /// What the marker noted, if anything.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
@@ -220,12 +235,12 @@ pub(crate) struct MarkView {
     )]
     #[schema(required = false, nullable = false)]
     replaced_at: Option<OffsetDateTime>,
-    /// Why it counts no more, where a score that its response had, from this
-    /// mark, another, or a correction, lies outside the range that a rescoring
-    /// has given the outcome since.
+    /// The ranges in the version that scores the response, where a rescoring
+    /// has put one in place since that gives others: the mark counts again once
+    /// a version gives those it was given in.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(required = false, nullable = false)]
-    refused: Option<String>,
+    #[schema(value_type = BTreeMap<String, ValueRange>, required = false, nullable = false)]
+    other_ranges: Option<OutcomeRanges>,
 }
 
 impl From<Mark> for MarkView {
@@ -234,10 +249,11 @@ impl From<Mark> for MarkView {
             id: mark.id,
             marked_by: mark.marked_by.to_string(),
             values: numbers(&mark.values),
+            ranges: mark.ranges,
             comment: mark.comment,
             marked_at: mark.marked_at,
             replaced_at: mark.replaced_at,
-            refused: mark.refusal,
+            other_ranges: mark.other_ranges,
         }
     }
 }

@@ -55,7 +55,8 @@ test("suspended before its words have loaded, the interaction counts the prepara
   const resumed = await drawn(short, false);
   const suspended = await drawn(long, true);
   words.load();
-  const preparing = "Prepare your answer. Recording starts in 20 seconds.";
+  const preparing =
+    "Prepare your answer. Recording starts in 20 seconds, with a short tone. Then speak for up to 40 seconds.";
   await waitToSay(resumed, preparing);
   await waitToSay(suspended, "No answer was recorded.");
   long.readOnly = false;

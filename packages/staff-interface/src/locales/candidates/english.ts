@@ -128,7 +128,7 @@ export const ENGLISH = {
   eraseTitle: (name: string, reference: string) =>
     `Erase ${name}, ${reference}?`,
   eraseConsequences:
-    "This erases their name, number, photo, and access needs, their access codes, what was written down about them, and every answer, mark, result, and score report of theirs: whoever checks the number of a report no longer finds it. A test they have open ends without a result. Nothing brings any of it back.",
+    "This erases their name, number, photo, and access needs, their access codes, what was written down about them, and every answer, mark, result, and score report of theirs: whoever checks the number of a report no longer finds it. A test they have open ends without a result. Nothing brings any of it back. The scores and ranks of everyone else stay as they are.",
   isErased: (name: string) => `${name} is erased, with every result.`,
   groupsPurpose: "Candidates who are entered together, such as a class.",
   noGroups: "There is no group yet.",

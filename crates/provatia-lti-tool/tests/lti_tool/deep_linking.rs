@@ -76,6 +76,7 @@ async fn kernel_listing(tests: Value, outcomes: Value) -> (LocalServer, Requests
     let mut delivery = served_delivery(DELIVERY);
     delivery["title"] = json!("Placement");
     delivery["scored_test_version"] = json!(2);
+    delivery["created_at"] = json!("2026-12-05T09:00:00Z");
     let mut resit = delivery.clone();
     resit["id"] = json!(RESIT);
     resit["review_policy"] = json!("responses");
@@ -158,21 +159,45 @@ async fn the_picker_lists_open_deliveries_and_tests_by_title_and_tells_deliverie
     let tool = tool(&kernel).await;
     let deep_linking = DeepLinking::open(&tool.platform).await;
     let picker = &deep_linking.picker.body;
-    let mut choices = vec![format!(
-        "name=\"test\" value=\"{TEST}\" required> <span lang=\"\">Placement test</span></label>"
-    )];
-    for (delivery, seen, day) in [
-        (DELIVERY, "Nothing", "2026-12-05"),
-        (RESIT, "The questions and their responses", "2026-12-07"),
+    let mut choices = Vec::new();
+    for (delivery, seen, created) in [
+        (DELIVERY, "Nothing", "2026-12-05 09:00"),
+        (
+            RESIT,
+            "The questions and their responses",
+            "2026-12-07 23:30",
+        ),
     ] {
         choices.push(format!(
             "name=\"delivery\" value=\"{delivery}\" required aria-describedby=\"about-{delivery}\"> \
              <span lang=\"\">Placement</span></label>\n\
              <p class=\"provatia-field-description\" id=\"about-{delivery}\">\
-             What a learner sees after an attempt: {seen}. Created: {day} UTC.</p>"
+             What a learner sees after an attempt: {seen}. Created: {created} UTC.</p>"
         ));
     }
     for choice in choices {
+        assert!(picker.contains(&choice), "{choice}: {picker}");
+    }
+}
+
+/// lti/deep-linking#Titles of deliveries and tests
+/// lti/deep-linking#Two tests of one title
+#[tokio::test]
+async fn the_picker_says_under_each_of_two_tests_of_one_title_when_it_was_created() {
+    let other = "tst_01m92px12zeeaarq4hdhqvqpd5";
+    let mut later = listed_test(other, "Placement test", &[]);
+    later["created_at"] = json!("2026-12-05T13:07:00Z");
+    let tests = json!([later, listed_test(TEST, "Placement test", &[])]);
+    let (kernel, _) = kernel_listing(tests, json!([])).await;
+    let tool = tool(&kernel).await;
+    let picker = DeepLinking::open(&tool.platform).await.picker.body;
+    for (test, created) in [(other, "13:07"), (TEST, "09:00")] {
+        let choice = format!(
+            "name=\"test\" value=\"{test}\" required aria-describedby=\"about-{test}\"> \
+             <span lang=\"\">Placement test</span></label>\n\
+             <p class=\"provatia-field-description\" id=\"about-{test}\">\
+             Created: 2026-12-05 {created} UTC.</p>"
+        );
         assert!(picker.contains(&choice), "{choice}: {picker}");
     }
 }
@@ -381,7 +406,7 @@ async fn a_test_that_a_person_must_mark_stands_in_the_picker_without_a_choice() 
         ] {
             assert!(row.contains(shown), "{shown}: {row}");
         }
-        let usable = format!("value=\"{TEST}\" required>");
+        let usable = format!("value=\"{TEST}\" required aria-describedby=\"about-{TEST}\">");
         assert!(tests.contains(&usable), "{usable}: {tests}");
     }
 }

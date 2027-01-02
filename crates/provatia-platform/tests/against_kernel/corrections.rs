@@ -14,12 +14,12 @@ use serde_json::{Value, json};
 use crate::instance::{Answer, SendChecked};
 use crate::marking::essay_scored_for;
 use crate::marking_races::unheard;
-use crate::rescoring::{rescore_essay, rescore_with};
+use crate::rescoring::{rescore_essay, rescore_with, rescored_unread};
 use crate::support::{
-    Published, essay_package, essay_worth, essays_written_through, the_attempt, with_document,
-    within,
+    Published, essay_package, essay_worth, essays_written, essays_written_through, the_attempt,
+    with_document, within,
 };
-use crate::two_markers::{result, send_due, state, take_and_mark};
+use crate::two_markers::{result, send_due, take_and_mark};
 
 /// An examination of one written essay, which two markers mark, of whom
 /// the first `markers` have marked 3, with the identifier of the response
@@ -289,78 +289,23 @@ async fn a_correction_the_kernel_does_not_get_is_sent_by_the_queue() {
     assert_eq!(marked.result().await, (4, Some(5.0)));
 }
 
-/// platform/marking#Correction that a rescoring has put outside the range
+/// platform/marking#Correction of marks that wait
 #[tokio::test]
-async fn a_correction_the_kernel_refuses_is_kept_with_why_and_leaves_the_score() {
+async fn a_correction_right_after_a_rescoring_corrects_no_mark_out_of_other_points() {
     let proxy = RecordingProxy::start().await;
     let marked = Marked::through(proxy.url().as_str(), 2).await;
-    let corrected = unheard(&proxy, marked.correct(&json!(5), UPHELD)).await;
-    assert_eq!(corrected.status(), StatusCode::CREATED);
+    let page = rescored_unread(&proxy, &marked.published, &essay_worth(10)).await;
 
-    rescore_essay(&marked.published, &marked.administrator, 4).await;
-    send_due(&marked.published).await;
+    let corrected = marked.correct(&json!(7), UPHELD).await;
 
-    let marks = marked.marks().await;
-    assert_eq!(marks["state"], "settled", "{marks}");
-    assert_eq!(marks["corrections"][0]["value"], json!(5.0));
-    assert_eq!(
-        marks["corrections"][0]["refused"],
-        "5 exceeds the declared maximum 4"
-    );
-    assert_eq!(marked.result().await.1, Some(3.0));
-    let (correctors, events) = marked.recorded().await;
-    assert_eq!((correctors.len(), events), (1, 0));
-    let next = marked.correct(&json!(4), UPHELD).await;
-    assert_eq!(next.status(), StatusCode::CREATED, "{}", next.text());
-    assert_eq!(marked.result().await.1, Some(4.0));
+    assert_eq!(corrected.status(), StatusCode::CONFLICT);
+    assert_eq!(corrected.json::<Value>()["code"], "response_not_settled");
+    page.release();
 }
 
-/// platform/marking#Correction sent before a rescoring widens the range
+/// platform/marking#Correction that counts again with its marks
 #[tokio::test]
-async fn a_correction_the_kernel_refuses_during_a_rescoring_is_sent_again_after_it() {
-    let proxy = RecordingProxy::start().await;
-    let marked = Marked::through(proxy.url().as_str(), 2).await;
-    let pool = &marked.published.instance.database.pool;
-    sqlx::query(
-        "INSERT INTO rescorings (organization_id, rescoring_id, examination_id, content_id, version,
-                                 reason, actor, actor_id, kernel_key, asked_at)
-         SELECT organization_id, gen_random_uuid(), examination_id, 'itm_1', 2, 'Wrong key', 'staff_member',
-                gen_random_uuid(), 'rescoring', now()
-         FROM examinations",
-    )
-    .execute(pool)
-    .await
-    .expect("a rescoring");
-
-    let scores = proxy.hold_change("/result/scores");
-    let five = json!(5);
-    let (corrected, ()) = tokio::join!(marked.correct(&five, UPHELD), async {
-        scores.arrived().await;
-        scores.refuse_once(json!({
-            "type": "about:blank", "title": "Unprocessable Content", "status": 422,
-            "code": "invalid_request", "detail": "the scores are invalid",
-            "errors": [{ "field": "/scores/0/value", "detail": "5 exceeds the declared maximum 4" }],
-        }));
-    });
-
-    assert_eq!(corrected.status(), StatusCode::CREATED);
-    let meanwhile = marked.marks().await;
-    assert_eq!(meanwhile["state"], "settling", "{meanwhile}");
-    assert_eq!(meanwhile["corrections"][0].get("refused"), None);
-    sqlx::query("DELETE FROM rescorings")
-        .execute(pool)
-        .await
-        .expect("the rescoring ends");
-    send_due(&marked.published).await;
-    let after = marked.marks().await;
-    assert_eq!(after["state"], "settled", "{after}");
-    assert_eq!(after["corrections"][0].get("refused"), None);
-    assert_eq!(marked.result().await.1, Some(5.0));
-}
-
-/// platform/marking#Refused correction that a later version allows
-#[tokio::test]
-async fn a_correction_refused_alone_stays_so_as_the_marks_and_another_count_again() {
+async fn a_correction_counts_with_the_marks_it_corrects_and_with_no_others() {
     let files = |maximum: u32| {
         let files = essay_scored_for(&["STYLE".to_owned()]);
         with_document(&files, "items/essay.xml", |essay| {
@@ -368,71 +313,49 @@ async fn a_correction_refused_alone_stays_so_as_the_marks_and_another_count_agai
             essay.replace(r#"normal-maximum="5""#, &maximum)
         })
     };
-    let proxy = RecordingProxy::start().await;
-    let marking = json!({ "markers": 1 });
-    let published = essays_written_through(proxy.url().as_str(), (&files(5), 1), &marking).await;
+    let published = essays_written(1, &files(5), &json!({ "markers": 1 })).await;
     let ani = published
         .staff_session("ani@example.org", &[Role::Marker])
         .await;
     let dewi = published
         .staff_session("dewi@example.org", &[Role::Administrator])
         .await;
-    let taken: Value = published.take(&ani).await.json();
-    let response = text(&taken["id"]);
-    let threes = json!({ "SCORE": 3, "STYLE": 3 });
-    let given = published.mark(&ani, &response, &threes).await;
-    assert_eq!(given.status(), StatusCode::CREATED, "{}", given.text());
-    let correct = async |outcome: &str, value: u32| {
-        let correction = json!({ "outcome": outcome, "value": value, "reason": UPHELD });
-        let instance = &published.instance;
-        let corrected = instance.correct(&response, &dewi, &correction).await;
-        assert_eq!(
-            corrected.status(),
-            StatusCode::CREATED,
-            "{}",
-            corrected.text()
-        );
-        corrected
+    let mark = async |points: u32| {
+        let taken: Value = published.take(&ani).await.json();
+        let response = text(&taken["id"]);
+        let both = json!({ "SCORE": points, "STYLE": points });
+        let given = published.mark(&ani, &response, &both).await;
+        assert_eq!(given.status(), StatusCode::CREATED, "{}", given.text());
+        response
     };
+    let scores = async || {
+        let attempt = the_attempt(&published).await;
+        let essay = published
+            .kernel
+            .get_result_item(&attempt, "ESSAY", RoleView::Scorer)
+            .await
+            .expect("the essay");
+        ["SCORE", "STYLE"].map(|name| essay.outcomes[name].number())
+    };
+    let response = mark(3).await;
+    let correction = json!({ "outcome": "SCORE", "value": 5, "reason": UPHELD });
+    let corrected = published.instance.correct(&response, &dewi, &correction);
+    assert_eq!(corrected.await.status(), StatusCode::CREATED);
 
-    unheard(&proxy, correct("SCORE", 5)).await;
     rescore_with(&published, &dewi, &files(4), "examination-mars").await;
-    send_due(&published).await;
-    correct("STYLE", 1).await;
-    for (maximum, becomes) in [(2, "awaiting_first"), (5, "settled")] {
-        rescore_with(&published, &dewi, &files(maximum), "examination-mars").await;
-        within(Duration::from_secs(60), async || {
-            state(&published).await == becomes
-        })
-        .await;
-    }
+    mark(2).await;
+    let between = scores().await;
+    rescore_with(&published, &dewi, &files(5), "examination-mars").await;
+    published.final_results(1).await;
 
-    let path = format!("/v1/responses/{response}/marks");
-    let marks = published.instance.read(&path, &dewi).await;
-    assert_eq!(
-        json!([
-            marks["corrections"][0]["refused"],
-            marks["corrections"][1]["refused"]
-        ]),
-        json!(["5 exceeds the declared maximum 4", null])
-    );
-    let essay = published
-        .kernel
-        .get_result_item(&the_attempt(&published).await, "ESSAY", RoleView::Scorer)
-        .await
-        .expect("the essay");
-    let held = |name: &str| {
-        let mut outcomes = essay.outcomes.iter();
-        let (_, value) = outcomes.find(|(outcome, _)| outcome.as_str() == name)?;
-        value.number()
-    };
-    assert_eq!([held("SCORE"), held("STYLE")], [Some(3.0), Some(1.0)]);
+    assert_eq!(between, [Some(2.0), Some(2.0)]);
+    assert_eq!(scores().await, [Some(5.0), Some(3.0)]);
 }
 
 /// The two markers give 0 anew, which is what the kernel holds while it awaits
 /// a score.
 ///
-/// platform/marking#Correction that a rescoring lets go
+/// platform/marking#Correction given in another range
 #[tokio::test]
 async fn a_correction_that_a_rescoring_lets_go_takes_the_marks_it_replaced_with_it() {
     let marked = Marked::new(2).await;
@@ -447,14 +370,14 @@ async fn a_correction_that_a_rescoring_lets_go_takes_the_marks_it_replaced_with_
     })
     .await;
     let given = marked.marks().await;
-    let refused = json!("5 exceeds the declared maximum 4");
+    let out_of_4 = json!({ "SCORE": { "minimum": 0.0, "maximum": 4.0 } });
     assert_eq!(
         [
-            &given["marks"][0]["refused"],
-            &given["marks"][1]["refused"],
-            &given["corrections"][0]["refused"],
+            &given["marks"][0]["other_ranges"],
+            &given["marks"][1]["other_ranges"],
+            &given["corrections"][0]["other_ranges"],
         ],
-        [&refused; 3]
+        [&out_of_4; 3]
     );
     let early = marked.correct(&json!(4), UPHELD).await;
     assert_eq!(early.json::<Value>()["code"], "response_not_settled");

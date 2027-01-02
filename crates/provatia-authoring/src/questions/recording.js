@@ -26,8 +26,8 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
       id: "Merekam. Bicaralah sekarang, dan tetaplah di soal ini sampai waktu habis.",
     },
     recorded: {
-      en: "Your answer is recorded.",
-      id: "Jawaban Anda sudah direkam.",
+      en: "The answer is recorded.",
+      id: "Jawaban sudah direkam.",
     },
     failed: {
       en: "Nothing was recorded. Allow the microphone in the browser, or connect one, then press Start again. If that does not help, this player cannot record a spoken answer.",

@@ -508,20 +508,18 @@ export class ProvatiaItem extends LocalizedElement {
   }
 
   /**
-   * Ends the recording of each interaction that records the candidate now, as
-   * a host does before a break, and resolves once what was recorded is
-   * reported as its response, that of a recording already ending too.
+   * Ends what each interaction that records the candidate does, as a host does
+   * before a break and before the candidate leaves the item: a recording, or
+   * what comes before one, which would otherwise begin meanwhile. Resolves once
+   * what was recorded is reported as its response, that of a recording already
+   * ending too.
    */
   async endRecording(): Promise<void> {
     await Promise.all(
       this.#rendering.portable
         // Only one that records says whether it does.
         .filter(({ isRecording }) => isRecording !== undefined)
-        .map((component) =>
-          component.isRecording === true
-            ? component.complete()
-            : component.readResponse(),
-        ),
+        .map((component) => component.complete()),
     );
   }
 
@@ -581,6 +579,17 @@ export class ProvatiaItem extends LocalizedElement {
     );
     moveFocus(() => component?.focus());
     return component?.matches(":focus-within") ?? false;
+  }
+
+  /**
+   * Gives the focus to the first interaction that shows an answer that it did
+   * not give, whose field is described by why.
+   */
+  focusUnsaved(): void {
+    const component = this.#rendering.interactions.find(
+      ({ isUnsaved }) => isUnsaved === true,
+    );
+    moveFocus(() => component?.focus());
   }
 
   override connectedCallback(): void {
@@ -944,6 +953,7 @@ export class ProvatiaItem extends LocalizedElement {
             base: new URL(this.base),
             locale: this.locale,
             holdsMedia: holdsRecordings(this.supports),
+            isReviewed: ["review", "solution"].includes(this.status),
             unloaded: (error, host) => {
               if (partsOf(this.#rendering).some((part) => part.host === host)) {
                 this.#tellUnloaded(error);

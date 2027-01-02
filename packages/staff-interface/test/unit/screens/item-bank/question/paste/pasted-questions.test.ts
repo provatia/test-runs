@@ -103,7 +103,7 @@ test("a line that names the answer in other words is never a part of an option, 
     ["Sehingga jawaban dari pernyataan tersebut adalah B.", "B"],
     ["Kunci\tB. Mars", "B"],
     ["B", "B"],
-    ["Jawab: Mars", "? Mars"],
+    ["Jawab: Jupiter", "? Jupiter"],
     ["Answer:", "?"],
     ["Answer: ........", "?"],
     ["Key: E", "? E"],
@@ -115,6 +115,33 @@ test("a line that names the answer in other words is never a part of an option, 
   expect(
     read("Red?", "A. Venus", "B. Mars", "Jawab: B", "Kunci: A", "Key: B"),
   ).toEqual(["Red? | A Venus, B Mars | ? B / A"]);
+});
+
+/** platform/staff-interface/questions#Answer in the words of an option */
+test("an answer that is the words of one option marks it, also above the options, and no other does", () => {
+  const options = ["A. Tokyo", "B. Kyoto", "C. Nara"];
+  const asked = "Old capital? | A Tokyo, B Kyoto, C Nara";
+  for (const [line, right] of [
+    ["Jawaban: Kyoto", "B"],
+    ["Answer: Kyoto.", "B"],
+    ["Jawaban: Osaka", "? Osaka"],
+    ["Jawaban: Kyoto, Nara", "? Kyoto, Nara"],
+    ["Jawaban siswa: Kyoto", "? Jawaban siswa: Kyoto"],
+  ] as const) {
+    expect(read("1. Old capital?", ...options, line)).toEqual([
+      `${asked} | ${right}`,
+    ]);
+  }
+  expect(
+    read("1. Old capital?", "Jawaban: Kyoto", ...options, "2. Why? ...", "B"),
+  ).toEqual([`${asked} | B`, "unread: Why? ... B"]);
+  // What differs in a sign, and what two options say, leaves it open.
+  expect(read("1. Root?", "A. -2", "B. 3", "Kunci: 2")).toEqual([
+    "Root? | A -2, B 3 | ? 2",
+  ]);
+  expect(read("1. Root?", "A. 2", "B. 3", "C. 2", "Kunci: 2")).toEqual([
+    "Root? | A 2, B 3, C 2 | ? 2",
+  ]);
 });
 
 /** platform/staff-interface/questions#Answer that may not be the right one */
@@ -293,6 +320,10 @@ test("as many letters as there are questions without an answer are of none of th
     "Red? | A Venus, B Mars | B",
     "Which hold iron? | A Mars, B Gold, C Rust, D Lead | A C",
   ]);
+  // A scanner reads the number 1 as a letter.
+  expect(read(...WITHOUT_KEYS, "Kunci: l. B 2. A 3. A")).toEqual(
+    withKeys("?", "?", "? l. B 2. A 3. A"),
+  );
 });
 
 /** platform/staff-interface/questions#Instruction that begins as an answer does */
@@ -1824,4 +1855,27 @@ describe("a text whose lines a pattern could try in many ways", () => {
   ])("is read at once (%#)", (text) => {
     blocksOf(text);
   });
+});
+
+/** platform/staff-interface/questions#Messages of a chat */
+test("who sent a message of a chat and when is of no question, if the text begins with it", () => {
+  const first = ["1. Red?", "A. Venus", "B. Mars", "Jawaban: B"];
+  const second = ["2. Blue?", "A. Neptune", "B. Mars", "Jawaban: A"];
+  const asked = ["Red? | A Venus, B Mars | B", "Blue? | A Neptune, B Mars | A"];
+  for (const sent of [
+    "[19.10, 2/1/2027] Ibu Sari: ",
+    "[7:10\u202fPM, 1/2/2027] +62 812-3456: ",
+    "[19:10, 2027-01-02] Sari (IPA): ",
+  ]) {
+    const [one = "", ...others] = first;
+    const [two = "", ...rest] = second;
+    expect(read(sent + one, ...others, sent + two, ...rest)).toEqual(asked);
+    expect(read(...[...first, ...second].map((line) => sent + line))).toEqual(
+      asked,
+    );
+  }
+  const quoted = "[19.10, 2/1/2027] Sari: Mars is red.";
+  expect(read("1. Who wrote this?", quoted, "A. Sari", "B. Budi")).toEqual([
+    `Who wrote this?\n${quoted} | A Sari, B Budi | ?`,
+  ]);
 });

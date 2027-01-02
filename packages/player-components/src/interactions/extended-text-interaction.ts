@@ -151,6 +151,15 @@ class ProvatiaExtendedTextInteraction extends TextInteraction {
     clearTimeout(this.#announcing);
   }
 
+  /** Gives the focus to the first field whose text is not read, or the first. */
+  override focus(options?: FocusOptions): void {
+    const fields = [...this.renderRoot.querySelectorAll("textarea")];
+    const unread = fields.find(
+      (_field, index) => !this.isRead(this.texts[index] ?? ""),
+    );
+    (unread ?? fields[0])?.focus(options);
+  }
+
   protected override renderContent(): void {
     super.renderContent();
     if (this.#isGroup) {
@@ -236,7 +245,7 @@ class ProvatiaExtendedTextInteraction extends TextInteraction {
   }
 
   /** The single field, which carries the interaction's ARIA attributes. */
-  protected override describedField(): Element | null {
+  protected override describedField(): HTMLElement | null {
     return this.#isGroup ? null : this.renderRoot.querySelector("textarea");
   }
 

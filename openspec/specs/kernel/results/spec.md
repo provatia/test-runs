@@ -607,20 +607,20 @@ The kernel SHALL leave an item out of the rescoring of an attempt with a session
 - **WHEN** an attempt that began after a rescoring put a version of an item worth 4 points in the place of one worth 5 ends with an answer to it that could not be read, and the item is then annulled
 - **THEN** the item has 4 points, the result names no version that left it out, and the correct response is that of the version the candidate was shown
 
-### Requirement: External scores outside a replacement's range
-A rescoring SHALL let go an external score of an item that lies outside the range of its outcome in the replacement: the replacement scores the item, the outcome awaits another score, and the result is not final until it has one. The revisions that held the score SHALL stay as they were.
+### Requirement: External scores given in another range
+A rescoring SHALL let go an external score of an item where the replacement gives its outcome another range than the version that scored the item until then (`specs/qti/item-processing` "External scores of a re-evaluated session"), since 5 of 10 is not 5 of 5: the replacement scores the item, the outcome awaits another score, and the result is not final until it has one. The revisions that held the score SHALL stay as they were.
 
-#### Scenario: Replacement with a lower maximum
-- **WHEN** a delivery is rescored with a version of an essay that declares a maximum of 5, and the essays of two attempts hold the external scores 8 and 4
-- **THEN** the replacement scores both, the first awaits a score, its result has the status `pending_external_scoring`, and it takes a 5 and refuses an 8, and the second keeps its 4 and is final
+#### Scenario: Replacement with another maximum
+- **WHEN** a delivery is rescored with a version of an essay that declares a maximum of 5 in the place of 10, and the essays of two attempts hold the external scores 8 and 4
+- **THEN** the replacement scores both, each awaits a score, its result has the status `pending_external_scoring`, and it takes a 5 and refuses an 8
 
-#### Scenario: Two versions that do not allow a score
-- **WHEN** a delivery is rescored with a version of an essay that declares a maximum of 5, where an attempt holds the external score 8, and then with one that declares 4
+#### Scenario: Maximum put back
+- **WHEN** a delivery is rescored with a version of an essay that declares a maximum of 5 in the place of 10, where an attempt holds the external score 8, and then with one that declares 10 again
 - **THEN** the result has gained a revision for each version, the last of which names the second, and a `result.revised` event for each, and it still awaits a score
 
 #### Scenario: Total of a test whose essay is worth less
 - **WHEN** a test counts a question of 2 points, one of 5 twice, and an essay of 10 points, one candidate has everything right and the mark 10, another misses the first question and has the mark 8, and the delivery is rescored with a version of the test whose essay is worth 8
-- **THEN** the total of 22 of the first rests on an awaited score and is 20 of 20 once the essay is given 8, and that of the second stays 18, now of 20, and final
+- **THEN** the totals of 22 and 18 each rest on an awaited score, and are 20 and 16 of 20 once the essays are given 8 and 6
 
 ### Requirement: Stimuli that a corrected test brings
 An attempt started after a rescoring with a version of the test SHALL be presented each stimulus in the version that this version of the test pins of it, whichever root the item is in. One started before SHALL keep the stimuli it started with, in the candidate's view and review and in a role's view. No score, order, or route SHALL change by a stimulus.

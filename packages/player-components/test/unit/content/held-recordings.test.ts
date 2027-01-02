@@ -9,6 +9,7 @@ import { userEvent } from "vitest/browser";
 import { itemMarkup } from "../../../samples/items.ts";
 import { ENGLISH } from "../../../src/locales/index.ts";
 import "../../../src/shell/later-components.ts";
+import { isSounding } from "../../../src/shell/sounding.ts";
 import { placeInPage } from "../../placed-item.ts";
 import {
   AUDIO,
@@ -52,8 +53,12 @@ test.for(PLACES)(
       ),
     ).toBeUndefined();
 
+    const page = item.getRootNode() as Document;
+    expect(isSounding(page)).toBe(false);
     await userEvent.click(playControl(item) as Element);
+    await expect.poll(() => isSounding(page)).toBe(true);
     await expect.poll(() => media.ended).toBe(true);
+    expect(isSounding(page)).toBe(false);
     await expect.poll(() => playControl(item)).toBeUndefined();
     // A play this short counts once its end is told of.
     await expect.poll(() => played).toEqual(countsPlays(markup) ? [1] : []);

@@ -59,7 +59,7 @@ Bila ujiannya menerima Anda hanya dengan kode, Anda langsung ke langkah 3, dan b
 
 1. Pasang headset, atau besarkan pengeras suara. Tekan **Putar suara**.
 2. "Apakah Anda mendengar suaranya?" Tekan **Ya, terdengar**, atau **Tidak**.
-3. Bila mikrofon diuji, tekan **Rekam**, bicaralah, lalu tekan **Berhenti**. Izinkan mikrofon saat browser meminta. Rekaman Anda diputar kembali, dan tetap di perangkat Anda.
+3. Bila mikrofon diuji, tekan **Rekam**, bicaralah setelah nada pendek, lalu tekan **Berhenti**. Izinkan mikrofon saat browser meminta. Rekaman Anda diputar kembali, dan tetap di perangkat Anda.
 4. "Apakah Anda mendengar suara Anda?" Tekan **Ya, terdengar**, atau **Tidak**.
 
 Bila berhasil, **Mulai ujian** muncul. Bila tidak, halaman menyebut yang perlu diperiksa, dan meminta Anda memberi tahu pengawas. Tekan **Uji lagi**, atau **Lanjutkan tanpa uji perangkat**.
@@ -83,8 +83,10 @@ flowchart TB
 | Menandai soal untuk dilihat lagi | Tekan **Tandai**. Tandanya tersimpan di perangkat ini |
 | Menyembunyikan waktu | Tekan **Sembunyikan waktu**. Waktu tampil lagi sendiri saat tinggal beberapa menit |
 | Menyorot kata | Blok kata-katanya, lalu tekan **Sorot**. Dengan papan ketik, tekan itu dulu, lalu pilih kata-katanya dengan tombol panah dan Enter. Tekan sorotan untuk menambah **Catatan**, bila catatan disediakan, atau untuk **Hapus sorotan**. Sorotan dan catatan tersimpan di perangkat ini |
+| Bekerja dengan papan ketik saja | Berpindah dengan Tab, di Safari di Mac dengan Option dan Tab. Di dalam daftar, sederet opsi, atau sederet alat, berpindah dengan tombol panah. Tekan Enter untuk memilih. Untuk mengisi bagian kosong dengan sebuah kata tanpa menyeretnya, tekan Enter pada katanya, lalu pada bagian kosongnya |
 | Mendengar rekaman yang tidak mulai sendiri | Tekan **Putar** di sampingnya. Waktu soal tetap berjalan |
-| Mencegah rekaman mulai saat pembaca layar Anda berbicara | Sebelum ujian, minta penyelenggara mencatat bahwa Anda memakai pembaca layar. Setiap rekaman lalu menunggu sampai Anda menekan **Putar**. Bila halamannya menyediakan **Putar rekaman sendiri**, menyalakannya berlaku sama mulai soal berikutnya |
+| Mencegah rekaman mulai saat pembaca layar Anda berbicara | Sebelum ujian, minta penyelenggara mencatat bahwa Anda memakai pembaca layar. Setiap rekaman lalu menunggu sampai Anda menekan **Putar**. Bila halamannya menyediakan **Putar rekaman sendiri**, menyalakannya berlaku sama mulai soal berikutnya. Sebelum menjawab lisan, persiapan yang singkat lalu menunggu sampai Anda menekan **Mulai persiapan**, supaya pembaca layar selesai membaca. Yang diberitahukan selagi rekaman diputar, seperti sisa waktu, dibacakan pembaca layar Anda sesudahnya |
+| Menjawab lisan | Halamannya menyebut berapa lama Anda boleh bersiap, lalu berbicara. Bicaralah setelah terdengar nada pendek dan muncul "Merekam. Bicaralah sekarang": pembaca layar tidak membacakannya, supaya suaranya tidak masuk ke jawaban Anda. Anda menjawab sekali saja. Hanya bila jawaban Anda terpotong oleh jeda atau mikrofon yang terputus, **Jawab lagi** memberi Anda kesempatan menjawab dari awal |
 | Menjawab lisan saat halaman menyebut "Belum ada suara yang terdengar" | Bicaralah lebih keras, atau periksa apakah mikrofon tersambung dan menyala. Perekaman tetap berjalan |
 | Mengecek jawaban, bila disediakan | Tekan **Cek jawaban saya** di bawah soal, lalu baca pembahasannya. "Sisa kesempatan: …" menyebut berapa kali Anda masih boleh mengubah jawaban dan mengeceknya lagi. Jawaban yang tidak Anda cek tetap dihitung |
 | Beristirahat, bila Anda boleh | Tekan **Istirahat**. Soalnya ditutup, waktu Anda berhenti, dan halamannya menampilkan sisa waktu istirahat. Tekan **Lanjutkan tes** saat Anda kembali. Setelah waktu istirahat habis, waktu tes berjalan lagi sendiri. Istirahat mengakhiri rekaman yang sedang berjalan |
@@ -123,13 +125,13 @@ Sebagian ujian menampilkan hasil Anda begitu Anda selesai, dan membiarkan Anda m
 
 Anda bisa memilih sampai ujian ditutup, yang waktunya tertulis di halaman itu. Bila Anda tidak memilih, hasilnya dipertahankan. Bila halamannya tertutup lebih dulu, masukkan kode yang sama lagi. Selama skor ujian dihitung ulang, halaman menyebutnya, dan menawarkan pilihannya setelah skor Anda ada. Bila skor Anda berubah setelah Anda membacanya, atau dihitung ulang saat Anda memilih, halaman menyebutkan bahwa pilihan Anda tidak disimpan, dan menampilkan skor itu untuk dipilih lagi.
 
-Hasil yang dibatalkan tetap batal, dengan satu pengecualian: bila skor kelak dihitung ulang dan skor Anda berubah, kode yang sama menampilkannya, dan Anda masih bisa mempertahankannya kapan saja.
+Hasil yang dibatalkan tetap batal, dengan satu pengecualian: bila skor kelak dihitung ulang dan skor Anda berubah, kode yang sama menampilkannya, dan Anda masih bisa mempertahankannya, sampai skor Anda berubah lagi.
 
 ## Hasil Anda
 
 Masukkan kode yang sama lagi setelah hasil Anda dirilis. Sebelum itu: "Hasilnya belum dirilis. Masukkan kode yang sama lagi nanti." Bila hasil tidak ditampilkan di sini, pemberi kode memberitahukannya kepada Anda.
 
-**Hasil Anda** menampilkan skor Anda sebagai "… dari …", dan, bila ujiannya menampilkannya, "Peringkat … dari …". Sebelum ujian ditutup ini peringkat sejauh ini, yang bisa baru muncul setelah setengah menit. Setelah ujian ditutup pun ini masih peringkat sejauh ini sampai hasil peserta lain masuk semua: halaman menyebut berapa hasil yang masih ditunggu, dan belum menyebut batas peringkat. Peringkat final masih bisa berubah bila sebuah skor dikoreksi, atau ada peserta yang dikeluarkan atau dimasukkan kembali. Halaman lalu menyebut kapan posisi Anda berubah. Bila Anda boleh mengerjakannya beberapa kali, halaman menyebut kesempatan pertama atau terakhir tiap orang yang menentukan peringkat, dan berapa kali lagi Anda bisa mengerjakannya. Bila sebagian jawaban masih menunggu penilai, atau ada skor yang menyusul, halaman menyebut bahwa hasil ini bisa berubah. Selama skor ujian dihitung ulang, halaman menyebutnya, dan kode yang sama menampilkan skor Anda nanti. Bila ujiannya menampilkannya, **Komentar penilai** menyebut alasan penilai memberi skor itu; bila dua penilai memberikannya bersama, Anda membaca keduanya. Bila Anda masih punya kesempatan, halaman dengan **Mulai ujian** menampilkan hasil sebelumnya, beserta jawaban dan laporannya.
+**Hasil Anda** menampilkan skor Anda sebagai "… dari …", dan, bila ujiannya menampilkannya, "Peringkat … dari …". Sebelum ujian ditutup ini peringkat sejauh ini, yang bisa baru muncul setelah setengah menit. Setelah ujian ditutup pun ini masih peringkat sejauh ini sampai hasil peserta lain masuk semua: halaman menyebut berapa hasil yang masih ditunggu, dan belum menyebut batas peringkat. Peringkat final masih bisa berubah bila sebuah skor dikoreksi, atau ada peserta yang dikeluarkan atau dimasukkan kembali. Halaman lalu menyebut kapan posisi Anda, atau apakah Anda masuk dalam batasnya, berubah. Bila Anda boleh mengerjakannya beberapa kali, halaman menyebut kesempatan pertama atau terakhir tiap orang yang menentukan peringkat, dan berapa kali lagi Anda bisa mengerjakannya. Bila sebagian jawaban masih menunggu penilai, atau ada skor yang menyusul, halaman menyebut bahwa hasil ini bisa berubah. Selama skor ujian dihitung ulang, halaman menyebutnya, dan kode yang sama menampilkan skor Anda nanti. Bila ujiannya menampilkannya, **Komentar penilai** menyebut alasan penilai memberi skor itu; bila dua penilai memberikannya bersama, Anda membaca keduanya. Bila Anda masih punya kesempatan, halaman dengan **Mulai ujian** menampilkan hasil sebelumnya, beserta jawaban dan laporannya.
 
 | Tulisannya | Artinya |
 |---|---|
@@ -138,19 +140,19 @@ Masukkan kode yang sama lagi setelah hasil Anda dirilis. Sebelum itu: "Hasilnya 
 | "di antara 25 peserta" setelah skor, misalnya "612,4 di antara 25 peserta" | Seberapa jauh Anda di atas atau di bawah para peserta itu: di tryout, 500 adalah titik tengahnya. Skor ini bergantung pada siapa saja yang ikut, jadi tidak bisa dibandingkan dengan ujian lain, dan di antara sedikit peserta tidak banyak berarti: satu jawaban benar lagi bisa mengubahnya jauh |
 | "Tidak ada skor" | Skor dari jawaban Anda tidak bisa dihitung. Tanyakan kelanjutannya kepada pemberi kode Anda |
 | "Lulus", dengan Ya atau Tidak | Apakah skor Anda cukup untuk lulus, secara keseluruhan dan di tiap bagian yang meminta skor sendiri |
-| "Anda masuk dalam batas peringkat", atau "di luar" | Apakah peringkat Anda termasuk yang diterima oleh aturan di sampingnya |
+| "Anda masuk dalam batas peringkat", atau "di luar" | Apakah peringkat Anda termasuk yang diterima oleh aturan di sampingnya. Sebagian aturan hanya menghitung yang lulus: bila Anda tidak lulus, halaman menyebutnya |
 | "Skor: … dari …", di atas jawaban Anda | Poin Anda untuk soal ini, dan poin tertingginya. Skor seluruh ujian dari 100 adalah bagian Anda dari semua poin: 26 dari 35 poin menjadi 74,29. Ada tes yang memberi soal tertentu bobot lebih, atau menghitung skornya dengan cara lain; tanyakan kepada pemberi kode Anda |
-| "Soal ini dianulir: semua peserta mendapat poinnya.", di atas jawaban Anda | Soal itu ternyata bermasalah. Anda mendapat seluruh poinnya, apa pun jawaban Anda, dan tidak ada jawaban yang ditampilkan sebagai jawaban benar |
+| "Soal ini dianulir: semua peserta mendapat poinnya.", di atas jawaban Anda | Soal itu ternyata bermasalah. Anda mendapat seluruh poinnya, apa pun jawaban Anda, dan tidak ada jawaban yang ditampilkan sebagai jawaban benar. Begitu juga semua peserta lain: peringkat atau skor yang membandingkan Anda dengan mereka bisa turun karenanya, juga bila jawaban Anda benar |
 
 Tes lain yang sejenis akan memberi Anda skor yang sedikit lebih tinggi atau lebih rendah. Bagi orang di tengah, kemampuannya biasanya terpaut sejauh ini dari skornya:
 
 | Banyak soal | Skor dengan 1 poin per soal | Skor dengan nilai tengah 500 |
 |---|---|---|
-| 20 | 2 poin | 37 poin |
-| 40 | 3 poin | 27 poin |
-| 60 | 4 poin | 22 poin |
+| 20 | 2 poin | 40 sampai 65 poin |
+| 40 | 3 poin | 30 sampai 50 poin |
+| 60 | 4 poin | 25 sampai 45 poin |
 
-Bagi satu dari tiga orang jaraknya lebih besar, dan pada skala kedua juga bila skornya jauh dari 500. Bila tiap soal bernilai 5 poin, angka pertama menjadi 5 kali lipat. Jadi, selisih dua peserta yang tidak lebih besar dari ini bisa saja kebetulan.
+Bagi satu dari tiga orang jaraknya lebih besar, dan pada skala kedua juga bila skornya jauh dari 500. Soal yang sering benar karena ditebak, atau yang kurang membedakan siapa yang mampu, membuat jaraknya mendekati angka yang besar. Bila tiap soal bernilai 5 poin, angka pertama menjadi 5 kali lipat. Kebetulan menggeser skor kedua peserta, sehingga dua orang yang sama mampunya bisa terpaut sampai tiga kali jarak ini.
 
 | Untuk | Tekan |
 |---|---|
@@ -167,7 +169,7 @@ Bila ujiannya menerbitkan laporan skor, laporan Anda terbit setelah hasil Anda f
 Untuk siapa pun yang diberi laporan skor, misalnya sekolah atau pemberi kerja.
 
 1. Pindai kode QR laporan itu, atau buka alamat yang tercetak di sampingnya sebagai "Halaman laporan". Atau buka halaman **Periksa laporan skor** milik organisasi penerbitnya, lalu ketik **Nomor laporan**: 16 huruf dan angka. Tekan **Periksa**.
-2. "Laporan ini berlaku, dan memuat yang berikut." Cocokkan nama, skor, dan nomornya dengan kertasnya: kertas yang memakai nomor laporan lain berbeda isinya dengan halaman itu.
+2. "Laporan ini berlaku, dan memuat yang berikut." Cocokkan nama, skor, dan nomornya dengan kertasnya: kertas yang memakai nomor laporan lain berbeda isinya dengan halaman itu. Dua orang bisa bernama sama: halaman itu tidak membenarkan "Nomor pendaftaran" di kertas, jadi mintalah bukti identitas. Skor yang berubah bisa baru tampak di sini setelah satu menit.
 
 "Laporan ini ditarik pada …" berarti laporan itu tidak berlaku lagi. Bila halamannya menyebutkan bahwa laporan yang lebih baru telah menggantikannya, mintalah nomornya. "Tidak ada laporan dengan nomor ini." bisa berarti dua hal. Mungkin nomornya salah ketik, jadi cocokkan dengan kertasnya. Mungkin juga organisasinya tidak lagi menyimpan ujian atau data peserta itu, dan laporannya tetap asli. Tanyakan kepada organisasi yang tercetak di samping "Diterbitkan oleh".
 

@@ -388,8 +388,11 @@ export class CandidateClient {
       save: upload.save,
       revision: String(upload.revision),
     });
-    if (upload.name !== undefined) {
-      query.set("name", upload.name);
+    for (const name of ["name", "state"] as const) {
+      const text = upload[name];
+      if (text !== undefined) {
+        query.set(name, text);
+      }
     }
     return this.#send(
       {

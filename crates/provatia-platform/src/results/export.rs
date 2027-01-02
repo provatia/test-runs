@@ -67,7 +67,8 @@ const COLUMNS: [&str; 11] = [
     "withdrawn",
 ];
 
-/// Those that only some exports have, after [`COLUMNS`].
+/// Those after [`COLUMNS`]: `terminated` in each export, and the others in
+/// some.
 const COLUMNS_OF_SOME: [&str; 7] = [
     "report_number",
     "withdrawn_report_numbers",
@@ -104,7 +105,7 @@ pub(crate) struct ExportQuery {
     summary = "Export the results of an examination",
     description = "The results of a published or closed examination as comma-separated values: a first line that \
                    names the columns `reference`, `name`, `room`, `groups`, `attempt`, `attempt_id`, `status`, \
-                   `started_at`, `completed_at`, `released_at`, `withdrawn`, `report_number` and `withdrawn_report_numbers` in one with score reports, `sections_cut_short` in one whose test has an adaptive section, `terminated`, `rank`, and `rank_final` in an examination that ranks, `within_cut` in one whose rank states a cut, empty until the ranks are final, and each outcome the test declares, and a \
+                   `started_at`, `completed_at`, `released_at`, `withdrawn`, `report_number` and `withdrawn_report_numbers` in one with score reports, `sections_cut_short` in one whose test has an adaptive section, `terminated`, `rank` and `rank_final` in an examination that ranks, `within_cut` in one whose rank states a cut, empty until the ranks are final, and each outcome the test declares, and a \
                    row for each attempt, and on request for each candidate who made none, in the order of the candidates' references. The rank of an entry stands in the row of the attempt it is ranked by, and is empty where that attempt's result has changed since the ranks were computed. The names of the groups the candidate is in stand with `;` between two. \
                    `report_number` is that of the report issued for the attempt, and `withdrawn_report_numbers` are those withdrawn since, with a space between two: once the examination is deleted, nothing else tells them. \
                    The sections a CAT engine's failure cut short are named by their QTI \
@@ -371,9 +372,7 @@ impl Export {
             within_cut,
         ] = COLUMNS_OF_SOME;
         let reports = self.reports.then_some([report, withdrawn_reports]);
-        let rank = ranking
-            .into_iter()
-            .flat_map(|_| [terminated, rank, rank_final]);
+        let rank = ranking.map(|_| [rank, rank_final]);
         let cut = ranking.and_then(|ranking| ranking.cut.then_some(within_cut));
         let cut_short = self.adaptive.then_some(sections_cut_short);
         csv::write([COLUMNS
@@ -381,7 +380,8 @@ impl Export {
             .copied()
             .chain(reports.into_iter().flatten())
             .chain(cut_short)
-            .chain(rank)
+            .chain([terminated])
+            .chain(rank.into_iter().flatten())
             .chain(cut)
             .chain(self.headings.iter().map(String::as_str))])
     }
@@ -550,9 +550,9 @@ fn written(
         let unattempted = held.unattempted.filter(|_| attempts.is_empty());
         let unattempted = unattempted.map(|state| {
             let of_reports = reports.map_or(0, |_| 2);
-            let of_ranks = cut.map_or(0, |cut| 3 + usize::from(cut));
-            let of_some = of_reports + usize::from(adaptive) + of_ranks;
-            row_without_attempt((&record, &place), state, of_some + count)
+            let of_ranks = cut.map_or(0, |cut| 2 + usize::from(cut));
+            let more = of_reports + usize::from(adaptive) + 1 + of_ranks + count;
+            row_without_attempt((&record, &place), state, more)
         });
         let of_attempts = attempts.into_iter().map(move |attempt| {
             let ranked = cut.map(|cut| {
@@ -565,9 +565,7 @@ fn written(
                         .and_then(|ranked| ranked.within_cut)
                         .map_or_default(|within| within.to_string())
                 });
-                [attempt.attempt.terminated.to_string(), rank, is_final]
-                    .into_iter()
-                    .chain(within)
+                [rank, is_final].into_iter().chain(within)
             });
             let cut_short = adaptive.then(|| {
                 attempt.result.as_ref().map_or_default(|result| {
@@ -583,7 +581,9 @@ fn written(
                 let of_it = reports.get(&attempt.attempt.id);
                 of_it.map_or_default(|of_it| [of_it.issued.clone(), of_it.withdrawn.join(" ")])
             });
-            let stated = numbers.into_iter().flatten().chain(cut_short);
+            let stated = (numbers.into_iter().flatten())
+                .chain(cut_short)
+                .chain([attempt.attempt.terminated.to_string()]);
             row(
                 (&record, &place, held),
                 attempt,

@@ -40,9 +40,13 @@ export const KEY = keyOf();
 const HEADING =
   /^(?:[\p{L}\p{N}.]+\s+){0,3}(?:answers?|jawaban|keys?|kunci)(?:\s+[\p{L}\p{N}/&-]+){0,6}\s*:?$/iu;
 
-/** Whether `words` head the answers of the questions before them. */
+/**
+ * Whether `words` head the answers of the questions before them. Columns that
+ * stand beside one another repeat their headings.
+ */
 export function headsAnswers(words: string): boolean {
-  return /^\p{Lu}/u.test(words) && HEADING.test(words);
+  const heading = [...new Set(words.split("\t"))].join(" ");
+  return /^\p{Lu}/u.test(heading) && HEADING.test(heading);
 }
 
 /** What heads a part of a text: `B. Essays`, `II. Essays`, or `Part 2`. */
@@ -72,4 +76,36 @@ export function keyedOf(words: string, pattern: RegExp): Keys | undefined {
   return keys.length > 0 && (heading === "" || HEADING.test(heading))
     ? { heading, keys }
     : undefined;
+}
+
+/** The number of a question, alone in its cell. */
+const NUMBER = /^\d{1,3}[.)]?$/;
+
+/**
+ * The keys in two rows, of which `above` has the numbers of the questions, and
+ * `below` the answer beneath each, as `pattern` matches it behind its number.
+ */
+export function keysAcross(
+  above: readonly string[],
+  below: readonly string[],
+  pattern: RegExp,
+): Keys | undefined {
+  const from = above.findIndex((cell) => NUMBER.test(cell));
+  const headings = [...above.slice(0, from), ...below.slice(0, from)];
+  const columns = Array.from(
+    { length: Math.max(above.length, below.length) - from },
+    (_none, index) => [above[from + index] ?? "", below[from + index] ?? ""],
+  ).filter((cells) => cells.some((cell) => cell !== ""));
+  if (
+    from === -1 ||
+    (from === 0 && columns.length < 2) ||
+    !columns.every(
+      ([number = "", answer]) => NUMBER.test(number) && answer !== "",
+    )
+  ) {
+    return undefined;
+  }
+  const words = [...headings, ...columns.map((cells) => cells.join(" "))];
+  const keyed = keyedOf(words.join(" ").trim(), pattern);
+  return keyed?.keys.length === columns.length ? keyed : undefined;
 }

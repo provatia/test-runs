@@ -281,13 +281,25 @@ impl OutcomeDeclaration {
         Writer::document(self)
     }
 
+    /// The least and the greatest number that an external scorer gives the
+    /// outcome, each where there is one: its `normal-minimum` and its
+    /// `normal-maximum`. That of an outcome a human scores starts at the
+    /// default minimum, 0, where it declares a maximum alone; one a machine
+    /// scores may be an ability, which lies below 0 as well (interpretation
+    /// INT-044).
+    #[must_use]
+    pub fn score_range(&self) -> (Option<f64>, Option<f64>) {
+        let maximum = self.normal_maximum.as_ref().map(|bound| *bound.value());
+        let declared = self.normal_minimum.as_ref().map(|bound| *bound.value());
+        let default = (maximum.is_some() && self.external_scored == Some(ExternalScored::Human))
+            .then_some(0.0);
+        (declared.or(default), maximum)
+    }
+
     /// Why an external scorer cannot give the outcome `value`: a float that
-    /// is not finite (`NaN`, `INF`, `-INF`), or a number outside the range
-    /// from its `normal-minimum` to its `normal-maximum`. That of an outcome
-    /// a human scores starts at the default minimum, 0, where it declares a
-    /// maximum alone; one a machine scores may be an ability, which lies
-    /// below 0 as well (interpretation INT-044). `None` for a value within
-    /// the range, or no number.
+    /// is not finite (`NaN`, `INF`, `-INF`), or a number outside its
+    /// [`score_range`](Self::score_range). `None` for a value within the
+    /// range, or no number.
     ///
     /// ```
     /// use provatia_qti::{OutcomeDeclaration, Single, VariableValue, xml};
@@ -306,6 +318,7 @@ impl OutcomeDeclaration {
         if matches!(value, VariableValue::Record(_)) {
             return None;
         }
+        let (minimum, maximum) = self.score_range();
         value.singles().find_map(|single| {
             let number = match single {
                 Single::Integer(integer) => {
@@ -322,20 +335,15 @@ impl OutcomeDeclaration {
                 Single::Float(float) => *float,
                 _ => return None,
             };
-            match (&self.normal_minimum, &self.normal_maximum) {
-                (_, Some(maximum)) if number > *maximum.value() => {
-                    Some(format!("{number} exceeds the declared maximum {maximum}"))
-                }
-                (Some(minimum), _) if number < *minimum.value() => {
-                    Some(format!("{number} is below the declared minimum {minimum}"))
-                }
-                (None, Some(_))
-                    if number < 0.0 && self.external_scored == Some(ExternalScored::Human) =>
-                {
-                    Some(format!("{number} is below the default minimum 0"))
-                }
-                _ => None,
+            if let Some(maximum) = maximum.filter(|maximum| number > *maximum) {
+                return Some(format!("{number} exceeds the declared maximum {maximum}"));
             }
+            let minimum = minimum.filter(|minimum| number < *minimum)?;
+            let stated = match self.normal_minimum {
+                Some(_) => "declared",
+                None => "default",
+            };
+            Some(format!("{number} is below the {stated} minimum {minimum}"))
         })
     }
 }

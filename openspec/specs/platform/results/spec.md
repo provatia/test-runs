@@ -43,11 +43,11 @@ The assessment platform SHALL return to a request with `results:read` the attemp
 - **THEN** both attempts are returned, each with its examination's title and its `SCORE`
 
 ### Requirement: Reading a result
-The assessment platform SHALL return to a request with `results:read` the result of one attempt with its status, its outcomes, when it was released and by whom, if it was, and each revision of it with its time and what made it: `completion`, `mark`, `correction`, `outcome_given`, `cohort_scores`, `rescored`, or `last_report`, once a CAT engine has counted the last answers after the end of the attempt.
+The assessment platform SHALL return to a request with `results:read` the result of one attempt with its status, its outcomes, when it was released and by whom, if it was, each termination of the attempt that a request asked for and its lifting, with who asked for it, when, and why, and each revision of it ("Revisions of a result").
 
-#### Scenario: Revisions after a correction
-- **WHEN** an administrator reads the result of an attempt whose one essay was marked and then corrected
-- **THEN** the result lists a revision `completion`, then a `mark`, and then a `correction`
+#### Scenario: Attempt terminated and cleared
+- **WHEN** an administrator reads the result of an attempt that was terminated for misconduct, and whose termination was lifted after the close
+- **THEN** the result lists the termination with its reason and who asked for it, and after it the lifting with its own
 
 #### Scenario: Who released a result
 - **WHEN** an administrator releases the results of an examination and another reads the result of one of its attempts
@@ -56,6 +56,13 @@ The assessment platform SHALL return to a request with `results:read` the result
 #### Scenario: Result without the content scope
 - **WHEN** a platform credential with `results:read` and without `content:read` reads the same result
 - **THEN** it is returned with its status, outcomes, and revisions, and with no file and no comment
+
+### Requirement: Revisions of a result
+Each revision of a result SHALL state its time and what made it: `completion`, `mark`, `correction`, `outcome_given`, `cohort_scores`, `rescored`, or `last_report`, once a CAT engine has counted the last answers after the end of the attempt. A `correction` SHALL name the response it corrected, with the score it replaced and the one it gave.
+
+#### Scenario: Revisions after a correction
+- **WHEN** an administrator reads the result of an attempt whose one essay was marked and then corrected
+- **THEN** the result lists a revision `completion`, then a `mark`, and then a `correction`, which names the essay, its points before and after, and the total before and after
 
 ### Requirement: Moment an attempt completed
 Wherever the assessment platform says when an attempt completed, in the results, the revision `completion` of one, their export, a score report, and the report of an examination, it SHALL give the moment the kernel does (`specs/kernel/results` "Moment an attempt completed"), and by that moment it SHALL tell the candidate whether their time or their examination ended the attempt, however late the kernel or the assessment platform came to it.
@@ -318,8 +325,8 @@ An export SHALL leave empty an outcome that rests on a score still awaited (`spe
 - **WHEN** an administrator exports the results of a candidate who ended a test with `SCORE` 25, whose `NILAI_AKHIR` is computed from `SCORE` and the score `SKD` from elsewhere, before `SKD` is given and after it is given as 350
 - **THEN** the row first holds `awaiting_outcome`, 25 as `SCORE`, and nothing as `SKD` and `NILAI_AKHIR`, and then `final`, 350, and the final score
 
-### Requirement: Columns of an adaptive or a ranked examination
-An export SHALL hold, between `withdrawn` and the outcomes, the column `sections_cut_short` in an examination whose test has an adaptive section, `terminated`, `rank`, and `rank_final` in one that states a rank, and `within_cut` where its rank states a cut, empty until the ranks are final (`specs/platform/ranks` "Final rank").
+### Requirement: Columns before the outcomes
+An export SHALL hold, between `withdrawn` and the outcomes, the column `sections_cut_short` in an examination whose test has an adaptive section, `terminated` in every one, `rank` and `rank_final` in one that states a rank, and `within_cut` where its rank states a cut, empty until the ranks are final (`specs/platform/ranks` "Final rank").
 
 #### Scenario: Export with a rank
 - **WHEN** an administrator exports the results of an examination that ranks, of 3 entries with one attempt each, one of them cancelled
@@ -328,6 +335,10 @@ An export SHALL hold, between `withdrawn` and the outcomes, the column `sections
 #### Scenario: Export of a terminated attempt
 - **WHEN** an administrator exports the results of an examination that ranks, of 2 entries with one attempt each, one of them terminated by an invigilator
 - **THEN** its row holds `true` as `terminated` and an empty `rank`, and the other `false` and 1
+
+#### Scenario: Export of a terminated attempt without ranks
+- **WHEN** an administrator exports the results of an examination without a rank, of 2 entries with one attempt each, one of them terminated by an invigilator
+- **THEN** its row holds `true` as `terminated`, before the outcomes, and the other `false`
 
 #### Scenario: Export with a cut
 - **WHEN** an administrator exports the results of an examination whose rank states a cut, of 3 entries with one attempt each, ranked 1 and 2 within the cut and 3 outside it

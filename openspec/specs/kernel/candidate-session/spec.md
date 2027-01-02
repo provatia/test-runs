@@ -930,11 +930,15 @@ Every JSON response to a candidate that carries the remaining times SHALL carry 
 - **THEN** the item view carries 5 warning minutes
 
 ### Requirement: Files of portable custom interactions
-The kernel SHALL accept a file whose media type is of the type `audio` as the response of the recording interaction (`specs/player/rendering` "Recorded spoken answer"), bound to a response of base type `file`, within the 20 MB and as the other rules of "Candidate files" state, and SHALL refuse a file of another type.
+The kernel SHALL accept a file whose media type is of the type `audio` as the response of the recording interaction (`specs/player/rendering` "Recorded spoken answer"), bound to a response of base type `file`, within the 20 MB and as the other rules of "Candidate files" state, with the state that the interaction reports with it, and SHALL refuse a file of another type.
 
 #### Scenario: Recording of a portable custom interaction
 - **WHEN** a candidate uploads an `audio/webm` file of 400 KB as the response of the recording interaction, bound to a response of single cardinality and base type `file`
 - **THEN** the response is recorded and the candidate can retrieve the file during the attempt
+
+#### Scenario: Recording with the state of its interaction
+- **WHEN** a candidate uploads a recording with the state `cut 5.0`
+- **THEN** the item view carries that state with the recording; an upload to an upload interaction with a state is refused, and records nothing
 
 #### Scenario: File of a portable custom interaction too large
 - **WHEN** a candidate uploads a file of 21 MB as the response of that interaction

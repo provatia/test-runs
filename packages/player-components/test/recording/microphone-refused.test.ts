@@ -91,7 +91,7 @@ test("a response that holds a recording is shown as recorded, and the interactio
   await component.updateComplete;
   // A request for the microphone would have been refused by now.
   await new Promise(requestAnimationFrame);
-  expect(said(component)).toBe("Your answer is recorded.");
+  expect(said(component)).toBe("The answer is recorded.");
   expect(timer(component)).toBeUndefined();
   expect(reported).toEqual([]);
 });

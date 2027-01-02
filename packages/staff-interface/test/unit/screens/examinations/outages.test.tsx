@@ -5,12 +5,14 @@ import { expect, test } from "vitest";
 import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
 import { ExaminationScreen } from "../../../../src/screens/examinations/examination.tsx";
 import { Invigilation } from "../../../../src/screens/examinations/invigilation/screen.tsx";
+import { ReportScreen } from "../../../../src/screens/examinations/report.tsx";
 import { RoomScreen } from "../../../../src/screens/examinations/rooms/room.tsx";
 import { shownWindow } from "../../../../src/time/shown.ts";
 import { answerRequests, showScreen } from "../../../support.tsx";
 import { COORDINATOR, DRAFT, EMPTY_ROOM, roomWith } from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
+const REPORT = EXAMINATIONS.report;
 
 /** The two outages of the examination, as the platform tells of them. */
 const OUTAGES = [
@@ -61,5 +63,63 @@ test.for([
     expect(told.split(WORDS.timeStoodStill)).toHaveLength(2);
 
     expect(await textOf(screen, {}, title)).not.toContain(WORDS.timeStoodStill);
+  },
+);
+
+/** platform/outages#Report after an outage */
+test.for([
+  ["whole", "", "09:50:00Z", true],
+  ["room in whose hours it fell", "?room=Lab+2", "09:50:00Z", true],
+  ["room that was over before it", "?room=Lab+2", "08:40:00Z", false],
+  ["room that opened after it", "?room=Lab+3", "09:50:00Z", false],
+] as const)(
+  "the report of a %s says when Provatia could not be reached where it was then: %s",
+  async ([, query, completed, isTold]) => {
+    history.replaceState(null, "", query === "" ? "/" : query);
+    answerRequests((path) =>
+      path.includes("/report")
+        ? {
+            examination: "exm_1",
+            title: "Mars",
+            attendance: [
+              {
+                entry: "ent_1",
+                name: "Ani",
+                number: 1,
+                room: null,
+                state: "completed",
+                attempts: [
+                  {
+                    attempt: "att_1",
+                    started_at: "2027-01-11T08:30:00Z",
+                    completed_at: `2027-01-11T${completed}`,
+                  },
+                ],
+              },
+            ],
+            happenings: [],
+            staff: [],
+            signatures: [],
+          }
+        : path === "/v1/examinations/exm_1"
+          ? {
+              ...DRAFT,
+              state: "closed",
+              outages: OUTAGES.slice(1),
+              rooms: [
+                roomWith("Lab 2", 1),
+                {
+                  ...roomWith("Lab 3", 1),
+                  opens_at: "2027-01-11T09:30:00Z",
+                  closes_at: "2027-01-11T10:00:00Z",
+                },
+              ],
+            }
+          : { data: [] },
+    );
+    const { host } = showScreen(<ReportScreen id="exm_1" maySign />);
+    await expect.poll(() => host.textContent).toContain(REPORT.unsigned);
+    expect(host.textContent.includes(WORDS.timeStoodStill)).toBe(isTold);
+    expect(host.textContent.includes(REPORT.nothingHappened)).toBe(!isTold);
   },
 );

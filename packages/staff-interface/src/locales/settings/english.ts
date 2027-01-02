@@ -227,6 +227,10 @@ export const ENGLISH = {
     none: "Nothing is recorded. Try a longer time, or a wider choice.",
     ofActor: "What they did",
     changesTo: (name: string) => `Who changed ${name}`,
+    /** Of a candidate, before the link to the page that lists their results. */
+    ofTheirResults:
+      "What was done to a result of theirs is not listed here. It stands with the result, under “How this result came about”.",
+    theirResults: "See their results",
     everything: "See the whole audit trail",
     unchanged: "Nothing is recorded of it for this choice.",
     /** What a change gave another value, with the one after and before it. */

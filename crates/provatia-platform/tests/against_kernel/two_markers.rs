@@ -2,6 +2,7 @@
 //! adjudication of the responses no resolution settles.
 
 use provatia_kernel_client::{QtiIdentifier, ResultStatus};
+use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
 use provatia_platform::id::ResponseToMarkId;
 use provatia_platform::marking::settlements;
@@ -9,8 +10,11 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::instance::{Answer, SendChecked};
-use crate::rescoring::rescore_essay;
-use crate::support::{Published, essay_package, essays_written, names_any, the_attempt};
+use crate::rescoring::{rescore_essay, rescored_unread};
+use crate::support::{
+    Published, essay_package, essay_worth, essays_written, essays_written_through, names_any,
+    the_attempt,
+};
 
 /// The outcome of the essay a person scores, with its base type: `SCORE`
 /// is a float, as QTI 3.0.1 requires of it.
@@ -158,13 +162,15 @@ pub(crate) async fn send_due(published: &Published) {
     }
 }
 
-/// The marks the database holds: those that count, and those whose scores
-/// the kernel refused.
+/// The marks the database holds: those in the ranges of the version that scores
+/// their response, and those in others.
 pub(crate) async fn marks_held(published: &Published) -> (i64, i64) {
-    sqlx::query_as("SELECT count(*) FILTER (WHERE refusal IS NULL), count(refusal) FROM marks")
-        .fetch_one(&published.instance.database.pool)
-        .await
-        .expect("the marks")
+    sqlx::query_as(
+        "SELECT count(*) FILTER (WHERE other_ranges IS NULL), count(other_ranges) FROM marks",
+    )
+    .fetch_one(&published.instance.database.pool)
+    .await
+    .expect("the marks")
 }
 
 /// platform/marking#First of two marks
@@ -307,15 +313,12 @@ async fn a_mean_that_is_no_whole_number_of_an_integer_outcome_awaits_adjudicatio
     assert_eq!(state(&published).await, "awaiting_adjudication");
 }
 
-/// platform/marking#Maximum lowered between two marks
+/// platform/marking#First of two marks given in another range
 #[tokio::test]
-async fn two_marks_whose_score_lies_outside_the_lowered_range_await_adjudication() {
+async fn a_second_mark_settles_nothing_with_a_first_out_of_other_points() {
     let (published, [first, second]) = essay_of_two_markers(SCORE, 1.0, "higher").await;
     let administrator = published
         .staff_session("dewi@example.org", &[Role::Administrator])
-        .await;
-    let third = published
-        .staff_session("citra@example.org", &[Role::Marker])
         .await;
     take_and_mark(&published, &first, &json!(5)).await;
     rescore_essay(&published, &administrator, 4).await;
@@ -323,16 +326,67 @@ async fn two_marks_whose_score_lies_outside_the_lowered_range_await_adjudication
     let other = take_and_mark(&published, &second, &json!(4)).await;
 
     assert_eq!(other.status(), StatusCode::CREATED, "{}", other.text());
-    assert_eq!(state(&published).await, "awaiting_adjudication");
-    let taken: Value = take_adjudication(&published, &third).await.json();
-    assert_eq!(taken["outcomes"][0]["maximum"], 4.0);
-    let response = taken["id"].as_str().expect("an identifier");
-    let decided = published
-        .mark(&third, response, &json!({ "SCORE": 3 }))
-        .await;
-    assert_eq!(decided.status(), StatusCode::CREATED, "{}", decided.text());
+    assert_eq!(state(&published).await, "awaiting_second");
+    let anew = take_and_mark(&published, &first, &json!(3)).await;
+    assert_eq!(anew.status(), StatusCode::CREATED, "{}", anew.text());
+    assert_eq!(marks_held(&published).await, (2, 1));
     let (status, _, score) = result(&published).await;
-    assert_eq!((status, score), (ResultStatus::Final, Some(3.0)));
+    assert_eq!((status, score), (ResultStatus::Final, Some(4.0)));
+}
+
+/// The follower has yet to read that the rescoring reached the response, whose
+/// first mark counts until then. With the second it would ask for a third
+/// marker, to decide between 4 of 5 and 8 of 10.
+#[tokio::test]
+async fn a_second_mark_right_after_a_rescoring_settles_nothing_with_a_first_out_of_other_points() {
+    let proxy = RecordingProxy::start().await;
+    let marking = json!({ "markers": 2, "tolerance": 1, "resolution": "higher" });
+    let content = (&essay_package()[..], 1);
+    let published = essays_written_through(proxy.url().as_str(), content, &marking).await;
+    let first = published
+        .staff_session("ani@example.org", &[Role::Marker])
+        .await;
+    let second = published
+        .staff_session("budi@example.org", &[Role::Marker])
+        .await;
+    let given = take_and_mark(&published, &first, &json!(4)).await;
+    assert_eq!(given.status(), StatusCode::CREATED, "{}", given.text());
+    let page = rescored_unread(&proxy, &published, &essay_worth(10)).await;
+
+    let other = take_and_mark(&published, &second, &json!(8)).await;
+
+    assert_eq!(other.status(), StatusCode::CREATED, "{}", other.text());
+    assert_eq!(state(&published).await, "awaiting_second");
+    assert_eq!(marks_held(&published).await, (1, 1));
+    page.release();
+}
+
+/// platform/marking#Adjudication between two marks given in another range
+#[tokio::test]
+async fn two_marks_that_await_adjudication_wait_once_the_range_is_another() {
+    let (published, [first, second]) = essay_of_two_markers(SCORE, 1.0, "higher").await;
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+    let third = published
+        .staff_session("citra@example.org", &[Role::Marker])
+        .await;
+    for (marker, points) in [(&first, 2), (&second, 5)] {
+        take_and_mark(&published, marker, &json!(points)).await;
+    }
+    assert_eq!(state(&published).await, "awaiting_adjudication");
+
+    rescore_essay(&published, &administrator, 10).await;
+
+    assert_eq!(state(&published).await, "awaiting_first");
+    let nothing = take_adjudication(&published, &third).await;
+    assert_eq!(nothing.json::<Value>()["code"], "no_response_to_mark");
+    let reopened: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM events WHERE type = 'response.reopened'")
+            .fetch_one(&published.instance.database.pool)
+            .await
+            .expect("the events");
+    assert_eq!(reopened, 1);
 }
 
 #[tokio::test]
@@ -385,11 +439,12 @@ async fn a_marker_who_gave_neither_mark_adjudicates_shown_both_without_their_mar
     assert!(!names_any(taken.text(), "stf_"), "a mark names its marker");
     let taken: Value = taken.json();
     assert_eq!(taken["id"], response);
+    let ranges = json!({ "SCORE": { "minimum": 0.0, "maximum": 5.0 } });
     assert_eq!(
         taken["marks"],
         json!([
-            { "values": { "SCORE": 2.0 }, "comment": "Names rust alone." },
-            { "values": { "SCORE": 5.0 } },
+            { "values": { "SCORE": 2.0 }, "ranges": ranges, "comment": "Names rust alone." },
+            { "values": { "SCORE": 5.0 }, "ranges": ranges },
         ])
     );
     let again = published

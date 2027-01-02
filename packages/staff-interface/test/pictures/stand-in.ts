@@ -235,6 +235,8 @@ export const TEST: Test = {
   device_check: "none",
   shows_solutions: true,
   draws_items: false,
+  created_at: "2026-12-14T02:10:00Z",
+  created_by: "Rina Halim",
 };
 
 /** The examination that is open, with two rooms. */
@@ -1179,6 +1181,7 @@ const MARKS: MarksOfResponse = {
       marked_by: ADMINISTRATOR.id,
       marked_at: "2027-01-09T02:00:00Z",
       values: { SCORE: 3 },
+      ranges: { SCORE: { minimum: 0, maximum: 5 } },
       comment: "It names scattering, and not its cause.",
     },
   ],
@@ -1256,6 +1259,7 @@ export const RESULT: ResultOfOneAttempt = {
   terminated: false,
   withdrawn: false,
   withdrawals: [],
+  terminations: [],
   status: "final",
   cancellable: false,
   candidate_outcomes: outcomes(70),
@@ -1381,6 +1385,7 @@ export const CODES: readonly DisclosedAccessCode[] = ENTRIES.map(
     access_code: `7K3M9QX2T4H${String(index)}`,
     entry_url: `https://platform.example/candidate/#7K3M9QX2T4H${String(index)}`,
     has_photo: false,
+    attempt_open: false,
   }),
 );
 
@@ -1526,7 +1531,15 @@ export const CORRECTED: readonly CorrectedContent[] = [
         was_replaced: false,
       },
     ],
-    marks_out_of_range: 12,
+    marks_in_other_ranges: [
+      {
+        item: "Why the sky is blue",
+        outcome: "SCORE",
+        responses: 12,
+        given: { minimum: 0, maximum: 10 },
+        gives: { minimum: 0, maximum: 5 },
+      },
+    ],
     leaves_engine_score: false,
     differences: [],
   },

@@ -199,6 +199,17 @@ export abstract class TextInteraction extends FieldInteraction {
     return two && (({ strings }) => strings.answer.twoNumbers(...two));
   }
 
+  /** Whether `text`, as typed in one field, is read as the answer asked for. */
+  protected isRead(text: string): boolean {
+    const typed = [this.recordedText(text)];
+    return (
+      typed[0] === "" ||
+      this.declaration === undefined ||
+      (this.refusalOf(typed) === undefined &&
+        !isNull(textResponse(typed, this.declaration, this.#base)))
+    );
+  }
+
   /**
    * Reports the strings as typed for the response `string-identifier`
    * names, then the response the strings give: a number the interaction

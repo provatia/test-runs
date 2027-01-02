@@ -19,7 +19,7 @@ import {
   shownButton,
   showScreen,
 } from "../../../support.tsx";
-import { AFTERNOON, DRAFT, READ_ONCE } from "./support.ts";
+import { AFTERNOON, DRAFT, READ_ONCE, testOrNothing } from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
 
@@ -41,8 +41,10 @@ test.for([
       safe_exam_browser: true,
       browser_exam_keys: [...keys],
     };
-    answerRequests(() =>
-      refused(422, "invalid_request", ["/browser_exam_keys"]),
+    answerRequests((path) =>
+      path.startsWith("/v1/tests/")
+        ? testOrNothing(path)
+        : refused(422, "invalid_request", ["/browser_exam_keys"]),
     );
     const { host } = showScreen(
       <LocaleContext value={{ language: "id", strings: INDONESIAN }}>
@@ -53,7 +55,7 @@ test.for([
         />
       </LocaleContext>,
     );
-    press(buttonOf(host, WORDS.publish(30)));
+    press(await shownButton(host, WORDS.publish(30)));
     await expect.poll(() => document.activeElement?.textContent).toBe(said);
     expect(host.querySelector("[lang='en']")).toBeNull();
   },
@@ -62,7 +64,9 @@ test.for([
 /** platform/staff-interface/loading#Publication that takes long */
 test("a publication that is confirmed and takes long is said to be under way until it is answered", async () => {
   const { promise, resolve } = Promise.withResolvers<object>();
-  answerRequests(() => promise);
+  answerRequests((path) =>
+    path.startsWith("/v1/tests/") ? testOrNothing(path) : promise,
+  );
   const words = ENGLISH_EXAMINATIONS.examinations;
   const onPublished = vi.fn();
   const { host } = showScreen(
@@ -72,7 +76,7 @@ test("a publication that is confirmed and takes long is said to be under way unt
       onPublished={onPublished}
     />,
   );
-  press(buttonOf(host, words.publish(30)));
+  press(await shownButton(host, words.publish(30)));
   await drawn();
   settle();
   press(buttonOf(document.querySelector("dialog") ?? host, words.publish(30)));
@@ -94,6 +98,9 @@ test("a draft that a colleague changes while its publication is asked about is n
     const tag = `"${String(kept.changes)}"`;
     if (asked === path) {
       return Response.json(kept, { headers: { ETag: tag } });
+    }
+    if (asked.startsWith("/v1/tests/")) {
+      return testOrNothing(asked);
     }
     return headers.get("if-match") === tag
       ? kept

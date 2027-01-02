@@ -68,7 +68,7 @@ test("the preparation waits for media that starts by itself while the code of it
   }
   await waitToSay(
     await placeAfter('<audio src="/question.wav" controls="true"/>'),
-    ENGLISH_RECORDING.preparing(20),
+    ENGLISH_RECORDING.preparing(20, 40),
   );
   expect(placed.map(said)).toEqual(
     placed.map(() => ENGLISH_RECORDING.listening),

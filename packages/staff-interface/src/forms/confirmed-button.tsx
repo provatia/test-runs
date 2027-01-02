@@ -29,6 +29,10 @@ export interface Confirmation {
   readonly title: string;
   /** What the action does. */
   readonly consequences: ReactNode;
+  /** What the button that confirms says, where it is not what the button says. */
+  readonly confirmLabel?: string;
+  /** The action, where it is not the button's. */
+  readonly onConfirm?: Act;
   /**
    * Reads once more what it tells, and resolves with what is to be asked
    * instead where that has changed, with `true` where it has not, and with
@@ -88,7 +92,7 @@ export function ConfirmedButton({
           if (asking === undefined) {
             onConfirm();
           } else {
-            setAsked({ ...asking, confirmLabel: label, onConfirm });
+            setAsked({ confirmLabel: label, onConfirm, ...asking });
           }
         }}
       >

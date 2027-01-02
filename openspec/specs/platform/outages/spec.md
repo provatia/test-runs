@@ -60,8 +60,12 @@ Where the kernel has moved the end of a delivery after an outage of its own (`sp
 - **THEN** the examination ends at 12:00, and admits nobody after it
 
 ### Requirement: Outage told to staff
-An examination SHALL state in `outages` each outage of the kernel between its opening and its close, and the staff interface SHALL say on the page of the examination, of its rooms, and of its invigilation from when to when Provatia could not be reached, and that the time of everyone who was writing stood still.
+An examination SHALL state in `outages` each outage of the kernel between its opening and its close, and the staff interface SHALL say on the page of the examination, of its rooms, and of its invigilation, and in its report and that of a room in whose hours it fell, from when to when Provatia could not be reached, and that the time of everyone who was writing stood still.
 
 #### Scenario: Invigilation after an outage
 - **WHEN** an invigilator opens the invigilation of an examination after an outage of the kernel from 11:50 to 12:20
 - **THEN** it says that Provatia could not be reached from 11:50 to 12:20, and that the time of everyone who was writing stood still
+
+#### Scenario: Report after an outage
+- **WHEN** staff open the report of an examination, closed, with two rooms, in the hours of one of which the kernel did not serve from 11:50 to 12:20
+- **THEN** the report of the whole and of that room say so, and that of the other room does not

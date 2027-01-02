@@ -415,7 +415,7 @@ async fn a_rank_is_final_and_says_who_is_within_the_cut_once_every_essay_is_mark
     );
     let last_rank = json!({
         "rank": 2, "ranked": 2, "final": true, "to_rank": 0, "attempt": attempt,
-        "cut": { "within": false, "entries_within": 1 },
+        "cut": { "within": false, "entries_within": 1, "eligible": true },
     });
     assert_eq!(
         (&last["rank"], &last["cut_label"]),
@@ -467,6 +467,46 @@ async fn a_final_rank_that_a_correction_changes_says_when() {
     }
     correct(1).await;
     assert_eq!(ranked().await, changed);
+}
+
+/// The better of two essays, marked and released, is that of the candidate who
+/// is erased.
+///
+/// platform/ranks#Candidate erased after the release
+#[tokio::test]
+async fn an_erasure_leaves_the_other_candidate_outside_the_cut_as_they_read_it() {
+    let (published, tokens) = closed_with_two_essays().await;
+    let marker = published
+        .staff_session("budi@example.org", &[Role::Marker])
+        .await;
+    for (nth, value) in [(1, 3), (2, 4)] {
+        mark_next(&published, &marker, (nth, value)).await;
+    }
+    release_and_rank(&published).await;
+    let first = read_results(&published, &tokens[0]).await;
+    let better = usize::from(first["rank"]["rank"] != 1);
+    let before = read_results(&published, &tokens[1 - better]).await;
+    assert_eq!(before["rank"]["rank"], 2, "{before}");
+    let path = format!("/v1/examinations/{}", published.examination);
+    let entry = format!("{path}/entries/{}", published.codes[better].0);
+    let entry = published.instance.read(&entry, &published.session).await;
+    let record = entry["candidate_record"].as_str().expect("a record");
+
+    let record = format!("/v1/candidate-records/{record}");
+    let erased = published.instance.delete(&record, &published.session).await;
+
+    assert_eq!(erased.status(), StatusCode::ACCEPTED, "{}", erased.text());
+    published.compute_ranks().await;
+    let after = read_results(&published, &tokens[1 - better]).await;
+    assert_eq!(after, before);
+    let exported = published
+        .instance
+        .get(&format!("{path}/results/export"), &published.session)
+        .await;
+    assert_eq!(
+        exported.columns(["rank", "rank_final", "within_cut"]),
+        [["2", "true", "false"]]
+    );
 }
 
 /// The answer key of the first question is corrected to what the second

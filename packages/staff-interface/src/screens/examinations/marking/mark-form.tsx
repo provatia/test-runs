@@ -71,7 +71,25 @@ function isGivenByButtons(outcome: OutcomeToMark): boolean {
 interface EnteredMark {
   /** The value of each outcome, by its identifier. */
   readonly values: Readonly<Record<string, string>>;
+  /** What {@link rangesOf} gave as the values were entered. */
+  readonly ranges?: string;
   readonly comment?: string;
+}
+
+/** The range of each of `outcomes`, by which a change of one is seen. */
+function rangesOf(outcomes: readonly OutcomeToMark[]): string {
+  return JSON.stringify(
+    outcomes.map(({ identifier, minimum, maximum }) => [
+      identifier,
+      minimum,
+      maximum,
+    ]),
+  );
+}
+
+/** The values of `entered`, unless the points have changed since to `ranges`. */
+function valuesIn(ranges: string, entered: EnteredMark): EnteredMark["values"] {
+  return entered.ranges === ranges ? entered.values : {};
 }
 
 /** A mark of which nothing is entered. */
@@ -116,6 +134,8 @@ export function MarkForm({
   const [isRecorded, setIsRecorded] = useState(false);
   const [active, setActive] = useState(0);
   const { outcomes, own_mark: own } = taken;
+  const ranges = rangesOf(outcomes);
+  const values = valuesIn(ranges, entered);
   const written = useWrittenMark();
   const before = (...of: readonly OutcomeToMark[]) =>
     written(
@@ -134,13 +154,14 @@ export function MarkForm({
     ),
   };
   const valueOf = (outcome: OutcomeToMark) =>
-    entered.values[outcome.identifier] ?? before(outcome);
+    values[outcome.identifier] ?? before(outcome);
   const comment = entered.comment ?? own?.comment ?? "";
   const give = (outcome: OutcomeToMark, value: string) => {
     setActive(outcomes.indexOf(outcome));
     setMark((before) => ({
       ...before,
-      values: { ...before.values, [outcome.identifier]: value },
+      ranges,
+      values: { ...valuesIn(ranges, before), [outcome.identifier]: value },
     }));
   };
   const given = outcomes.map(valueOf).join(" + ");
@@ -205,11 +226,7 @@ export function MarkForm({
       return true;
     }
     // The first digit starts a mark in place of the one given before.
-    const typed = afterKey(
-      outcome,
-      entered.values[outcome.identifier] ?? "",
-      key,
-    );
+    const typed = afterKey(outcome, values[outcome.identifier] ?? "", key);
     if (typed !== undefined) {
       give(outcome, typed);
     }

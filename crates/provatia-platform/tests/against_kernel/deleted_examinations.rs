@@ -2,17 +2,24 @@
 //! delivery and results in the kernel, by an administrator alone, leaving
 //! its audit records, and settled by the queue when its answer was lost.
 
-use provatia_kernel_client::{AttemptId, AttemptState, ProblemCode, RequestError};
+use std::time::Duration;
+
+use provatia_kernel_client::{AttemptId, AttemptState, EventQuery, ProblemCode, RequestError};
 use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
 use provatia_platform::examinations::deletion;
 use reqwest::header::IF_MATCH;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
+use sqlx::{PgPool, Postgres, Transaction};
 
+use crate::following::{applied, attempt_of_no_entry};
 use crate::instance::{Answer, SendChecked, wait_for_locks};
+use crate::release_at_completion::started;
 use crate::rescoring::Rescored;
-use crate::support::Published;
+use crate::support::{
+    Published, end, examination_with_entries, hold_next_page, open_window, publish, within,
+};
 
 /// An administrator's staff session in the organisation of `published`.
 async fn administrator(published: &Published) -> String {
@@ -251,6 +258,107 @@ async fn a_release_that_a_deletion_overtakes_is_told_that_the_examination_is_gon
         released.json_with(StatusCode::NOT_FOUND)["code"],
         "not_found"
     );
+}
+
+/// A transaction that has deleted every examination of `pool`, as a request
+/// does, and is still to commit.
+async fn deleting(pool: &PgPool) -> Transaction<'static, Postgres> {
+    let mut deleting = pool.begin().await.expect("a transaction");
+    sqlx::raw_sql(
+        "SELECT FROM examinations FOR NO KEY UPDATE;
+         INSERT INTO examination_deletions
+             (organization_id, examination_id, expired, actor, actor_id)
+         SELECT organization_id, examination_id, false, 'staff_member', gen_random_uuid()
+         FROM examinations",
+    )
+    .execute(&mut *deleting)
+    .await
+    .expect("the deletion");
+    deleting
+}
+
+/// Each found its examination before the deletion was stored.
+///
+/// platform/examinations#Requests that wait for a deletion
+#[tokio::test]
+async fn what_waits_for_a_deletion_is_told_that_the_examination_is_gone() {
+    let published = Published::with_entries(1).await;
+    admitted_and_closed(&published).await;
+    published.completed(1).await;
+    let administrator = administrator(&published).await;
+    let instance = &published.instance;
+    let files = provatia_service_testing::content::files();
+    let draft =
+        examination_with_entries(instance, &administrator, (&files, 1), &open_window()).await;
+    let import = format!("/v1/examinations/{draft}/entries/import");
+    let list = json!({ "candidates": [{ "reference": "P001", "name": "Ani Wijaya" }] });
+    let incidents = format!(
+        "/v1/examinations/{}/entries/{}/incidents",
+        published.examination,
+        published.entry()
+    );
+    let incident = json!({ "text": "The fire alarm rang" });
+    let pool = &instance.database.pool;
+    let deleting = deleting(pool).await;
+
+    let (listed, draft_published, released, recorded, ()) = tokio::join!(
+        instance.post(&import, &administrator, &list),
+        publish(instance, &administrator, &draft),
+        published.release(&administrator, None),
+        instance.post(&incidents, &administrator, &incident),
+        async {
+            wait_for_locks(pool, 4).await;
+            deleting.commit().await.expect("the deletion commits");
+        }
+    );
+
+    let answers = [listed, draft_published, released, recorded]
+        .map(|answer| (answer.status(), answer.json::<Value>()["code"].clone()));
+    let unknown = || (StatusCode::NOT_FOUND, json!("not_found"));
+    assert_eq!(answers, [unknown(), unknown(), unknown(), unknown()]);
+}
+
+/// The follower found the entry of the attempt before the deletion was stored,
+/// and the rows of the examination are left.
+///
+/// platform/events#End of an attempt learnt of as its examination is deleted
+#[tokio::test]
+async fn a_completion_learnt_of_as_its_examination_is_deleted_changes_and_tells_nothing() {
+    let proxy = RecordingProxy::start().await;
+    let files = provatia_service_testing::content::files();
+    let published = Published::through(proxy.url().as_str(), &files, 1).await;
+    let (_, token, attempt) = started(&published, 0).await;
+    let page = hold_next_page(&proxy).await;
+    // Ends the read that waits, so that the next holds the completion.
+    let of_no_entry = attempt_of_no_entry(&published).await;
+    (published.kernel)
+        .terminate_attempt(&of_no_entry, "ended")
+        .await
+        .expect("the attempt ends");
+    page.arrived().await;
+    end(&token, &attempt).await;
+    let pool = &published.instance.database.pool;
+    let held = async || -> (String, i64) {
+        sqlx::query_as("SELECT state, (SELECT count(*) FROM events) FROM entries")
+            .fetch_one(pool)
+            .await
+            .expect("the entry and the events")
+    };
+    let before = held().await;
+    let deleting = deleting(pool).await;
+
+    page.release();
+    wait_for_locks(pool, 1).await;
+    deleting.commit().await.expect("the deletion commits");
+
+    within(Duration::from_secs(30), async || {
+        let log = published.kernel.read_events(&EventQuery::default()).await;
+        let last = log.expect("the kernel's log").position;
+        applied(&published.instance).await.as_deref() == Some(last.as_str())
+    })
+    .await;
+    assert_eq!(before.0, "admitted");
+    assert_eq!(held().await, before);
 }
 
 /// One asked for before its examination is gone, and one that waits until it

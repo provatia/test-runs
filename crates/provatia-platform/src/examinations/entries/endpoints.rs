@@ -693,11 +693,17 @@ pub(crate) struct EntryFilter {
     #[serde(default, deserialize_with = "deserialize_plain")]
     #[param(nullable = false)]
     reference: Option<String>,
+    /// Only the entries of candidates who did not take this other
+    /// examination: whose entry there is `absent` or `refused`, and one that
+    /// the assignments of the staff member cover.
+    #[param(value_type = Option<ExaminationId>, nullable = false)]
+    absent_from: Option<String>,
 }
 
 impl EntryFilter {
-    /// The state asked for, or each invalid parameter.
-    fn check(&self) -> Result<Option<EntryState>, Vec<InvalidField>> {
+    /// The state and the other examination asked for, or each invalid
+    /// parameter.
+    fn check(&self) -> Result<(Option<EntryState>, Option<ExaminationId>), Vec<InvalidField>> {
         let refused: Vec<_> = [
             ("room", &self.room),
             ("without_outcome", &self.without_outcome),
@@ -706,9 +712,16 @@ impl EntryFilter {
         .into_iter()
         .filter_map(|(parameter, text)| filter_text(parameter, text.as_deref()).err())
         .collect();
-        match filter_state(self.state.clone()) {
-            Ok(state) if refused.is_empty() => Ok(state),
-            state => Err(state.err().into_iter().flatten().chain(refused).collect()),
+        let absent_from = (self.absent_from.clone())
+            .map(|from| member::identifier(&Value::from(from)))
+            .transpose()
+            .map_err(|detail| InvalidField::new("absent_from", detail));
+        match (filter_state(self.state.clone()), absent_from) {
+            (Ok(state), Ok(absent_from)) if refused.is_empty() => Ok((state, absent_from)),
+            (state, absent_from) => Err((state.err().into_iter().flatten())
+                .chain(refused)
+                .chain(absent_from.err())
+                .collect()),
         }
     }
 }
@@ -720,7 +733,8 @@ impl EntryFilter {
     tag = "examinations",
     summary = "List the entries of an examination",
     description = "The examination's entries, oldest first, a page at a time, limited to those in a state, in a \
-                   room, without a score, and of a reference, when given, each with the candidate's name and \
+                   room, without a score, of a reference, and of who did not take another examination, when given, \
+                   each with the candidate's name and \
                    reference when the request also has `candidates:read`. In an examination with rooms, an \
                    invigilator or a coordinator who is not an administrator lists the entries their assignments \
                    cover alone.",
@@ -739,7 +753,7 @@ pub(crate) async fn list(
     filter: Result<Query<EntryFilter>, QueryRejection>,
 ) -> Result<Json<Page<EntryView>>, ApiError> {
     let Query(filter) = filter?;
-    let (page, in_state) = page?.0.validate_with(filter.check())?;
+    let (page, (in_state, absent_from)) = page?.0.validate_with(filter.check())?;
     let organization = authenticated.organization();
     let actor = authenticated.actor();
     if filter.reference.is_some() {
@@ -755,6 +769,13 @@ pub(crate) async fn list(
     }
     let covered = assignments::coverage(&mut transaction, actor, examination).await?;
     let rooms = covered.limited_to(filter.room);
+    let absent_from = match absent_from {
+        Some(from) => {
+            let covered = assignments::coverage(&mut transaction, actor, from).await?;
+            Some((from, covered.limited_to(None)))
+        }
+        None => None,
+    };
     let rows = super::list(
         &mut transaction,
         &EntryQuery {
@@ -762,6 +783,7 @@ pub(crate) async fn list(
             rooms: rooms.as_deref(),
             without_outcome: filter.without_outcome.as_deref(),
             reference: filter.reference.as_deref(),
+            absent_from: (absent_from.as_ref()).map(|(from, rooms)| (*from, rooms.as_deref())),
             page: Some(page),
             ..EntryQuery::of(examination)
         },

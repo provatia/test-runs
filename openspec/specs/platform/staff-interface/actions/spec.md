@@ -242,6 +242,10 @@ As a release, points for everyone, a reinstatement, or the deletion of a draft i
 - **WHEN** an administrator is asked whether to release 30 results, a colleague corrects a question of the examination, and the administrator confirms
 - **THEN** nothing is released, and the dialog stays open, says that this has changed, and names the question; confirmed again, it releases the 30
 
+#### Scenario: Two results fewer as the release is asked about
+- **WHEN** an administrator is asked whether to release 4 results, a colleague withdraws Budi and holds back the result of Citra, and the administrator confirms
+- **THEN** nothing is released, and the dialog asks whether to release 2 and says that Budi is withdrawn and Citra held back; confirmed again, it releases these 2
+
 #### Scenario: Incident recorded while the release is asked about
 - **WHEN** an administrator is asked whether to release 30 results, an invigilator records an incident of one of the 30 candidates, and the administrator confirms
 - **THEN** nothing is released, and the dialog says that something was written down about 1 candidate; confirmed again, it releases the 30
@@ -276,6 +280,10 @@ While the interface reads again what a confirmation told, its dialog SHALL say s
 #### Scenario: Release confirmed while the platform is unavailable
 - **WHEN** an administrator releases one of two results, writes why the other is held back, and confirms while the platform answers with 503
 - **THEN** nothing is held back or released, and the dialog says that the platform is busy and keeps the reason; confirmed again, both are done with that reason
+
+#### Scenario: Points for everyone refused while the platform is unavailable
+- **WHEN** an administrator writes why everyone gets the points of a question, the platform refuses to give them, and answers with 503 as the interface reads whom they would reach now
+- **THEN** the dialog stays open, says why, and keeps the reason; confirmed again once the platform takes it, the points are given with that reason
 
 ### Requirement: List of candidates as it was shown
 A list of candidates SHALL be taken as the page said that it would be: whole or not at all up to 1,000 candidates, and a longer one so in parts of 1,000, up to the first that is refused. Where a colleague entered one of them meanwhile, or gave them another room, part, or score, the page SHALL stay, say so and how many it entered and changed before that, and show what the list would change then.
@@ -319,6 +327,13 @@ When the API refuses a request, the staff interface SHALL keep what the staff me
 - **WHEN** an author imports as a package a file that is no ZIP archive
 - **THEN** the interface says that it is no package that can be read, and which file to choose
 
+### Requirement: Work for many that is cut off
+Where the release of results, the admission of everyone, or the entering of the absent goes to the platform in several requests, and one of them is refused or gets no answer, the staff interface SHALL say beside why for how many it was done.
+
+#### Scenario: Absent entered over a connection that ends
+- **WHEN** a coordinator enters 1,002 who were absent in a make-up examination, and the connection ends once 1,000 of them are entered
+- **THEN** the page says that there is no connection, and that 1,000 candidates are entered
+
 ### Requirement: Language of a refusal
 The staff interface SHALL give the reason of a refusal in its own language. Where it has no words for what a reason names, such as a fault in a package or a feature that candidates cannot be shown, the reason SHALL stand in the API's English below a sentence, in the language of the interface, that says what to do with it.
 
@@ -347,7 +362,7 @@ A screen that takes a list from a file SHALL give an empty one, a workbook whose
 
 #### Scenario: List as a school has it
 - **WHEN** an invigilator chooses a list of 36 students whose headings, below the title "DAFTAR SISWA KELAS X-1", are "No", "NIS", "Nama Siswa", "Kelas", and "L/P"
-- **THEN** the interface says that it would enter 36 candidates, shows the first 3 with their number, name, and class, and says that "NIS" was read as the number, "Nama Siswa" as the name, and "Kelas" as the groups, and that "No" and "L/P" were not read
+- **THEN** the interface says that it would enter 36 candidates, shows the first 3 and the last with their number, name, and class, and says that "NIS" was read as the number, "Nama Siswa" as the name, and "Kelas" as the groups, and that "No" and "L/P" were not read
 
 #### Scenario: Heading that the test does not know
 - **WHEN** an administrator gives an examination whose test takes "Nilai SKD" a list with the headings "Number" and "Nilai SKDD"
@@ -473,7 +488,7 @@ Before it terminates an attempt, closes an examination, releases results, erases
 
 #### Scenario: Erasing a candidate
 - **WHEN** an administrator chooses to erase everything about a candidate who has a photo, two score reports, and a test open
-- **THEN** the interface names the photo, the access codes, what was written down, the answers, the marks, the results, and the score reports among what goes, says that an open test ends without a result, and that nothing brings it back
+- **THEN** the interface names the photo, the access codes, what was written down, the answers, the marks, the results, and the score reports among what goes, says that an open test ends without a result, that nothing brings it back, and that the scores and ranks of everyone else stay as they are
 
 #### Scenario: Closing while candidates write
 - **WHEN** an administrator chooses to close an examination in which 36 candidates write, 1 is on a break, 1 is paused, 1 waits for a CAT engine that fails, 1, whose attempt is open, waits to be admitted at another computer, 2 wait to begin, and the 3 of "Lab 3" may start from 13:00, and again once nobody has the test open, 4 are still to come, and 2 may take it again
@@ -515,7 +530,7 @@ The staff interface SHALL carry out an action that another operation of the API 
 - **THEN** that candidate is removed, and the one whose row comes in its place is not
 
 ### Requirement: Offer to take back gives way
-The notice that offers to take an action back SHALL go after 6 seconds, and sooner once the next action has an answer of its own on the screen, so that no two answers stand at once. It SHALL offer nothing more once another action is sent, or once its screen is left, also where the staff member comes back to that.
+The notice that offers to take an action back SHALL go after 6 seconds, and sooner once the next action has an answer of its own on the screen, so that no two answers stand at once, or once the screen of an invigilation says that the examination is over. It SHALL offer nothing more once another action is sent, once the paused attempt has ended, or once its screen is left, also where the staff member comes back to that.
 
 #### Scenario: Refusal after a removal
 - **WHEN** an author removes a question from a test and presses "Create test" 2 seconds later, while the test lacks a title
@@ -524,6 +539,18 @@ The notice that offers to take an action back SHALL go after 6 seconds, and soon
 #### Scenario: More time given to a paused candidate
 - **WHEN** an invigilator pauses a candidate, and gives them 5 minutes more while the notice offers to take the pause back
 - **THEN** the notice offers it no longer while the 5 minutes are sent, and the candidate is resumed by the control of the screen
+
+#### Scenario: Examination closed after a pause
+- **WHEN** an invigilator pauses everyone, and a colleague closes the examination 2 seconds later
+- **THEN** the notice is gone once the screen says that the examination is over
+
+#### Scenario: Paused candidate whose attempt ends
+- **WHEN** an invigilator pauses one candidate on the page of that candidate, and a colleague closes the examination 2 seconds later
+- **THEN** the notice offers to take the pause back no longer once the page says that the candidate has finished
+
+#### Scenario: Incident recorded after the close
+- **WHEN** an invigilator records an incident of a closed examination, and is led back to its invigilation
+- **THEN** the notice says there that the incident is recorded
 
 #### Scenario: Group come back to
 - **WHEN** a staff member takes a member out of a group, opens another screen, and is back 3 seconds later

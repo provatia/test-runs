@@ -25,7 +25,7 @@ export const PLAYER_STYLES: CSSResultGroup = [
     }
     /* The bar above the question, and the moves below it, stay in sight where
      they leave the question its room, over the tools and the panels too, which
-     scroll with it. */
+     scroll with it. Where they do not, the notices alone do. */
     .top,
     .bottom {
       position: sticky;
@@ -63,7 +63,7 @@ export const PLAYER_STYLES: CSSResultGroup = [
       margin-inline-start: auto;
     }
     .bottom {
-      bottom: 0;
+      bottom: calc(-1 * var(--provatia-component-bar-past-edge));
     }
     /* Where there are no moves to keep in sight, as on the page before the
      end, the notices follow what is shown and cover none of it. */
@@ -71,13 +71,13 @@ export const PLAYER_STYLES: CSSResultGroup = [
       position: static;
     }
     .top[data-scrolls],
-    .bottom[data-scrolls] {
+    .bottom[data-at-end] {
       position: static;
     }
     /* On a phone on its side half of the screen is six lines of text. */
     @media (height < 30rem) {
       .top,
-      .bottom {
+      .bottom:not([data-scrolls]) {
         position: static;
       }
     }

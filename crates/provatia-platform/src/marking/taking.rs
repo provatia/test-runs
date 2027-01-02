@@ -19,7 +19,9 @@ use utoipa::ToSchema;
 use super::marks::endpoints::MarkView;
 use super::marks::own::{self, GivenMarkView};
 use super::marks::{self, Mark};
-use super::outcome_values::{described_item, least, markable, numbers};
+use super::outcome_values::{
+    OutcomeRanges, ValueRange, described_item, least, markable, numbers, ranges_of,
+};
 use super::{HeldResponse, RESERVATION, ResponseState, TakenFor, markers};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
@@ -97,12 +99,12 @@ pub(crate) struct TakenResponse {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     marks: Option<Vec<ShownMark>>,
-    /// The last mark that the marker gave the response and that a rescoring
-    /// has let go, if there is one: it has given an outcome a range that does
-    /// not hold the score, which may have been another marker's.
+    /// The last mark of those that the marker gave the response in other ranges
+    /// than the outcomes have, and that do not count, if there is one: a
+    /// rescoring has changed the ranges since.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
-    refused_mark: Option<ShownMark>,
+    earlier_mark: Option<ShownMark>,
     /// The mark that the marker gave the response, where they read it again
     /// to change it.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -135,6 +137,10 @@ struct ShownMark {
     /// The value of each outcome, by its identifier.
     #[schema(value_type = BTreeMap<String, f64>)]
     values: Map<String, Value>,
+    /// The range of each outcome, by its identifier, in the version of the item
+    /// that the mark was given in.
+    #[schema(value_type = BTreeMap<String, ValueRange>)]
+    ranges: OutcomeRanges,
     /// What the marker noted, if anything.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
@@ -145,6 +151,7 @@ impl From<Mark> for ShownMark {
     fn from(mark: Mark) -> Self {
         Self {
             values: numbers(&mark.values),
+            ranges: mark.ranges,
             comment: mark.comment,
         }
     }
@@ -207,25 +214,27 @@ fn without_file_names(mut response: Value) -> Value {
 
 /// The marks of `held`, of the organisation `transaction` acts for, that
 /// `marker` is shown: the two to decide between, when they have taken it for
-/// adjudication or given the third mark, and the last of their own that the
-/// kernel refused. A marker who took it for a mark, and whose request is
-/// repeated once its marks await adjudication, is shown none to decide between.
+/// adjudication or given the third mark, and the last of their own that waits
+/// for a version that gives the ranges it was given in. A marker who took it for
+/// a mark, and whose request is repeated once its marks await adjudication, is
+/// shown none to decide between.
 async fn shown_marks(
     transaction: &mut PgConnection,
     held: &HeldResponse,
     marker: StaffActor,
 ) -> Result<(Option<Vec<ShownMark>>, Option<ShownMark>), sqlx::Error> {
     let mut given = marks::list(transaction, &[held.id]).await?;
-    let refused = (given.iter())
-        .rfind(|mark| mark.marked_by == marker && mark.refusal.is_some())
+    given.retain(|mark| mark.replaced_at.is_none());
+    let earlier = (given.iter())
+        .rfind(|mark| mark.marked_by == marker && mark.other_ranges.is_some())
         .cloned();
-    given.retain(|mark| mark.replaced_at.is_none() && mark.refusal.is_none());
+    given.retain(|mark| mark.other_ranges.is_none());
     let adjudicates = match given.get(2) {
         Some(third) => third.marked_by == marker,
         None => held.state == ResponseState::AwaitingAdjudication && held.is_reserved_to(marker),
     };
     let to_decide = adjudicates.then(|| given.into_iter().take(2).map(ShownMark::from).collect());
-    Ok((to_decide, refused.map(ShownMark::from)))
+    Ok((to_decide, earlier.map(ShownMark::from)))
 }
 
 /// The response `held` as the marker who took it, `authenticated`, is shown
@@ -242,7 +251,7 @@ async fn shown(
     let examination = examinations::load(&mut transaction, held.examination)
         .await?
         .ok_or_else(|| not_reserved(held.id))?;
-    let (marks, refused_mark) = shown_marks(&mut transaction, held, marker).await?;
+    let (marks, earlier_mark) = shown_marks(&mut transaction, held, marker).await?;
     let before = own.as_ref().map(|own| own.id.uuid());
     let last =
         marks::list_changeable(&mut transaction, marker, held.examination, before, 1).await?;
@@ -257,6 +266,12 @@ async fn shown(
         .map_err(|error| kernel::failure(&error))?;
     let (scored, described) = described_item(state, &client, organization, held).await?;
     readings::record_with_guide(state, authenticated, Scope::MarksWrite, &scored).await?;
+    let ranges = ranges_of(&described, &held.outcomes);
+    if held.is_reserved_to(marker) && held.shown_ranges.as_ref() != Some(&ranges) {
+        let mut transaction = organization_transaction(state.pool(), organization).await?;
+        super::update_shown_ranges(&mut transaction, (held.id, marker), &ranges).await?;
+        transaction.commit().await?;
+    }
     Ok(TakenResponse {
         id: held.id,
         examination_title: examination.settings.title.into(),
@@ -275,7 +290,7 @@ async fn shown(
             .collect(),
         outcomes: outcomes_to_mark(held, &described)?,
         marks,
-        refused_mark,
+        earlier_mark,
         comment_shown: own
             .as_ref()
             .map_or(held.comment_shown, |own| own.comment_shown),

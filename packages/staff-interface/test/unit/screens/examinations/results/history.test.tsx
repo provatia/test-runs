@@ -33,6 +33,7 @@ function float(value: number) {
 function resultWith(
   revisions: ResultOfOneAttempt["revisions"],
   items: ResultOfOneAttempt["items"],
+  terminations: ResultOfOneAttempt["terminations"] = [],
 ): ResultOfOneAttempt {
   return {
     attempt: "att_1",
@@ -50,6 +51,7 @@ function resultWith(
     terminated: false,
     withdrawn: false,
     withdrawals: [],
+    terminations,
     status: "final",
     cancellable: false,
     candidate_outcomes: [],
@@ -69,10 +71,11 @@ async function historyOf(
   revisions: ResultOfOneAttempt["revisions"],
   items: ResultOfOneAttempt["items"] = [],
   scales: readonly CohortScale[] = [],
+  terminations: ResultOfOneAttempt["terminations"] = [],
 ): Promise<readonly (string | undefined)[]> {
   answerRequests((path) =>
     path.startsWith("/v1/attempts/")
-      ? resultWith(revisions, items)
+      ? resultWith(revisions, items, terminations)
       : {
           id: "exm_1",
           title: "Tryout SKB",
@@ -486,6 +489,66 @@ test("a mark and its correction are not said twice", async () => {
   expect(rows).toHaveLength(2);
 });
 
+/** platform/staff-interface/results#Parent who asks who decided */
+test("a correction names the mark before it and what it made of the scores, each of several its own", async () => {
+  const correctionOf = (
+    [number, response]: readonly [number, string],
+    [before, after]: readonly [number, number],
+    total: readonly [number, number],
+  ): ResultOfOneAttempt["revisions"][number] => ({
+    ...COMPLETION,
+    number,
+    kind: "correction",
+    response,
+    given: [
+      { identifier: "SCORE", before: float(before), after: float(after) },
+    ],
+    changed: [
+      { identifier: "SCORE", before: float(total[0]), after: float(total[1]) },
+    ],
+  });
+  const essay = (
+    number: number,
+    response: string,
+    ...values: readonly number[]
+  ) => ({
+    ...{ key: response, number, outcomes: {} },
+    marks: {
+      response,
+      marks: [],
+      corrections: values.map((value, place) => ({
+        ...{ id: `cor_${response}_${String(place)}`, response, value },
+        ...{ outcome: "SCORE", reason: "Appeal", corrected_by: "stf_dewi" },
+        ranges: {},
+        corrected_at: `2027-01-17T0${String(number)}:0${String(place)}:00Z`,
+      })),
+    },
+  });
+
+  const rows = await historyOf(
+    [
+      COMPLETION,
+      // The kernel took that of the second question first.
+      correctionOf([2, "rsp_2"], [3, 6], [50, 55.41]),
+      correctionOf([3, "rsp_1"], [4, 5], [55.41, 57]),
+      correctionOf([4, "rsp_1"], [5, 2], [57, 54]),
+    ],
+    [essay(1, "rsp_1", 5, 7, 2), essay(2, "rsp_2", 6)].map(
+      (item) => item as unknown as ResultOfOneAttempt["items"][number],
+    ),
+  );
+
+  const [, second, third, refused, first] = rows;
+  expect(second).toContain("Question 2 corrected from 3 to 6");
+  expect(second).toContain("Total: from 50 to 55.41");
+  expect(third).toContain("Question 1 corrected from 5 to 2");
+  expect(third).toContain("Total: from 57 to 54");
+  expect(refused).toContain("Question 1 corrected to 7");
+  expect(refused).not.toContain("Total");
+  expect(first).toContain("Question 1 corrected from 4 to 5");
+  expect(first).toContain("Total: from 55.41 to 57");
+});
+
 /** platform/staff-interface/results#Mark its marker changed */
 test("a mark that its marker changed says so, and the one in its place does not", async () => {
   const [first, second] = [3, 4].map((score) => ({
@@ -493,6 +556,7 @@ test("a mark that its marker changed says so, and the one in its place does not"
     marked_by: "stf_ani",
     marked_at: `2027-01-17T02:0${String(score)}:00Z`,
     values: { SCORE: score },
+    ranges: {},
   }));
   const marks = {
     marks: [{ ...first, replaced_at: "2027-01-17T02:04:00Z" }, second],
@@ -511,7 +575,10 @@ test("a mark that its marker changed says so, and the one in its place does not"
   expect(replaced).toContain(WORDS.changedByMarker);
 });
 
-test("a mark and a correction that a rescoring has put outside the range say so, and those that count do not", async () => {
+/** platform/staff-interface/results#Mark given out of other points */
+test("a mark and a correction out of other points say so with both, and those that count do not", async () => {
+  const ranges = { SCORE: { minimum: 0, maximum: 4 } };
+  const before = { SCORE: { minimum: 0, maximum: 5 } };
   const marks: MarksOfResponse = {
     response: "rsp_1",
     examination: "exm_1",
@@ -522,13 +589,15 @@ test("a mark and a correction that a rescoring has put outside the range say so,
         marked_by: "stf_ani",
         marked_at: "2027-01-17T02:00:00Z",
         values: { SCORE: 5 },
-        refused: "5 exceeds the declared maximum 4",
+        ranges: before,
+        other_ranges: ranges,
       },
       {
         id: "mrk_2",
         marked_by: "stf_budi",
         marked_at: "2027-01-17T03:00:00Z",
         values: { SCORE: 3 },
+        ranges,
       },
     ],
     corrections: [
@@ -540,7 +609,8 @@ test("a mark and a correction that a rescoring has put outside the range say so,
         reason: "Appeal 2027-014 upheld",
         corrected_by: "stf_dewi",
         corrected_at: "2027-01-17T04:00:00Z",
-        refused: "5 exceeds the declared maximum 4",
+        ranges: before,
+        other_ranges: ranges,
       },
     ],
   };
@@ -551,13 +621,15 @@ test("a mark and a correction that a rescoring has put outside the range say so,
     [essay as unknown as ResultOfOneAttempt["items"][number]],
   );
 
-  const [, corrected, counted, refused] = rows;
-  expect(corrected).toContain("corrected to 5");
-  expect(corrected).toContain(WORDS.outsideRange);
-  expect(counted).toContain("marked 3");
+  const [, corrected, counted, other] = rows;
+  const why = WORDS.givenInOtherRange("out of 5 points", "out of 4 points");
+  expect(corrected).toContain("corrected to 5 of 5");
+  expect(corrected).toContain(why);
+  expect(counted).toContain("marked 3 of 4");
   expect(counted).not.toContain(WORDS.doesNotCount);
-  expect(refused).toContain("marked 5");
-  expect(refused).toContain(WORDS.doesNotCount);
+  expect(other).toContain("marked 5 of 5");
+  expect(other).toContain(WORDS.doesNotCount);
+  expect(other).toContain(why);
 });
 
 /** platform/staff-interface/results#Essay of two criteria */
@@ -574,6 +646,10 @@ test("a mark on two criteria names each, and a correction the one that it change
           marked_by: "stf_ani",
           marked_at: "2027-01-17T02:00:00Z",
           values: { CONTENT: 3, LANGUAGE: 2 },
+          ranges: {
+            CONTENT: { minimum: 0, maximum: 5 },
+            LANGUAGE: { minimum: 1, maximum: 6 },
+          },
         },
       ],
       corrections: [
@@ -581,6 +657,7 @@ test("a mark on two criteria names each, and a correction the one that it change
           id: "cor_1",
           outcome: "LANGUAGE",
           value: 4,
+          ranges: { LANGUAGE: { minimum: 1, maximum: 6 } },
           reason: "Appeal 2027-014 upheld",
           corrected_by: "stf_dewi",
           corrected_at: "2027-01-17T04:00:00Z",
@@ -594,6 +671,37 @@ test("a mark on two criteria names each, and a correction the one that it change
     [essay as unknown as ResultOfOneAttempt["items"][number]],
   );
 
-  expect(marked).toContain("Question 3 marked 3 (Content) + 2 (Language)");
+  const two = `${WORDS.scoreOnScale("2", "1", "6")} (Language)`;
+  expect(marked).toContain(`Question 3 marked 3 of 5 (Content) + ${two}`);
   expect(corrected).toContain("Question 3: Language corrected to 4");
+});
+
+/** platform/staff-interface/results#Attempt ended for misconduct and cleared */
+test("an ending for misconduct and its clearing stand in the history, each with who, when, and why", async () => {
+  const rows = await historyOf(
+    [COMPLETION],
+    [],
+    [],
+    [
+      {
+        type: "attempt.terminated",
+        actor: "stf_joko",
+        occurred_at: "2027-01-16T02:41:00Z",
+        reason: "A second telephone on the desk",
+      },
+      {
+        type: "attempt.termination_lifted",
+        actor: "stf_tuti",
+        occurred_at: "2027-01-19T04:12:00Z",
+        reason: "The telephone was the invigilator's own",
+      },
+    ],
+  );
+
+  const { types } = EXAMINATIONS.incidents;
+  expect(rows).toHaveLength(4);
+  expect(rows[0]).toContain(types["attempt.termination_lifted"]);
+  expect(rows[0]).toContain("The telephone was the invigilator's own");
+  expect(rows[3]).toContain(types.terminated);
+  expect(rows[3]).toContain("A second telephone on the desk");
 });

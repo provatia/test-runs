@@ -45,9 +45,10 @@ const WRITING: &str = "
 /// another marker.
 const MARKED: &str = r#"
     INSERT INTO marks (organization_id, mark_id, response_id, examination_id, marked_by,
-                       marked_by_id, outcome_values, marked_at)
+                       marked_by_id, outcome_values, outcome_ranges, marked_at)
         SELECT organization_id, gen_random_uuid(), response_id, examination_id, reserved_by,
-               reserved_by_id, '{"SCORE": {"base": {"float": 4}}}', now()
+               reserved_by_id, '{"SCORE": {"base": {"float": 4}}}',
+               '{"SCORE": {"minimum": 0, "maximum": 5}}', now()
         FROM responses;
     UPDATE responses SET state = 'awaiting_second', reserved_by = NULL, reserved_by_id = NULL,
                          reserved_at = NULL;"#;

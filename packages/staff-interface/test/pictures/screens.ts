@@ -66,6 +66,9 @@ import {
   UNLIKE,
 } from "./stand-in.ts";
 
+/** The range that each mark of the essay was given in. */
+const TO_FIVE = { SCORE: { minimum: 0, maximum: 5 } };
+
 /** What a member of the staff does on a screen until it is in its state. */
 type Step = (page: Page) => Promise<void>;
 
@@ -826,7 +829,7 @@ export function screens(
     },
     "/examinations/:examination/marking/:item/:taken": {
       "response to mark": { at: AT.taken },
-      "response to mark, an earlier mark let go": {
+      "response to mark, an earlier mark out of other points": {
         at: AT.taken,
         answers: {
           [`GET /v1/responses/${TAKEN.id}`]: {
@@ -835,8 +838,9 @@ export function screens(
               ...outcome,
               maximum: 2,
             })),
-            refused_mark: {
+            earlier_mark: {
               values: { SCORE: 3 },
+              ranges: TO_FIVE,
               comment: "It names scattering, and not its cause.",
             },
           },
@@ -849,13 +853,18 @@ export function screens(
             ...TAKEN,
             reservation_ends_at: null,
             marks: [
-              { values: { SCORE: 2 }, comment: "It names scattering alone." },
-              { values: { SCORE: 5 } },
+              {
+                values: { SCORE: 2 },
+                ranges: TO_FIVE,
+                comment: "It names scattering alone.",
+              },
+              { values: { SCORE: 5 }, ranges: TO_FIVE },
             ],
             own_mark: {
               id: "mrk_06hzp1s9q4d4m8qz7v3d5r8001",
               marked_by: MEMBERS[0]?.id,
               values: { SCORE: 3 },
+              ranges: TO_FIVE,
               marked_at: "2027-01-11T02:18:00Z",
             },
             last_mark: {

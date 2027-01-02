@@ -77,7 +77,7 @@ test("the preparation counts on as a hint is shown", async () => {
     response: 40,
     itemKey: "I1" as ItemKey,
   });
-  await waitToSay(component, ENGLISH_RECORDING.preparing(20));
+  await waitToSay(component, ENGLISH_RECORDING.preparing(20, 40));
   const atStart = timer(component);
   await expect
     .poll(() => timer(component), { timeout: PHASE_MILLISECONDS })

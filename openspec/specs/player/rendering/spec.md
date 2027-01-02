@@ -169,6 +169,59 @@ The player SHALL draw a line around each cell of a table of the content and leav
 - **WHEN** a question holds a table with a row of the numbers 1 234, 2 469, and 3 703
 - **THEN** a line stands between each two of them
 
+### Requirement: Size of pictures
+The player SHALL draw a picture and a video of the content in their proportions, no wider than the column they stand in, and otherwise as wide or as high as the content states.
+
+#### Scenario: Small drawing of which the height alone is stated
+- **WHEN** the content states the height 40, and no width, of a drawing in a sentence that has proportions and no size of its own
+- **THEN** it is 40 CSS pixels high, and as wide as its proportions make it
+
+### Requirement: Least width of a picture beside words
+A cell of a table and a choice to put in order SHALL leave a picture, a video, and the controls of an audio at least 140 CSS pixels, or their own width where that is less, whatever the words beside them and the magnification, so that they can be read and two have room beside each other on a phone. What the content puts around a picture there, such as a choice, a column, or a box of a given width, takes its part of them. A greater least width that a stylesheet of the content gives a cell stays.
+
+#### Scenario: Diagram beside words in a table
+- **WHEN** a question on a screen 390 CSS pixels wide holds a table with a picture of 300 by 200 in one cell and six sentences in the next
+- **THEN** the picture is at least 140 CSS pixels wide and two thirds as high, no word lies over it, and the page is as wide as the screen
+
+#### Scenario: Two pictures beside each other on a phone
+- **WHEN** the two cells of a table hold such a picture each, on a screen 360 CSS pixels wide
+- **THEN** both are wholly in sight beside each other, and one of 30 by 20 in their place is drawn 30 wide
+
+#### Scenario: Row of small pictures
+- **WHEN** ten cells of a row hold a picture of 30 by 20 each
+- **THEN** each is drawn 30 wide, and the table is no wider than they need
+
+#### Scenario: Least width of a cell in a stylesheet
+- **WHEN** a stylesheet of the content gives the cells of a table a least width of 200 pixels, and one holds a picture of 300 by 200 beside six sentences, on a screen 390 CSS pixels wide
+- **THEN** the picture is 200 CSS pixels wide
+
+#### Scenario: Pictures magnified on a phone
+- **WHEN** a question with pictures in a table or in an order is magnified to twice its size on a screen 320 CSS pixels wide
+- **THEN** they are at least 140 CSS pixels wide as they are seen, and stay within the question
+
+### Requirement: Nothing over a picture
+Neither words nor another picture SHALL lie over a picture of the content. Where a table is wider than its column for the width its pictures need, it scrolls as "Content wider than its column" says; choices to put in order that lack the room side by side for it SHALL stand one under another.
+
+#### Scenario: Row of pictures wider than a phone
+- **WHEN** the five cells of a row hold a picture of 300 by 200 each, on a screen 390 CSS pixels wide
+- **THEN** each is at least 140 CSS pixels wide, none lies over another, and the table scrolls sideways within the page
+
+#### Scenario: Picture in a box of the content's own in a cell
+- **WHEN** a cell of a table holds a picture of 300 by 200 in an element of the class `qti-width-20`, beside a cell with six sentences
+- **THEN** the picture is as wide as that element, and the words of the next cell stand beside it
+
+#### Scenario: Pictures put in order on a phone
+- **WHEN** an order interaction, of the class `qti-orientation-horizontal` or without it, has three pictures of 300 by 200 as its choices, on a screen 390 CSS pixels wide
+- **THEN** they stand one under another, each at least 140 CSS pixels wide
+
+#### Scenario: Pictures put in order side by side
+- **WHEN** the horizontal one is shown 1280 CSS pixels wide
+- **THEN** the three stand side by side
+
+#### Scenario: Pictures as the headings of a table of statements
+- **WHEN** a match interaction of the class `qti-match-tabular` has two pictures of 300 by 200 as its second set, on a screen 1280 CSS pixels wide and then 390
+- **THEN** they stand side by side above their cells, and then, without room for the table, one under another beneath the statement, each at least 140 CSS pixels wide
+
 ### Requirement: Rubric blocks
 The player SHALL show with an item the rubric blocks the kernel returns for the item's position, and SHALL keep one that the next item shows too, as "Shared stimuli" states.
 
@@ -249,7 +302,7 @@ Wherever media that plays once stands still before its end, as where the browser
 
 #### Scenario: Focus as a recording plays on
 - **WHEN** the candidate presses "Play" of an audio in the body or the stimulus
-- **THEN** the focus stays on that control, whose name stays too, so that a screen reader says nothing over the audio; another press neither stops the audio nor starts it anew; and as the audio ends the focus goes to the control of its volume, or keeps its place where there is none
+- **THEN** the focus stays on that control, whose name stays too, so that a screen reader says nothing over the audio; another press neither stops the audio nor starts it anew; and as the audio ends the focus goes to the control of its volume, or keeps its place where there is none, or where an answer is recorded next
 
 #### Scenario: Recording that starts by itself on a slow network
 - **WHEN** an audio with `autoplay` and without `controls` loads for some seconds
@@ -307,6 +360,17 @@ Where a media interaction offers no control that pauses its media, the control t
 #### Scenario: Loop of media that may be paused
 - **WHEN** a candidate presses "Play" of a media interaction with `loop="true"` and `max-plays="2"` that offers the control that plays and pauses it
 - **THEN** the control is named "Pause" from the start of the first play to the end of the second
+
+### Requirement: Recordings of a question looked back on
+In a review, and wherever staff are shown a question outside an attempt, the media of its text, its passages, and its media interactions SHALL NOT start by itself, and SHALL have the browser's controls, which play it as often as anybody likes, whatever plays it allowed the candidate. A media interaction SHALL show the plays that the candidate made, and count no other.
+
+#### Scenario: Recording heard again by a marker
+- **WHEN** a marker takes a response to a question whose recording the candidate played once, which is as often as they might
+- **THEN** the recording is silent until the marker plays it, plays as often as they start it, and the plays counted stay "1 / 1"
+
+#### Scenario: Recordings in a review
+- **WHEN** the kernel returns for review two questions, each with an audio with `autoplay` and without `controls`
+- **THEN** neither audio starts, and the candidate plays each again with the browser's controls
 
 ### Requirement: Recordings that wait for a screen reader
 While `spoken` is on with the `reading-type` `screen-reader`, whose voice says where the candidate is as a question or feedback is shown, media that would start by itself SHALL wait, at first and after it stood still, until they press the control that plays it, as "Media autostart that waits" and "Recording that stands still" have it. What `loop` adds SHALL follow without a press. The player SHALL NOT say that the media did not start by itself.
@@ -1255,11 +1319,19 @@ Where the browser lets a page set the volume, the player SHALL offer with the co
 - **THEN** the player shows the recording's other controls, and no control of its volume
 
 ### Requirement: Recorded spoken answer
-Once the microphone is granted, the recording interaction, a portable custom interaction of the type identifier `urn:provatia:interaction:recording` bound to a single `file` response, SHALL count down the seconds of its `data-preparation-seconds`, then record for the seconds of its `data-response-seconds`, and give the recording as the response, in a format the browser records.
+Once the microphone is granted, the recording interaction, a portable custom interaction of the type identifier `urn:provatia:interaction:recording` bound to a single `file` response, SHALL count down the seconds of its `data-preparation-seconds`, play a short tone, then record for the seconds of its `data-response-seconds`, and give the recording as the response, in a format the browser records.
 
 #### Scenario: Preparation and response
 - **WHEN** a candidate whose microphone is granted reaches a recording interaction whose `data-preparation-seconds` is 15 and whose `data-response-seconds` is 45
 - **THEN** the interaction counts down 15 seconds, records for 45, and the kernel records an audio file as the response
+
+#### Scenario: Tone before a recording
+- **WHEN** the preparation ends in a browser that plays sound
+- **THEN** a tone of 0.2 seconds sounds, and the recorder starts once it has ended, so that the answer holds none of it; where the browser plays none, the recorder starts within a second all the same
+
+#### Scenario: Question left as the tone sounds
+- **WHEN** a candidate goes on to the next question, ends the test, or confirms a break as the preparation ends or the tone sounds, and the kernel takes 2 seconds to answer
+- **THEN** nothing is recorded meanwhile, the microphone is freed, and the kernel holds no answer of a moment
 
 ### Requirement: Spoken question without time to prepare
 Where the `data-preparation-seconds` of a recording interaction is 0 or missing, the interaction SHALL say that there is no time to prepare, as the browser asks for the microphone and while it waits for the media of its item, and SHALL then record at once.
@@ -1267,6 +1339,39 @@ Where the `data-preparation-seconds` of a recording interaction is 0 or missing,
 #### Scenario: Spoken question without a preparation
 - **WHEN** a candidate reaches an item whose media interaction starts by itself and whose recording interaction has a `data-preparation-seconds` of 0
 - **THEN** the interaction says that there is no time to prepare before it has the microphone, and again until the media has been heard, and then records
+
+### Requirement: Short preparation with a screen reader
+Where recordings wait for a screen reader, the interaction SHALL tell a preparation of 15 seconds or less, or that there is none, and for how long to speak, before it starts: with its request to play the media, or, where no media came before, with a control that starts it. As it starts, nothing SHALL be said, since the voice would still be speaking as the answer is recorded.
+
+#### Scenario: No time to prepare, with a screen reader
+- **WHEN** a candidate for whom recordings wait for a screen reader reaches an item without media whose recording interaction has no preparation
+- **THEN** nothing is recorded until they press "Start recording now", and then the tone sounds and the interaction records
+
+#### Scenario: Short preparation with a screen reader
+- **WHEN** that candidate reaches one with a preparation of 3 seconds and a response time of 2
+- **THEN** the interaction says that they have 3 seconds to prepare and may speak for up to 2, and counts nothing down until they press "Start the preparation"; a screen reader is then given nothing until the answer is recorded
+
+#### Scenario: Short preparation after a recording that waits
+- **WHEN** that candidate plays the recording of such a question
+- **THEN** the interaction has told both times beforehand, and the preparation starts in silence as the recording ends
+
+### Requirement: Recording brought into sight
+Where a preparation, or a recording without one, starts by itself, and where an answer may be given again or nothing can be recorded, the interaction SHALL bring what it says of it into sight, with the time left where there is room for both, and SHALL leave the focus where it is. It SHALL NOT scroll again as the seconds pass or the preparation ends.
+
+#### Scenario: Preparation that starts out of sight
+- **WHEN** the recording of a question ends in a window 320 pixels wide and 256 high, as one enlarged to 400% has, and the preparation starts by itself below it
+- **THEN** what the interaction says and the time left come into sight, and a candidate who scrolls back to the question stays there
+
+#### Scenario: Answer cut short out of sight
+- **WHEN** a pause that cut an answer short is over, and the interaction is below that window
+- **THEN** that the answer was cut short comes into sight
+
+### Requirement: Nothing said into an answer
+From the start of a recording to its end, the words that the interaction shows of it SHALL be kept from assistive technology, also where the focus is on them. The control that played the media before it SHALL change neither its name nor its state while it has the focus, and where it goes, the focus SHALL keep its place. The time left SHALL be there to be read.
+
+#### Scenario: Media that ends before an answer
+- **WHEN** a candidate for whom recordings wait presses "Play" of an audio of the text, or of a media interaction with or without a control that pauses it, after which an answer is recorded
+- **THEN** a screen reader is given nothing where the focus is from the end of the audio until the answer is recorded
 
 ### Requirement: Microphone asked for before what is heard
 Media of a question with a recording interaction that starts by itself, and of its stimulus, SHALL wait until the browser has answered for the microphone.
@@ -1329,7 +1434,7 @@ The recording interaction SHALL multiply both its counts by the time multiplier 
 - **THEN** the interaction counts down 20 seconds and records for 40
 
 ### Requirement: Recording before a time limit
-Before a time limit the kernel tells of, or the delivery's end, a recording SHALL end in time to reach the kernel from the reference device of `specs/player/performance`: 3 seconds before, and as long as that device's upload takes to send it. The interaction SHALL say as it starts, and count down, the seconds it truly takes. With less than a second for it, the interaction SHALL record nothing and say so, until time is granted.
+Before a time limit the kernel tells of, or the delivery's end, a recording SHALL end in time to reach the kernel from the reference device of `specs/player/performance`: 3 seconds before, and as long as that device's upload takes to send it. The interaction SHALL say before the preparation, and as it starts, the seconds it truly takes. With less than a second for it, before the preparation or on either side of the tone, it SHALL record nothing and say so, until time is granted.
 
 #### Scenario: Time limit while recording
 - **WHEN** a candidate reaches a recording interaction whose `data-response-seconds` is 45, without a preparation, 40 seconds before the end of the time of their question, which takes no late submission
@@ -1339,9 +1444,24 @@ Before a time limit the kernel tells of, or the delivery's end, a recording SHAL
 - **WHEN** a candidate reaches a recording interaction whose `data-response-seconds` is 100, without a preparation, 90 seconds before the end of the test's time
 - **THEN** the interaction says that it records for up to 84 seconds, and the recording ends between 6 and 7 seconds before the test's time does
 
+#### Scenario: Seconds told before the preparation
+- **WHEN** a candidate reaches a recording interaction with a preparation of 15 seconds and a response time of 45, 40 seconds before the end of the test's time
+- **THEN** the interaction says as the preparation starts that they may then speak for up to 21 seconds
+
+#### Scenario: Time up as the tone sounds
+- **WHEN** the tone takes so long that less than a second is left to record as it ends
+- **THEN** nothing is recorded, and an answer cut short before stays the response
+
 #### Scenario: Time left too short to record
 - **WHEN** a candidate reaches a recording interaction 3 seconds before the end of the test's time, and a client grants them 5 minutes
 - **THEN** the interaction says that no answer was recorded, and starts to record once the time is granted
+
+### Requirement: Preparation before a time limit
+Where the time before such a limit does not hold the preparation and the response time, the preparation SHALL take no more than half of it, so that the candidate can prepare and speak in what is left.
+
+#### Scenario: Time left too short for the preparation
+- **WHEN** a candidate reaches a recording interaction with a preparation of 12 seconds and a response time of 45, 14 seconds before the end of the test's time, whether or not they may begin early
+- **THEN** the interaction says that the recording starts in 5 seconds and that they may then speak for up to 5, and records as it says
 
 ### Requirement: Recording cut short
 When the candidate leaves the item, submits it for the last time, or ends the test, the microphone is gone, a client suspends the attempt, or a time limit ends that the kernel does not tell of, as that of a section whose `visible` is false, the interaction SHALL stop the recording and give it. The kernel records it as any response that arrives then (`specs/kernel/candidate-session` "Responses after a time limit").
@@ -1368,19 +1488,57 @@ When the candidate leaves the item, submits it for the last time, or ends the te
 
 #### Scenario: Time limit of a hidden section while recording
 - **WHEN** the time limit of a section whose `visible` is false and that allows late submission ends 20 seconds into a recording of 45 seconds
-- **THEN** the recording ends, and the kernel records the 20 seconds recorded as the response
+- **THEN** the recording ends, the kernel records the 20 seconds recorded as the response, and the candidate may answer again only where time is granted
 
 #### Scenario: Microphone lost while recording
 - **WHEN** the microphone is unplugged 20 seconds into a recording of 45 seconds
-- **THEN** the recording ends, and the kernel records the 20 seconds recorded as the response
+- **THEN** the recording ends, the kernel records the 20 seconds recorded as the response, and the candidate may answer again
 
 #### Scenario: Attempt suspended while recording
-- **WHEN** a client suspends the attempt 20 seconds into a recording of 45 seconds
-- **THEN** the recording ends, and the kernel records the 20 seconds recorded as the response while the attempt is suspended
+- **WHEN** a client suspends the attempt 20 seconds into a recording of 45 seconds, and resumes it
+- **THEN** the recording ends, the kernel records the 20 seconds recorded as the response while the attempt is suspended, and once it resumes the candidate may answer again
 
 #### Scenario: Attempt suspended as a break ends the recording
 - **WHEN** another page of the candidate starts a break 20 seconds into a recording of 45 seconds, a client suspends the attempt before the recorder has stopped, and later resumes it
 - **THEN** the kernel records the 20 seconds recorded as the response, and the interaction says that the answer is recorded and offers no other recording
+
+### Requirement: Answer again after one cut short
+Where neither the candidate nor a time limit it was told of ended a recording, but a suspension, the loss of the microphone, or a move that waited since before it began, the interaction SHALL keep what was said, say so once the item takes an answer, and let the candidate answer again from the start of the preparation. The first SHALL stay the response until another is given, and where that one holds nothing; of the first and one cut short or left for a break or a move, the longer SHALL stay.
+
+#### Scenario: Answer again after a pause
+- **WHEN** a candidate whose recording a pause ended reads, once it is over, that their answer was cut short, and presses "Answer again"
+- **THEN** the interaction counts down the whole preparation, records for the whole response time, and the kernel holds the new recording alone
+
+#### Scenario: Answer begun while a move waits
+- **WHEN** a candidate presses "Next" during the preparation, and, while the kernel takes its time to answer, asks to be recorded again and speaks for 2 seconds before the next question comes
+- **THEN** the kernel holds the 2 seconds, and the candidate who returns may answer again
+
+#### Scenario: Another answer suspended before it is recorded
+- **WHEN** a client suspends the attempt again, or the candidate leaves the item, during the preparation of that second answer
+- **THEN** the first stays the response, and the interaction offers to answer again once the item takes an answer
+
+#### Scenario: Another answer that is lost
+- **WHEN** the second answer is under way, and the page is loaded anew, or the recorder hands nothing over
+- **THEN** the first stays the response, and the interaction offers to answer again, and says, where the second held nothing, that nothing was recorded and that the first still is
+
+#### Scenario: Another answer cut short too
+- **WHEN** a client suspends the attempt 2 seconds into a second answer, whose first took 20 seconds
+- **THEN** the 20 seconds stay the response, and the candidate may answer again
+
+#### Scenario: Another answer left before its end
+- **WHEN** a candidate whose first answer took 7 seconds presses "Next", or confirms a break, 2 seconds into the second
+- **THEN** the 7 seconds stay the response, and the candidate who returns may answer again
+
+#### Scenario: Microphone refused for another answer
+- **WHEN** the browser finds no microphone once the candidate has pressed "Answer again"
+- **THEN** the interaction says so, and that what they said before is still recorded
+
+### Requirement: Time for another answer
+Where a time limit leaves less than the response time for another answer after its preparation, the interaction SHALL say beside "Answer again" for how long the candidate could speak, and SHALL offer no other answer where it leaves less than a second.
+
+#### Scenario: Another answer before a time limit
+- **WHEN** a pause has cut an answer short, and the time of the test leaves 12 seconds to record after the preparation, and later less than a second
+- **THEN** the interaction says beside "Answer again" that the candidate could speak for up to 12 seconds, and later offers no other answer and says that no time is left for one
 
 ### Requirement: Preparation cut short
 A candidate who leaves the item, or whose attempt is suspended, during the preparation SHALL meet it again from its start.
@@ -1440,7 +1598,7 @@ Where nothing louder than an empty room has come from the microphone for the fir
 - **THEN** the interaction gives the recording as the response
 
 ### Requirement: Break during a recording
-Where a recording interaction is recording, the control for a break SHALL first say that the recording ends and is kept as the answer, and SHALL start the break once the candidate confirms and the recording is saved. A break during the preparation SHALL have the candidate meet the preparation again from its start, as "Recording cut short" states of a suspension.
+Where a recording interaction is recording, or sounds the tone before, the control for a break SHALL first say that the recording ends and is kept as the answer, and SHALL start the break once the candidate confirms and the recording is saved. A break during the preparation SHALL have the candidate meet the preparation again from its start, as "Recording cut short" states of a suspension.
 
 #### Scenario: Break confirmed
 - **WHEN** a candidate asks for a break 20 seconds into a recording of 45 seconds, and confirms it
@@ -1467,36 +1625,36 @@ A recording still under way when the page is closed or reloaded is lost, and the
 
 #### Scenario: Page closed after a suspension ended the recording
 - **WHEN** a client suspends the attempt 20 seconds into a recording of 45 seconds, the page is closed, and the attempt is opened again on the same device and resumes
-- **THEN** the kernel records the 20 seconds recorded as the response, and the interaction says that the answer is recorded
+- **THEN** the kernel records the 20 seconds recorded as the response, and the interaction says that the answer was cut short, and offers to answer again
 
 ### Requirement: One recording, told as it goes
-The recording interaction SHALL show each countdown, SHALL say as each starts and ends what happens, visibly and to assistive technology, SHALL need no pointer, and SHALL record once: while the response holds a recording, saved or still on its way to the kernel, it offers no other. Only a recording lost with the page, or one that holds nothing, is recorded again.
+The recording interaction SHALL show each countdown, SHALL say what happens as each starts and ends, visibly and to assistive technology, and before the recording for how long to speak, and SHALL have the tone alone announce that one, so that no screen reader speaks into the answer. It SHALL need no pointer, and SHALL record once: while the response holds a recording, saved or on its way, it offers no other, but for one cut short. One lost with the page, or that holds nothing, is recorded again.
 
 #### Scenario: Recording followed by a screen reader
 - **WHEN** a screen reader user reaches a recording interaction whose microphone is granted, and waits
-- **THEN** the screen reader announces that the preparation starts, that the recording starts, and that it has ended, with no action of the candidate
+- **THEN** the screen reader announces that the preparation starts, that a tone then starts the recording, and for how long the candidate may speak; nothing while they do; and that the answer is recorded, with no action of the candidate
 
 #### Scenario: Recorded answer met again
 - **WHEN** a candidate whose recording was saved returns to the item
 - **THEN** the interaction says that the answer is recorded, and neither counts down nor records again
 
 ### Requirement: Recording begun by the candidate
-Where the `data-begin-early` of a recording interaction is true, it SHALL offer a control during the preparation that starts the recording at once. Where a control goes that has the focus, the focus SHALL move to what the interaction says. For half a second after the preparation has ended by itself, a press SHALL not end the recording, as it was meant to start it.
+Where the `data-begin-early` of a recording interaction is true, it SHALL offer a control during the preparation that starts the recording at once. Where a control goes that has the focus, the focus SHALL move to what the interaction says. For half a second after the preparation has ended, a press SHALL not end the recording, as it was meant to start it.
 
 #### Scenario: Recording begun early
 - **WHEN** a candidate 10 seconds into a preparation of 420 seconds, whose interaction has a `data-begin-early` of `true`, presses "Start recording now" by the keyboard
-- **THEN** the interaction records at once, a screen reader announces it, and the focus is on what it says
+- **THEN** the interaction records at once, and the focus is on what it says, of which a screen reader is given nothing until the answer is recorded
 
 #### Scenario: Preparation that ends by itself
 - **WHEN** the preparation ends while the focus is on that control
 - **THEN** the control goes, and the focus is on what the interaction says
 
 #### Scenario: Press as the preparation ends
-- **WHEN** a candidate presses "Start recording now" just after the preparation has ended, where "Stop recording" now stands
+- **WHEN** a candidate presses "Start recording now" just after the preparation has ended, or twice in quick succession, where "Stop recording" now stands
 - **THEN** the recording goes on
 
 ### Requirement: Recording heard by the candidate
-Where the `data-playback` of a recording interaction is true, it SHALL offer a control that ends the recording, and, once the answer is recorded, one that plays the recording and stops it, with its volume, as often as the candidate likes; it falls silent as the test is paused. Where the recording cannot be played, it SHALL say so, and that the answer is recorded all the same. An interaction that states neither attribute SHALL offer none of these controls.
+Where the `data-playback` of a recording interaction is true, it SHALL offer a control that ends the recording, and, once the answer is recorded, one that plays the recording and stops it, with its volume, as often as the candidate likes; it falls silent as the test is paused. Where the recording cannot be played, it SHALL say so, and that the answer is recorded all the same. One without it SHALL offer none of these.
 
 #### Scenario: Recording ended and heard by its candidate
 - **WHEN** a candidate ends a recording by the keyboard, plays it, and stops it as it plays

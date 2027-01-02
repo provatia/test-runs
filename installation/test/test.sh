@@ -563,6 +563,8 @@ cut_backup_off() {
   (trap '' INT; bounded "$BLOCK_TIMEOUT_SECONDS" operate backup "$work/cut-off") </dev/null &
   pid=$!
   wait_for 60 has_unfinished_backup
+  flock --nonblock --shared "$PROVATIA_INSTALLATION_DIRECTORY" true ||
+    fail "a backup keeps an operator from starting what is away"
   cut_off "$pid"
   has_unfinished_backup || fail "the backup had ended before it was cut off"
   refuses "is no whole backup" restore "$work/cut-off"/*.unfinished </dev/null
@@ -573,6 +575,29 @@ cut_backup_off() {
     fail "a backup is called written that the disk did not take"
   fi
   [ -z "$(ls "$work/cut-off")" ] || fail "a backup is left that the disk did not take: $(ls "$work/cut-off")"
+}
+# A restoration that is killed once it has copied the files, but for what names
+# the installation, leaves a kernel that does not start.
+#
+# services/operations#Restoration cut off
+cut_restoration_off() {
+  local pid
+  mkdir "$work/held"
+  # shellcheck disable=SC2016 # The shell of the script printed expands them.
+  printf '#!/bin/sh\ncase "$*" in\n*" cp --archive - kernel:"*)\n  [ ! -e "%s" ] || { touch "%s"; sleep 600; }\n  touch "%s" ;;\nesac\nexec "%s" "$@"\n' \
+    "$work/held/files" "$work/held/last" "$work/held/files" "$(command -v docker)" >"$work/held/docker"
+  chmod +x "$work/held/docker"
+  (trap '' INT; PATH=$work/held:$PATH bounded 3600 operate restore "$1") </dev/null &
+  pid=$!
+  wait_for 600 test -e "$work/held/last"
+  cut_off "$pid"
+  bounded "$COMMAND_TIMEOUT_SECONDS" installation up --detach --no-recreate postgres kernel </dev/null
+  wait_for 60 kernel_lacks_its_mark
+  ! probe --fail "$kernel/health/ready" || fail "the kernel serves what a restoration left that was cut off"
+  bounded "$COMMAND_TIMEOUT_SECONDS" installation down --volumes </dev/null
+}
+kernel_lacks_its_mark() {
+  grep --quiet "it lacks installations/" <<<"$(installation logs kernel </dev/null 2>&1)"
 }
 has_unfinished_backup() {
   [[ $(ls "$work/cut-off") == *.unfinished ]]
@@ -610,6 +635,7 @@ kill_tree() {
 # services/operations#Files that only their owner can open
 # services/operations#Backup from before the LTI tool
 # services/operations#Installation in use
+# services/operations#Backup that lacks a file
 # services/operations#Docker that does not say what it holds
 # services/operations#Backup of the night during a restoration
 restore_backup() {
@@ -633,6 +659,9 @@ restore_backup() {
   backup=$(echo "$work/backups"/*)
   [ -n "$(find "$backup" -prune -perm 700)" ] || fail "others than who backs up can open the backup"
   refuses "This installation holds the organisations Example School" restore "$backup" </dev/null
+  mkdir "$work/2027-01-11T0215"
+  ln "$backup"/{databases.tar.gz,objects.tar} "$work/2027-01-11T0215"
+  refuses "it lacks installation.tar" restore "$work/2027-01-11T0215" </dev/null
   mkdir "$work/silent"
   # shellcheck disable=SC2016 # The shell of the script printed expands them.
   printf '#!/bin/sh\n[ "$1" != volume ] || exit 1\nexec "%s" "$@"\n' "$(command -v docker)" >"$work/silent/docker"
@@ -654,6 +683,7 @@ restore_backup() {
   name_authority
   fails "This machine does not trust the certificate" restore "$backup"
   echo "$issuer" >>"$SSL_CERT_FILE"
+  cut_restoration_off "$backup"
   mkfifo "$work/confirmation"
   mkdir "$work/elsewhere"
   # As a copy of the settings made with a umask of 077 has it.
@@ -841,7 +871,9 @@ keeps_no_image() {
 # services/operations#Release that replaces PostgreSQL
 # services/operations#Upgrade cut off
 # services/operations#Upgrade cut off, and given again in vain
+# services/operations#Upgrade beside a command that was cut off
 # services/operations#Services started again after an upgrade that was cut off
+# services/operations#Services started again beside what was to replace them
 # services/operations#Upgrade before any backup
 # services/operations#Termination while it starts
 upgrade_during_examination() {
@@ -856,6 +888,11 @@ upgrade_during_examination() {
   } >"$work/images.yaml"
   # shellcheck disable=SC2016 # The settings are read by a shell.
   echo 'COMPOSE_FILE=$COMPOSE_FILE:'"$work/images.yaml" >>"$proxied/installation.env"
+  # What a command in the platform's image leaves where it is cut off as it
+  # starts. Made before all that serves, it is not what an upgrade goes back to.
+  docker create --name "$COMPOSE_PROJECT_NAME-left" --label "com.docker.compose.project=$COMPOSE_PROJECT_NAME" \
+    --label com.docker.compose.service=platform --label com.docker.compose.oneoff=True \
+    "$(image_of platform)-installed" >/dev/null
   # The images that serve have one name each, as an operator's do.
   bounded "$COMMAND_TIMEOUT_SECONDS" installation up --detach --no-deps --build kernel lti-tool platform </dev/null
   wait_behind_proxy kernel lti exams
@@ -957,9 +994,16 @@ upgrade_during_examination() {
   # what candidates write to.
   serving=$(instances)
   started=$(started_at postgres kernel proxy)
+  # As the power fails while services are replaced.
+  make_next kernel
+  make_next platform
   bounded "$COMMAND_TIMEOUT_SECONDS" installation stop certificate lti-tool platform </dev/null
+  exec 8<"$PROVATIA_INSTALLATION_DIRECTORY"
+  flock --shared 8
   bounded "$COMMAND_TIMEOUT_SECONDS" follow "### When a service is away" 1 </dev/null
+  exec 8<&-
   [ "$(instances)" = "$serving" ] || fail "the guide's command replaces a service, or leaves one away"
+  [ -z "$(docker ps --all --quiet --filter name=-next)" ] || fail "the guide's command leaves a container that never ran"
   [ "$(started_at postgres kernel proxy)" = "$started" ] || fail "the guide's command interrupts a service that runs"
   wait_behind_proxy lti exams
   # Killed a little earlier, it leaves the kernel that it had stopped as well:
@@ -1017,6 +1061,7 @@ upgrade_during_examination() {
   runs_newest kernel lti-tool platform
   keeps_no_image
   wait_behind_proxy kernel lti exams
+  docker rm "$COMPOSE_PROJECT_NAME-left" >/dev/null
 }
 # Fails where PostgreSQL or a worker of nginx, each a user of its own, could not
 # read what the script has copied for it.
@@ -1031,6 +1076,16 @@ started_at() {
 # The containers that run.
 instances() {
   installation ps --quiet </dev/null | sort
+}
+
+# Makes the next container of a service that runs beside it, without starting
+# it, as Compose does before it stops the one that runs.
+make_next() {
+  local labels
+  mapfile -t labels < <(docker inspect \
+    --format '{{range $name, $value := .Config.Labels}}--label={{$name}}={{$value}}{{"\n"}}{{end}}' \
+    "$(installation ps --quiet "$1" </dev/null)" | grep com.docker.compose)
+  docker create --name "$1-next" "${labels[@]}" "$(image_of "$1")" >/dev/null
 }
 
 # Holds in the background what every start and every migration reads first of

@@ -514,6 +514,38 @@ pub(crate) async fn rescore(published: &Published, administrator: &str, request:
     .await;
 }
 
+/// Rescores the examination of `published`, whose kernel `proxy` stands for,
+/// with the test that `files` hold, and returns once the kernel has, with the
+/// read of its event log that the proxy holds back: what the platform knows of
+/// the rescoring until that is released is that it was asked for.
+pub(crate) async fn rescored_unread(
+    proxy: &RecordingProxy,
+    published: &Published,
+    files: &[(String, Vec<u8>)],
+) -> Held {
+    let administrator = published
+        .staff_session("eka@example.org", &[Role::Administrator])
+        .await;
+    let request = replacement(published, files, "examination-mars").await;
+    let page = hold_next_page(proxy).await;
+    // Ends the read that waits, so that the next is held back.
+    attempt_of_no_entry(published).await;
+    page.arrived().await;
+    let path = format!("/v1/examinations/{}/rescoring", published.examination);
+    let asked = published.instance.post(&path, &administrator, &request);
+    let asked = asked.await;
+    assert_eq!(asked.status(), StatusCode::ACCEPTED, "{}", asked.text());
+    let attempt = the_attempt(published).await;
+    let result = published.kernel.get_result_scores(&attempt).await;
+    let delivery = result.expect("the result").delivery;
+    within(Duration::from_secs(30), || async {
+        let held = published.kernel.get_delivery(&delivery).await;
+        held.expect("the delivery").rescoring.is_none()
+    })
+    .await;
+    page
+}
+
 /// The score of the only essay, as the kernel holds it.
 async fn essay_score(published: &Published) -> Option<f64> {
     let essay = published
@@ -1825,8 +1857,8 @@ async fn a_rescoring_repeated_after_another_keeps_its_place_and_its_time() {
 }
 
 /// The greatest score of an essay is corrected from 5 to 10 while a marker
-/// holds it: the marker is shown the corrected range and gives 8,
-/// and once the next correction makes it 20, an administrator gives 15.
+/// holds it: the marker is shown the corrected range and gives 8. Once the next
+/// correction makes it 20, they give 12, and an administrator 15.
 #[tokio::test]
 async fn a_score_is_checked_against_the_version_a_rescoring_put_in_place() {
     let (published, marker) = marked_by_one(1).await;
@@ -1854,6 +1886,10 @@ async fn a_score_is_checked_against_the_version_a_rescoring_put_in_place() {
     assert_eq!(essay_score(&published).await, Some(8.0));
 
     rescore_essay(&published, &administrator, 20).await;
+    published.take(&marker).await;
+    let twelve = json!({ "SCORE": 12 });
+    published.mark(&marker, response, &twelve).await;
+    assert_eq!(essay_score(&published).await, Some(12.0));
     let correction = json!({ "outcome": "SCORE", "value": 15, "reason": "Appeal 2027-014 upheld" });
     let corrected = published
         .instance

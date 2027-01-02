@@ -84,3 +84,25 @@ test("a change of more fields than a few folds the rest", async () => {
   expect(folded()?.querySelector("summary")?.textContent).toBe("And 35 more");
   expect(folded()?.querySelectorAll("p")).toHaveLength(35);
 });
+
+/** platform/staff-interface/settings#Who touched the result of a candidate */
+test("the records of a candidate alone say where what was done to their results stands", async () => {
+  answerRequests((path) =>
+    path.startsWith("/v1/candidate-records/")
+      ? { id: "cnd_1", name: "Siswa 02" }
+      : { data: [] },
+  );
+  const wayToResults = async (resource: string) => {
+    history.replaceState(
+      null,
+      "",
+      `/settings/audit-trail?resource=${resource}`,
+    );
+    const { host } = showScreen(<AuditTrail />);
+    await expect.poll(() => host.querySelector("h1")).not.toBeNull();
+    return host.querySelector(`a[href="/candidates/${resource}"]`)?.textContent;
+  };
+
+  expect(await wayToResults("cnd_1")).toBe("See their results");
+  expect(await wayToResults("itm_1")).toBeUndefined();
+});

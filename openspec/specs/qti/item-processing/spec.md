@@ -443,15 +443,15 @@ The library SHALL re-evaluate the recorded responses of a closed item session ag
 - **THEN** the library rejects the request
 
 ### Requirement: External scores of a re-evaluated session
-Re-evaluation SHALL keep the value of an externally scored outcome that lies in its range in the other version ("Range of an externally scored outcome"), and the rules of a version that is not adaptive SHALL read it. It SHALL NOT keep a value outside that range: the outcome awaits another.
+Re-evaluation SHALL keep the value of an externally scored outcome to which the other version gives the range that it has in the version which scored the session until then ("Range of an externally scored outcome"), and the rules of a version that is not adaptive SHALL read it. Where the least or the greatest value is another, it SHALL NOT keep the value, though that lies in both ranges: the outcome awaits another.
 
 #### Scenario: Externally scored outcome
-- **WHEN** a session holding an external score of 4 is re-evaluated against another version
+- **WHEN** a session holding an external score of 4 is re-evaluated against another version that gives the outcome the same range
 - **THEN** the externally scored outcome is still 4
 
-#### Scenario: External score outside the range of the version
-- **WHEN** a session holding an external score of 4 is re-evaluated against a version whose outcome has the `normal-maximum` 3
-- **THEN** the outcome awaits a score, and the rules read its initial value
+#### Scenario: External score given in another range
+- **WHEN** a session holding an external score of 4 for an outcome of the `normal-maximum` 4 is re-evaluated against a version where that is 5, and another holding 4 of 5 against a version where it is 4
+- **THEN** the outcome of each awaits a score, and the rules read its initial value
 
 ### Requirement: What the rules of another version read of the attempt
 The rules of a version SHALL read the `duration` and draw the random numbers that the last attempt was scored with, so that the version that scored a session changes none of its outcomes.

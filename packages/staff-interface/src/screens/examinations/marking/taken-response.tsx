@@ -23,6 +23,7 @@ import { useNavigate } from "../../../navigation/routing.tsx";
 import { shownClock, shownEnd } from "../../../time/shown.ts";
 import { useToast } from "../../../toast.tsx";
 import { questionName } from "../question.ts";
+import { pointsOf } from "../results/marks.tsx";
 import { UnscannedFiles } from "../unscanned-files.tsx";
 import { LastMark, useHeld, useWrittenMark } from "./last-mark.tsx";
 import { markDraft, MarkForm } from "./mark-form.tsx";
@@ -35,14 +36,14 @@ import { awaitingOf, useTaking } from "./taking.ts";
 function MarkGiven({
   label,
   outcomes,
-  mark: { values, comment },
+  mark: { values, ranges, comment },
 }: {
   readonly label: string;
   readonly outcomes: TakenResponse["outcomes"];
   readonly mark: NonNullable<TakenResponse["marks"]>[number];
 }): ReactNode {
-  const words = examinationsStrings.useStrings().marking;
-  const number = new Intl.NumberFormat(useLanguage());
+  const { marking: words, results } = examinationsStrings.useStrings();
+  const language = useLanguage();
   const given = outcomes.filter(({ identifier }) =>
     Object.hasOwn(values, identifier),
   );
@@ -53,7 +54,12 @@ function MarkGiven({
           <dt>{label}</dt>
           <dd>
             {given.length === 1 ? null : `${name}: `}
-            {number.format(values[identifier] ?? 0)}
+            {pointsOf(
+              values[identifier] ?? 0,
+              ranges[identifier],
+              language,
+              results,
+            )}
           </dd>
         </Fragment>
       ))}
@@ -69,11 +75,12 @@ function MarkGiven({
 
 /**
  * The marks that `taken` was given: the two to decide between, in the order
- * given, and the marker's own that a rescoring let go, until they give another.
+ * given, and the marker's own out of other points than the question is worth
+ * since a rescoring, until they give another.
  */
 function EarlierMarks({ taken }: { readonly taken: TakenResponse }): ReactNode {
   const words = examinationsStrings.useStrings().marking;
-  const { marks, own_mark: own, refused_mark: refused } = taken;
+  const { marks, own_mark: own, earlier_mark: earlier } = taken;
   return (
     <>
       {marks === undefined ? null : (
@@ -92,15 +99,15 @@ function EarlierMarks({ taken }: { readonly taken: TakenResponse }): ReactNode {
           </dl>
         </section>
       )}
-      {refused === undefined || own !== undefined ? null : (
+      {earlier === undefined || own !== undefined ? null : (
         <section className="staff-section">
-          <h2>{words.refusedMark}</h2>
-          <p>{words.refusedMarkReason}</p>
+          <h2>{words.earlierMark}</h2>
+          <p>{words.earlierMarkReason}</p>
           <dl className="staff-facts">
             <MarkGiven
               label={words.yourMark}
               outcomes={taken.outcomes}
-              mark={refused}
+              mark={earlier}
             />
           </dl>
         </section>

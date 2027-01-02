@@ -18,6 +18,8 @@ import {
   EXPLANATION,
   isStated,
   JUDGEMENTS,
+  namesRight,
+  placeAmong,
   saidIn,
   STATED,
   statesAnswer,
@@ -53,6 +55,21 @@ export const MAX_BLOCKS = 200;
 
 /** What ends a line of a text, each program having its own. */
 const LINE_ENDS = /\r\n?|[\v\f\u0085\u2028\u2029]/g;
+
+/**
+ * When a message of a chat was sent, and by whom, as WhatsApp Web copies it
+ * before each of several: `[7:10 PM, 1/2/2027] Name: `.
+ */
+const SENT =
+  /^[ \t]*\[\d{1,2}[.:]\d{2}(?:\s?[ap]\.?m\.?)?, \d{1,4}([/.-])\d{1,2}\1\d{1,4}\] [^\n:]+:[ \t]*/gim;
+
+/**
+ * `text` without that, if it begins with one: a line that has none then goes
+ * on with the message before it.
+ */
+function withoutSenders(text: string): string {
+  return text.trimStart().search(SENT) === 0 ? text.replaceAll(SENT, "") : text;
+}
 
 /** What makes a picture of the tick or the cross before it. */
 const PICTURED = new RegExp(`(?<=[${TICKS}${CROSSES}])\\ufe0f`, "gu");
@@ -383,7 +400,9 @@ function blocksOfLines(text: string, parts: PartsOf): readonly Block[] {
     const isOpen = reading !== undefined && isOpenAt(lines, index, reading);
     const isOption =
       options !== undefined &&
-      reading?.answers.length === 0 &&
+      reading?.answers.every(
+        (each) => placeAmong(each, options.texts) !== -1,
+      ) === true &&
       reading.ending === undefined &&
       !isChosen(reading) &&
       !isList(lines, index);
@@ -437,8 +456,16 @@ function blocksOfLines(text: string, parts: PartsOf): readonly Block[] {
       (isChosen(reading) || reading.answers.length === 0)
     ) {
       const open = [...counted.asked, reading];
-      reading.answers.push(isOfNone || isOfAll(answer, open) ? words : answer);
-      if (!isChosen(reading) && !isStated(answer)) {
+      const texts = (reading.options ?? lines[index + 1]?.options)?.texts ?? [];
+      const isOther = placeAmong(answer, texts) !== -1 && !namesRight(words);
+      reading.answers.push(
+        isOfNone || isOther || isOfAll(answer, open) ? words : answer,
+      );
+      if (
+        !isChosen(reading) &&
+        !isStated(answer) &&
+        placeAmong(answer, texts) === -1
+      ) {
         reading.ending = reading.answers;
         reading.step = undefined;
       }
@@ -505,8 +532,8 @@ export function blocksOf(
   pasted: string,
   isHeld: (number: string) => boolean = () => false,
 ): readonly Block[] {
-  const text = wholeText(
-    pasted.replaceAll(LINE_ENDS, "\n").replaceAll(PICTURED, ""),
+  const text = withoutSenders(
+    wholeText(pasted.replaceAll(LINE_ENDS, "\n").replaceAll(PICTURED, "")),
   ).replaceAll(PICTURE, (mark, number: string) =>
     isHeld(number) ? mark : LOST_PICTURE,
   );

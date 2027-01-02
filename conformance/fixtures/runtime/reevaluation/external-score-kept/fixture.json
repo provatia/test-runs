@@ -1,5 +1,5 @@
 {
-  "title": "A closed session takes the value it awaits for an externally scored outcome, and re-evaluating it yields the other outcomes of the new version and keeps that value where its range holds it",
+  "title": "A closed session takes the value it awaits for an externally scored outcome, and re-evaluating it yields the other outcomes of the new version and keeps that value where it was given in the same range",
   "sources": [
     {
       "document": "QTI 3.0.1 information model",
@@ -21,7 +21,7 @@
   "scenarios": [
     "qti/item-processing#External score supplied",
     "qti/item-processing#Externally scored outcome",
-    "qti/item-processing#External score outside the range of the version"
+    "qti/item-processing#External score given in another range"
   ],
   "steps": [
     { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
@@ -83,16 +83,30 @@
       "expect": {
         "item": {
           "variables": {
-            "SCORE": { "base": { "float": 4 } },
+            "SCORE": { "base": { "float": 0 } },
             "MENTIONS": { "base": { "boolean": true } }
           },
+          "awaitingExternalScore": [{ "outcome": "SCORE", "kind": "human" }]
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T10:45:00Z",
+      "input": {
+        "type": "externalScore",
+        "outcome": "SCORE",
+        "value": { "base": { "float": 4 } }
+      },
+      "expect": {
+        "item": {
+          "variables": { "SCORE": { "base": { "float": 4 } } },
           "awaitingExternalScore": []
         }
       }
     },
     {
       "at": "2026-01-05T11:00:00Z",
-      "input": { "type": "reevaluate", "document": "item-out-of-3.xml" },
+      "input": { "type": "reevaluate", "document": "item-out-of-5.xml" },
       "expect": {
         "item": {
           "variables": {

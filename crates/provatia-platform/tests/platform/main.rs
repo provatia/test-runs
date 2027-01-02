@@ -21,6 +21,7 @@ mod entries;
 mod entry;
 mod entry_refusals;
 mod entry_states;
+mod erased_ranks;
 mod events;
 mod examination_deletion;
 mod examinations;

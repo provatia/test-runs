@@ -1,6 +1,6 @@
 import type { TakenResponse } from "@provatia/platform-client";
 import "@provatia/tokens/tokens.css";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -83,6 +83,38 @@ test("a mark refused while only buttons give it is said by their group, whose fi
   expect(document.getElementById(described)?.textContent).toBe(WORDS.valueRule);
 });
 
+test("a mark chosen and not recorded is chosen no more once the points are others, and its comment stays", async () => {
+  /** The form of a response whose outcome changes from 10 points to 5. */
+  function Retaken(): ReactNode {
+    const [maximum, setMaximum] = useState(10);
+    const outcomes = TAKEN.outcomes.map((outcome) => ({ ...outcome, maximum }));
+    return (
+      <>
+        <button type="button" onClick={() => setMaximum(5)}>
+          Take it again
+        </button>
+        {formOf({ ...TAKEN, outcomes })}
+      </>
+    );
+  }
+  const { host } = showScreen(<Retaken />);
+  const chosen = () =>
+    [...host.querySelectorAll(".staff-marks-given [aria-pressed='true']")].map(
+      ({ textContent }) => textContent,
+    );
+  await userEvent.click(page.getByText(WORDS.comment).first());
+  const comment = page.getByRole("textbox", { name: WORDS.comment });
+  await userEvent.fill(comment, "Names rust.");
+  await userEvent.click(buttonOf(host, "4"));
+  expect(chosen()).toEqual(["4"]);
+
+  await userEvent.click(buttonOf(host, "Take it again"));
+
+  expect(buttonOf(host, "5")).toBeDefined();
+  expect(chosen()).toEqual([]);
+  await expect.element(comment).toHaveValue("Names rust.");
+});
+
 /**
  * platform/staff-interface/results#Comment the candidate may read
  * platform/staff-interface/results#Comment no result shows
@@ -142,7 +174,9 @@ test("whole marks stand in rows as even as they can be", () => {
 
 /** platform/staff-interface/results#Two criteria from 0 to 5 */
 test("each of several criteria is named above its marks, and in the marks given before", async () => {
-  const range = { base_type: "integer", minimum: 0, maximum: 5 };
+  const five = { minimum: 0, maximum: 5 };
+  const range = { base_type: "integer", ...five };
+  const ranges = { CONTENT: five, STYLE: five };
   answerRequests((path) =>
     path === "/v1/responses/rsp_1"
       ? {
@@ -152,8 +186,8 @@ test("each of several criteria is named above its marks, and in the marks given 
             { identifier: "STYLE", ...range },
           ],
           marks: [
-            { values: { CONTENT: 4, STYLE: 1 } },
-            { values: { CONTENT: 1, STYLE: 3 } },
+            { values: { CONTENT: 4, STYLE: 1 }, ranges },
+            { values: { CONTENT: 1, STYLE: 3 }, ranges },
           ],
         }
       : { items: [] },
@@ -176,20 +210,24 @@ test("each of several criteria is named above its marks, and in the marks given 
   }
   const given = [...host.querySelectorAll(".staff-facts dd")];
   expect(given.map(({ textContent }) => textContent)).toEqual([
-    "Content: 4",
-    "STYLE: 1",
-    "Content: 1",
-    "STYLE: 3",
+    "Content: 4 of 5",
+    "STYLE: 1 of 5",
+    "Content: 1 of 5",
+    "STYLE: 3 of 5",
   ]);
 });
 
 /** platform/marking#Mark that a rescoring let go */
-test("the marker's own mark that a rescoring let go stands beside the form, with why it no longer counts", async () => {
+test("the marker's own mark out of other points stands beside the form with these, and why it no longer counts", async () => {
   answerRequests((path) =>
     path === "/v1/responses/rsp_1"
       ? {
           ...TAKEN,
-          refused_mark: { values: { SCORE: 7 }, comment: "Names iron oxide." },
+          earlier_mark: {
+            values: { SCORE: 7 },
+            ranges: { SCORE: { minimum: 0, maximum: 10 } },
+            comment: "Names iron oxide.",
+          },
         }
       : { items: [] },
   );
@@ -199,14 +237,14 @@ test("the marker's own mark that a rescoring let go stands beside the form, with
   const section = () =>
     [...host.querySelectorAll(".staff-rating .staff-section")].find(
       (section) =>
-        section.querySelector("h2")?.textContent === WORDS.refusedMark,
+        section.querySelector("h2")?.textContent === WORDS.earlierMark,
     );
   await expect.poll(section).toBeDefined();
   const texts = [...(section()?.querySelectorAll("p, dt, dd") ?? [])];
   expect(texts.map(({ textContent }) => textContent)).toEqual([
-    WORDS.refusedMarkReason,
+    WORDS.earlierMarkReason,
     WORDS.yourMark,
-    "7",
+    "7 of 10",
     WORDS.comment,
     "Names iron oxide.",
   ]);

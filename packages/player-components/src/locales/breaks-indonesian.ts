@@ -10,7 +10,7 @@ export const INDONESIAN_BREAKS: BreakStrings = {
     "Istirahat Anda tidak jadi dimulai karena tes dijeda lebih dulu. Setelah jeda, Anda bisa memintanya lagi.",
   usedUp: "Waktu istirahat habis",
   endsRecording:
-    "Istirahat akan mengakhiri rekaman Anda sekarang. Yang sudah Anda ucapkan disimpan sebagai jawaban.",
+    "Istirahat akan mengakhiri rekaman Anda sekarang. Yang sudah terekam untuk soal ini disimpan sebagai jawaban.",
   keepRecording: "Lanjut merekam",
   endRecording: "Akhiri dan istirahat",
   running: "Anda sedang istirahat. Waktu tes Anda tidak berkurang.",

@@ -40,6 +40,9 @@ pub(crate) struct EntryQuery<'a> {
     pub(crate) without_outcome: Option<&'a str>,
     /// Only entries of the candidate with this reference, if given.
     pub(crate) reference: Option<&'a str>,
+    /// Only entries of candidates whose entry in this other examination, in
+    /// one of these rooms, if given, is absent or refused, if given.
+    pub(crate) absent_from: Option<(ExaminationId, Option<&'a [String]>)>,
     /// Only entries whose candidate's name or reference starts with this
     /// text, compared without regard to case, if given.
     pub(crate) starting: Option<&'a str>,
@@ -128,6 +131,23 @@ pub(crate) async fn list(
     }
     if let Some(reference) = query.reference {
         candidates::push_of_reference(&mut statement, "entry.candidate_record_id", reference);
+    }
+    if let Some((from, rooms)) = query.absent_from {
+        statement
+            .push(
+                " AND EXISTS (SELECT FROM entries AS missed
+                              WHERE missed.candidate_record_id = entry.candidate_record_id
+                                AND missed.state IN ('absent', 'refused')
+                                AND missed.examination_id = ",
+            )
+            .push_bind(from);
+        if let Some(rooms) = rooms {
+            statement
+                .push(" AND missed.room = ANY(")
+                .push_bind(rooms)
+                .push(")");
+        }
+        statement.push(")");
     }
     if let Some(starting) = query.starting {
         statement.push(

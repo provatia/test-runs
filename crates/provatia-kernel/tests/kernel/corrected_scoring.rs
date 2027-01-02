@@ -542,11 +542,10 @@ async fn a_question_worth_other_points_goes_with_the_test_that_counts_them() {
 
 /// A test of 22 points, an essay of 10, a question of 2, and one of 5 that
 /// counts twice, whose essay is corrected to be worth 8, so that it has 20.
-/// With the mark 10 the first candidate would have 22 of 20.
 ///
 /// kernel/results#Total of a test whose essay is worth less
 #[tokio::test]
-async fn a_total_counts_no_mark_above_what_the_corrected_test_allows() {
+async fn a_total_counts_no_mark_given_out_of_other_points_than_the_corrected_test_gives() {
     let files = |essay: &str, total: &str| {
         let test = format!(
             r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="planets" title="Planets">
@@ -607,14 +606,15 @@ async fn a_total_counts_no_mark_above_what_the_corrected_test_allows() {
     assert_eq!(import.status, StatusCode::CREATED, "{}", import.text());
     rescored(&all_right, &reader, &json!({ "test_version": 2 }), 1).await;
 
-    assert_eq!(
-        read(&all_right).await,
-        json!(["pending_external_scoring", 12.0, ["SCORE"]])
-    );
-    assert_eq!(read(&one_wrong).await, json!(["final", 18.0, []]));
-    let marked = supply(&scorer, &all_right, "SCORE", float(8.0)).await;
-    assert_eq!(marked.status, StatusCode::OK, "{}", marked.text());
-    assert_eq!(read(&all_right).await, json!(["final", 20.0, []]));
+    for (attempt, mark, without, total) in
+        [(&all_right, 8.0, 12.0, 20.0), (&one_wrong, 6.0, 10.0, 16.0)]
+    {
+        let awaits = json!(["pending_external_scoring", without, ["SCORE"]]);
+        assert_eq!(read(attempt).await, awaits);
+        let marked = supply(&scorer, attempt, "SCORE", float(mark)).await;
+        assert_eq!(marked.status, StatusCode::OK, "{}", marked.text());
+        assert_eq!(read(attempt).await, json!(["final", total, []]));
+    }
 }
 
 /// kernel/results#Question a candidate never reached

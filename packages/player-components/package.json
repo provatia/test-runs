@@ -58,6 +58,10 @@
       "types": "./dist/locales/time-zone.d.ts",
       "default": "./dist/locales/time-zone.js"
     },
+    "./tone": {
+      "types": "./dist/content/tone.d.ts",
+      "default": "./dist/content/tone.js"
+    },
     "./volume-control": {
       "types": "./dist/content/volume-control.d.ts",
       "default": "./dist/content/volume-control.js"

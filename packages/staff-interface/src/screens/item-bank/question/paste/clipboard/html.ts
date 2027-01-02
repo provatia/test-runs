@@ -294,7 +294,7 @@ export function readHtml(html: string, copied: string): Read {
       return [EDGE, title, EDGE, statements, EDGE].join("");
     }
     const rows = cellsOf(table, held);
-    if (!isAlone && !isLayout(rows.flat().map(unsigned))) {
+    if (!isAlone && !isLayout(rows.map((row) => row.map(unsigned)))) {
       return lose({ kind: "table" });
     }
     const isSheet = isAlone && rows.every((row) => row.length > 3);

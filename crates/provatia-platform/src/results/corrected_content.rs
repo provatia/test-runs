@@ -29,7 +29,9 @@ use crate::database::organization_transaction;
 use crate::examinations::{Examination, ExaminationState};
 use crate::id::{ExaminationId, OrganizationId};
 use crate::kernel::descriptions::ItemVersion;
-use crate::marking::corrected_ranges::{self, CorrectedOutcome};
+use crate::marking::corrected_ranges::{self, CorrectedOutcome, OtherRange};
+use crate::marking::outcome_values::ValueRange;
+use crate::records;
 use crate::state::ApiState;
 
 /// How many versions stored since an examination the count of its release names
@@ -109,13 +111,13 @@ pub(crate) struct CorrectedContent {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     other_files: Option<bool>,
-    /// How many responses have a score by their marks or a correction outside
-    /// the range that the version gives their outcome, by which a maximum
-    /// mistyped shows. Absent where a rescoring with it would be refused, and
-    /// of an item annulled elsewhere.
+    /// The marks that count and that the version gives other ranges than they
+    /// were given in, so that a rescoring with it has their responses marked
+    /// again. Absent where a rescoring with it would be refused, and of an item
+    /// annulled elsewhere.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(nullable = false, minimum = 0)]
-    marks_out_of_range: Option<i64>,
+    #[schema(nullable = false)]
+    marks_in_other_ranges: Option<Vec<MarksInOtherRange>>,
     /// Whether it corrects an item, and a CAT engine computes a score of the
     /// test, such as an ability, which a rescoring leaves as it was.
     leaves_engine_score: bool,
@@ -126,6 +128,35 @@ pub(crate) struct CorrectedContent {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     annulled_in: Option<AnnulledIn>,
+}
+
+/// The marks that were given an outcome of an item in one range, where a
+/// corrected version gives it another.
+#[derive(Debug, Serialize, ToSchema)]
+struct MarksInOtherRange {
+    /// The title of the item, as the candidates were given it.
+    item: String,
+    /// The outcome's identifier.
+    outcome: String,
+    /// How many responses have such a mark.
+    #[schema(minimum = 1)]
+    responses: i64,
+    /// The range that the marks were given in.
+    given: ValueRange,
+    /// The range that the version gives.
+    gives: ValueRange,
+}
+
+impl From<OtherRange> for MarksInOtherRange {
+    fn from(other: OtherRange) -> Self {
+        Self {
+            item: other.title,
+            outcome: other.outcome,
+            responses: other.responses,
+            given: other.given,
+            gives: other.gives,
+        }
+    }
 }
 
 /// A corrected item that a version of the test holds.
@@ -205,7 +236,7 @@ impl CorrectedContent {
             items: None,
             passages: None,
             other_files: None,
-            marks_out_of_range: None,
+            marks_in_other_ranges: None,
             leaves_engine_score,
             differences: Vec::new(),
             annulled_in: Some(AnnulledIn {
@@ -217,12 +248,12 @@ impl CorrectedContent {
     }
 
     /// `content`, stored by `corrected_by`, a version like which was
-    /// `taken_back`, with how many of its responses are `out_of_range`, of an
+    /// `taken_back`, with the marks given in `other_ranges` than its own, of an
     /// examination that is open or not, and scored by a CAT engine or not.
     fn later(
         content: kernel_client::CorrectedContent,
         (corrected_by, taken_back): (Option<String>, Option<TakenBack>),
-        out_of_range: i64,
+        other_ranges: Vec<OtherRange>,
         (is_open, is_engine_scored): (bool, bool),
     ) -> Self {
         let holds_items = content.items.iter().flatten().next().is_some();
@@ -256,7 +287,10 @@ impl CorrectedContent {
                 read.map(|held| held.title).collect()
             }),
             other_files: content.other_files,
-            marks_out_of_range: content.differences.is_empty().then_some(out_of_range),
+            marks_in_other_ranges: content.differences.is_empty().then(|| {
+                let other = other_ranges.into_iter().map(MarksInOtherRange::from);
+                other.collect()
+            }),
             leaves_engine_score: is_engine_scored && corrects_item,
             differences: (content.differences.into_iter())
                 .map(|difference| ContentDifference {
@@ -540,7 +574,7 @@ pub(crate) async fn list(
         let version = format!("{}/versions/{}", content.id, content.version);
         [version, content.root.to_string()]
     };
-    let out_of_range = count_out_of_range(
+    let mut other_ranges = list_other_ranges(
         &state,
         &client,
         (organization, &examination),
@@ -559,7 +593,7 @@ pub(crate) async fn list(
         .map(|annulment| CorrectedContent::annulled(annulment, is_engine_scored));
     let mut transaction = organization_transaction(state.pool(), organization).await?;
     let stored: Vec<String> = corrected.data.iter().flat_map(stored_as).collect();
-    let storers = list_storers(&mut transaction, &stored).await?;
+    let storers = records::list_storers(&mut transaction, &stored).await?;
     let replaced: Vec<u32> = (corrected.data.iter())
         .filter_map(|content| content.replaced_by)
         .collect();
@@ -568,13 +602,13 @@ pub(crate) async fn list(
     let later = corrected.data.into_iter().zip(0..).map(|(content, place)| {
         let by = (stored_as(&content).iter()).find_map(|resource| storers.get(resource));
         let by = by.cloned().flatten();
-        let out_of_range = out_of_range.get(&place).copied().unwrap_or(0);
+        let other_ranges = other_ranges.remove(&place).unwrap_or_default();
         let taken_back = content.replaced_by.map(|number| {
             let asked = taken_back.get(&number);
             asked.cloned().unwrap_or_default()
         });
         let told = (by, taken_back);
-        CorrectedContent::later(content, told, out_of_range, (is_open, is_engine_scored))
+        CorrectedContent::later(content, told, other_ranges, (is_open, is_engine_scored))
     });
     Ok(Json(Page {
         data: annulled.chain(later).collect(),
@@ -697,14 +731,14 @@ pub(super) async fn is_corrected(
 }
 
 /// Of each place of `corrected` whose version a rescoring of `examination`, of
-/// `organization`, could take, how many responses have a score outside the
-/// range that it gives their outcome; nothing of one without.
-async fn count_out_of_range(
+/// `organization`, could take, the marks given in another range than it gives
+/// their outcome; nothing of one without.
+async fn list_other_ranges(
     state: &ApiState,
     client: &Client,
     (organization, examination): (OrganizationId, &Examination),
     corrected: &[kernel_client::CorrectedContent],
-) -> Result<HashMap<i32, i64>, ApiError> {
+) -> Result<HashMap<i32, Vec<OtherRange>>, ApiError> {
     let versions: Vec<(i32, ItemVersion)> = (0..)
         .zip(corrected)
         .filter(|(_, content)| content.differences.is_empty())
@@ -741,37 +775,16 @@ async fn count_out_of_range(
                     .map(|declared| CorrectedOutcome {
                         place: *place,
                         reference: &pinned.reference,
-                        declared,
+                        identifier: declared.identifier.as_str(),
+                        range: declared.into(),
                     }),
             );
         }
     }
     let mut transaction = organization_transaction(state.pool(), organization).await?;
-    let marking = (examination.id, examination.settings.marking);
-    let counts = corrected_ranges::count_outside(&mut transaction, marking, &outcomes).await?;
+    let others = corrected_ranges::list_other(&mut transaction, examination.id, &outcomes).await?;
     transaction.commit().await?;
-    Ok(counts)
-}
-
-/// Of each of `resources`, content versions and roots, that the audit trail
-/// says was stored, the name of the staff member who stored it, if one did
-/// who is not removed.
-async fn list_storers(
-    transaction: &mut PgConnection,
-    resources: &[String],
-) -> Result<HashMap<String, Option<String>>, sqlx::Error> {
-    let stored: Vec<(String, Option<String>)> = sqlx::query_as(
-        "SELECT record.resource, member.display_name FROM audit_records AS record
-         LEFT JOIN staff_members AS member
-           ON member.organization_id = record.organization_id
-          AND member.staff_member_id = record.actor_id AND record.actor = 'staff_member'
-         WHERE record.resource = ANY($1)
-           AND record.action IN ('content.write', 'content.assemble', 'content.import')",
-    )
-    .bind(resources)
-    .fetch_all(transaction)
-    .await?;
-    Ok(stored.into_iter().collect())
+    Ok(others)
 }
 
 /// The rescorings of `examination` that the kernel accepted as its `numbers`,

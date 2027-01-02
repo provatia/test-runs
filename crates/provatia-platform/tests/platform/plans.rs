@@ -105,15 +105,15 @@ const LARGE_INSTALLATION: [&str; 18] = [
      FROM organizations, generate_series(1, 100000) AS n",
     "INSERT INTO marks
          (organization_id, mark_id, response_id, examination_id, marked_by, marked_by_id,
-          outcome_values, marked_at)
+          outcome_values, outcome_ranges, marked_at)
      SELECT organization_id, gen_random_uuid(), response_id, examination_id, 'staff_member',
-            lpad(to_hex(row_number() OVER () % 200), 32, '0')::uuid, '{}', now()
+            lpad(to_hex(row_number() OVER () % 200), 32, '0')::uuid, '{}', '{}', now()
      FROM responses WHERE state = 'settled'",
     "INSERT INTO corrections
          (organization_id, correction_id, response_id, corrected_by, corrected_by_id, outcome,
-          value, reason, corrected_at)
+          value, outcome_ranges, reason, corrected_at)
      SELECT organization_id, gen_random_uuid(), response_id, 'staff_member', gen_random_uuid(),
-            'SCORE', '{}', 'Appeal upheld', now()
+            'SCORE', '{}', '{}', 'Appeal upheld', now()
      FROM responses WHERE state = 'settled' LIMIT 9900",
     "INSERT INTO incidents
          (organization_id, incident_id, examination_id, entry_id, text, recorder, recorder_id,
@@ -553,13 +553,19 @@ async fn what_is_kept_of_the_content_of_a_page_reads_through_its_key() {
                 '{ "title": "Ratios", "items": [{ "item": "itm_00000000000000000000000001", "version": 1 }] }',
                 '{}', 60, '[]'
          FROM organizations, generate_series(1, 100000) AS n"#,
-        "ANALYZE template_tests, test_outlines, question_sets",
+        "INSERT INTO audit_records (organization_id, audit_record_id, recorded_at, actor, actor_id,
+                                    action, resource)
+         SELECT organization_id, gen_random_uuid(), now(), 'staff_member', staff_member_id,
+                'content.assemble', 'tst_' || lpad(n::text, 26, '0') || '/versions/1'
+         FROM staff_members, generate_series(1, 100000) AS n",
+        "ANALYZE template_tests, test_outlines, question_sets, audit_records",
     ];
     execute_each(&instance.database, &kept).await;
 
     for (path, table, member) in [
         ("/v1/tests", "template_tests", "/data/0/template"),
         ("/v1/tests", "test_outlines", "/data/0/outcomes"),
+        ("/v1/tests", "audit_records", "/data/0/created_by"),
         ("/v1/content", "question_sets", "/data/0/points"),
         (
             "/v1/question-sets/sec_00000000000000000000000007",
@@ -575,8 +581,9 @@ async fn what_is_kept_of_the_content_of_a_page_reads_through_its_key() {
         let read: Value = answer.json();
         assert!(read.pointer(member).is_some(), "{member} is kept: {read}");
         let plan = plans.join("\n");
-        assert!(plan.contains(&format!("{table}_pkey")), "{plan}");
-        assert!(!plan.contains("Seq Scan"), "{plan}");
+        let by_key = ["pkey", "resource"].map(|key| plan.contains(&format!("{table}_{key}")));
+        assert!(by_key.contains(&true), "{plan}");
+        assert!(!plan.contains(&format!("Seq Scan on {table}")), "{plan}");
     }
 }
 

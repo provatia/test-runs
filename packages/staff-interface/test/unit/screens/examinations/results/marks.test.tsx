@@ -13,6 +13,7 @@ const COUNTED: Mark = {
   marked_by: "stf_ani",
   marked_at: "2027-01-17T02:00:00Z",
   values: { SCORE: 3 },
+  ranges: { SCORE: { minimum: 0, maximum: 5 } },
 };
 
 /** The rows of the table of `marks`, each cell's text, its columns' first. */
@@ -38,15 +39,16 @@ async function rowsOf(marks: readonly Mark[]): Promise<readonly string[][]> {
 }
 
 /**
- * platform/marking#Mark that a rescoring has put outside the range
+ * platform/staff-interface/results#Mark given out of other points
  * platform/staff-interface/results#Mark its marker changed
  */
-test("a mark that a rescoring has put outside the range and one that its marker changed are said not to count, and no column says so where each counts", async () => {
-  const refused = {
+test("a mark out of other points and one that its marker changed are said not to count, and no column says so where each counts", async () => {
+  const other = {
     ...COUNTED,
     id: "mrk_2",
     values: { SCORE: 5 },
-    refused: "5 exceeds the declared maximum 4",
+    ranges: { SCORE: { minimum: 0, maximum: 10 } },
+    other_ranges: COUNTED.ranges,
   };
   const replaced = {
     ...COUNTED,
@@ -54,16 +56,33 @@ test("a mark that a rescoring has put outside the range and one that its marker 
     replaced_at: "2027-01-17T02:02:00Z",
   };
 
-  const [columns, ...rows] = await rowsOf([refused, replaced, COUNTED]);
+  const [columns, ...rows] = await rowsOf([other, replaced, COUNTED]);
   expect(columns?.at(-1)).toBe(WORDS.doesNotCount);
+  expect(rows.map((row) => row[1])).toEqual(["5 of 10", "3 of 5", "3 of 5"]);
   expect(rows.map((row) => row.at(-1))).toEqual([
-    WORDS.outsideRange,
+    "It was given out of 10 points, and the question is now marked out of 5 points.",
     WORDS.changedByMarker,
     "",
   ]);
 
   const [allCount] = await rowsOf([COUNTED]);
   expect(allCount).not.toContain(WORDS.doesNotCount);
+});
+
+test("of a mark on two criteria, the one that has other points since is named", async () => {
+  const five = { minimum: 0, maximum: 5 };
+  const scale = { minimum: 1, maximum: 6 };
+  const [, row] = await rowsOf([
+    {
+      ...COUNTED,
+      values: { SCORE: 3, LANGUAGE: 2 },
+      ranges: { SCORE: five, LANGUAGE: five },
+      other_ranges: { SCORE: five, LANGUAGE: scale },
+    },
+  ]);
+  expect(row?.at(-1)).toBe(
+    "Language: It was given out of 5 points, and the question is now marked from 1 to 6 points.",
+  );
 });
 
 /** platform/staff-interface/results#Essay of two criteria */

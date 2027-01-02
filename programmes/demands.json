@@ -139,7 +139,7 @@
   },
   "microphone-tone-and-silence": {
     "statement": "A short tone says that the microphone is open, and the recording ends once the candidate has said nothing for some seconds.",
-    "exception": "the screen says that the recording runs and how long it still does, without a tone, and it ends at its time or when the candidate goes on, and at no silence",
+    "exception": "the tone sounds before every spoken answer, also where the original has none, and the recording ends at its time or when the candidate goes on, and at no silence",
     "reason": "A silence of some seconds may be a candidate who thinks or who stutters, and an answer is recorded once (design decision \"The same behaviour, not the same look\")."
   },
   "minimum-time-of-a-part": {

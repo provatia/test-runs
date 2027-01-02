@@ -36,6 +36,7 @@ const outlined = (hasPassMark: boolean, draws: boolean) => ({
   })),
   parts: [],
   draws_items: draws,
+  created_at: "2027-01-02T07:05:00Z",
 });
 
 /** What its test was assembled from, as far as this page reads it. */

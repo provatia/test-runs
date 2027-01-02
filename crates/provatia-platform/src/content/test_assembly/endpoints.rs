@@ -15,6 +15,7 @@ use provatia_kernel_client::{Client, ContentId, Cursor, ProblemCode, TestQuery};
 use provatia_qti::Identifier;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::qti_document::{PASS, SCORE};
@@ -39,6 +40,7 @@ use crate::content::test_templates::made_tests;
 use crate::database::organization_transaction;
 use crate::decimals::of_hundredths;
 use crate::id::{OrganizationId, SectionId, TestId};
+use crate::records;
 use crate::state::ApiState;
 use crate::text::deserialize_name;
 
@@ -71,6 +73,15 @@ pub(crate) struct Test {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     template: Option<TemplateId>,
+    /// When its first version was created.
+    #[serde(with = "time::serde::rfc3339")]
+    created_at: OffsetDateTime,
+    /// The name of the staff member who assembled its first version; absent
+    /// for a test that came in a package or that a platform credential
+    /// assembled, and once the staff member is removed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    created_by: Option<String>,
     /// The title of the version, and what it declares and holds.
     #[serde(flatten)]
     outline: Outline,
@@ -94,8 +105,8 @@ pub(crate) struct TestFilter {
     tag = "content",
     summary = "List the tests an examination may offer",
     description = "The tests of the item bank by identifier, title, and version, newest first, a page at a time, also \
-                   for who creates examinations and need not read content, each with the outline of its latest \
-                   version.",
+                   for who creates examinations and need not read content, each with when and by whom it was \
+                   made and the outline of its latest version.",
     params(TestFilter, PageQuery),
     responses(
         (status = 200, description = "A page of the tests", body = Page<Test>),
@@ -139,6 +150,7 @@ pub(crate) async fn list(
             id: test.id,
             version: test.version,
             outlined: test.version,
+            created_at: test.created_at,
         })
         .collect();
     Ok(Json(Page {
@@ -214,6 +226,7 @@ async fn read(
         id: provatia_kernel_client::TestId::from(test.to_string()),
         version: held.version,
         outlined: outline_of,
+        created_at: held.created_at,
     }];
     outlined(state, client, organization, listed)
         .await?
@@ -238,10 +251,19 @@ struct Listed {
     version: u32,
     /// The version whose outline is given.
     outlined: u32,
+    /// When its first version was created.
+    created_at: OffsetDateTime,
 }
 
-/// Each of `tests` with its template, if it was made from one, and with the
-/// outline it is to have: kept by the assessment platform, or read with
+impl Listed {
+    /// Its first version, as the audit trail names it.
+    fn first(&self) -> String {
+        format!("{}/versions/1", self.id)
+    }
+}
+
+/// Each of `tests` with its template, if it was made from one, with who
+/// assembled it, and with the outline it is to have: kept by the assessment platform, or read with
 /// `client` and kept.
 async fn outlined(
     state: &ApiState,
@@ -257,6 +279,8 @@ async fn outlined(
     let mut transaction = organization_transaction(state.pool(), organization).await?;
     let mut kept = outlines::list(&mut transaction, &versions).await?;
     let mut templates = made_tests::templates(&mut transaction, &versions).await?;
+    let first: Vec<String> = tests.iter().map(Listed::first).collect();
+    let mut authors = records::list_storers(&mut transaction, &first).await?;
     transaction.commit().await?;
     let missing: Vec<TestVersion> = versions
         .into_iter()
@@ -284,6 +308,8 @@ async fn outlined(
             }
             Some(Test {
                 template,
+                created_at: test.created_at,
+                created_by: authors.remove(&test.first()).flatten(),
                 id: test.id.to_string(),
                 version: test.version,
                 outline,

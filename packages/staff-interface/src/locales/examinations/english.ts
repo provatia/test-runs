@@ -80,7 +80,7 @@ export const ENGLISH = {
       `${counted(count, "candidate")} can enter once it opens, each with a code.`,
     codesUnused: (count: number) =>
       `${counted(count, "candidate")} can enter, each with a code. Nobody has yet.`,
-    nobodyWaits: "Nobody is waiting.",
+    nobodyWaits: "Nobody is waiting to be admitted.",
     enterAlone:
       "Candidates enter with their code alone. Nobody has to let them in.",
     /** Once nobody can start it; `isEndless` where no time ends it for them. */
@@ -119,6 +119,9 @@ export const ENGLISH = {
     laterChosen: "whom I choose later",
     findTest: "Find a test by title",
     noSuchTest: "No test has this in its title.",
+    /** Who made a test, where that is known, and when. */
+    testMade: (name: string | undefined, time: string) =>
+      `made${name === undefined ? "" : ` by ${name}`}, ${time}`,
     noGroup: "There is no group yet. A file of candidates makes them.",
     enterGroups: "Enter a list of candidates",
     findGroup: "Find a group by name",
@@ -642,6 +645,11 @@ export const ENGLISH = {
     replaceCodeTitle: (name: string) => `Replace the code of ${name}?`,
     replaceCodeConsequences:
       "The one they have stops working. Give them the new one.",
+    codeInUse:
+      "Somebody has entered with it and is taking the test. They go on, unless you stop them.",
+    stopOther: (name: string) => `Stop them: it is not ${name}`,
+    stopOtherDescription: (name: string) =>
+      `They can write and hand in nothing more. What they answered stays, and the time runs on. ${name} goes on from there with the new code.`,
     codeReplaced: (name: string) => `${name} has a new code.`,
     entryNumbered: (number: number) => `Entry number ${String(number)}`,
     /** The codes that entering or moving a candidate gives. */
@@ -891,8 +899,8 @@ export const ENGLISH = {
     markNumber: (number: string) => `Mark ${number}`,
     yourMark: "Your mark",
     anotherMark: "Another mark",
-    refusedMark: "Your earlier mark",
-    refusedMarkReason:
+    earlierMark: "Your earlier mark",
+    earlierMarkReason:
       "It no longer counts, since the points of the question have changed. Give a new mark.",
     ranges: {
       float: {
@@ -961,6 +969,8 @@ export const ENGLISH = {
     /** Of one who waited until the close, or whom an invigilator refused. */
     notAdmitted: "Entered the code, and was not admitted.",
     whichExamination: "Which examination?",
+    /** Of some of them, in another examination of the same test. */
+    alreadyIn: (names: string) => `Entered here already: ${names}.`,
     noOther: "No other examination is open or still to come.",
     create: "Create a make-up examination",
     whichRoom: (title: string) => `Which room of ${title}?`,
@@ -1114,7 +1124,7 @@ export const ENGLISH = {
           where: "cohortScores",
           says: "Until a result is released, cohort scores are computed again with them. After that, every score stays as it is.",
         },
-        "The report still says that their examination was ended for misconduct. Your reason stands after it.",
+        "The report, and how this result came about, still say that their examination was ended for misconduct. Your reason stands after it.",
         "You cannot undo it. You can still withdraw them.",
       ],
       done: (name: string) => `${name} is cleared.`,
@@ -1138,8 +1148,6 @@ export const ENGLISH = {
         "Staff read it beside the result. The candidate reads it only if they ask for their data.",
       withResult:
         "Staff read it with this result and in the report of the examination. The candidate reads it only if they ask for their data.",
-      withReport:
-        "Staff read it in the report of the examination. The candidate reads it only if they ask for their data.",
     },
     rules: { "/reason": "Enter a reason of 1 to 500 characters." },
   },
@@ -1415,8 +1423,8 @@ export const ENGLISH = {
     /** Those whom a resumption of everyone leaves paused. */
     stillPaused: (count: number) =>
       count === 1
-        ? "1 stays paused: they were paused alone or with their room."
-        : `${shown(count)} stay paused: they were paused alone or with their room.`,
+        ? "1 stays paused: they were paused alone, with their room, or again since."
+        : `${shown(count)} stay paused: they were paused alone, with their room, or again since.`,
     /** Those admitted, after the pause of a room. */
     mayStillStart: (count: number) =>
       count === 1
@@ -1440,7 +1448,7 @@ export const ENGLISH = {
     endConsequences:
       "Ending is the measure for misconduct: their answers so far are kept, they get no score report and no rank, and their code gives no other attempt. Whoever releases results can clear them later.",
     endReason:
-      "Write what they did. Staff read it in the report, and the candidate only if they ask for their data.",
+      "Write what they did. Staff read it in the report and with the result, and the candidate only if they ask for their data.",
     moreTime: "More time",
     moreTimeFor: (name: string) => `More time for ${name}`,
     giveMinutes: (minutes: string) => `Give ${minutes}`,
@@ -1562,16 +1570,22 @@ export const ENGLISH = {
     rankSoFar: (rank: number, ranked: number) =>
       `rank ${shown(rank)} of ${shown(ranked)} so far`,
     /** Of a final rank that was another before, or within the cut or not. */
-    rankChanged: (time: string) => `place changed ${time}`,
+    rankChanged: (time: string, hasCut: boolean) =>
+      `${hasCut ? "rank or cut" : "place"} changed ${time}`,
     /** The same beside the rank of one result. */
-    placeChanged: (time: string) =>
-      `Their place among those ranked changed ${time}.`,
+    placeChanged: (time: string, hasCut: boolean) =>
+      `${hasCut ? "Their rank, or whether they are within the cut," : "Their place among those ranked"} changed ${time}.`,
     rankAwaits: (count: number) =>
       count === 0
         ? "This is the rank so far."
         : `This is the rank so far: ${counted(count, "result")} ${count === 1 ? "is" : "are"} still to be ranked.`,
     cutOf: (within: boolean, count: number) =>
       `${within ? "within" : "outside"} the cut, which holds ${counted(count, "entry", "entries")}`,
+    /** Of a result that the cut leaves out at any rank. */
+    notForCut: "does not count for the cut",
+    /** The same beside the rule of the cut, which asks for the score `name`. */
+    cutAsks: (name: string) =>
+      `It counts only results for which “${name}” is true, which this one is not.`,
     /** The rule of the cut, in the words that the candidate reads it in. */
     cutRule: (within: boolean, rule: string) =>
       `${within ? "Within" : "Outside"} the cut: ${rule}`,
@@ -1616,11 +1630,26 @@ export const ENGLISH = {
     /** Before the others, while `count` results are not ranked yet. */
     releaseBeforeRanks: (count: number) =>
       `The ranks are not final yet: ${counted(count, "result")} ${count === 1 ? "is" : "are"} still to be ranked. Until then candidates see the rank so far, and not who is within a cut.`,
-    notFinal:
-      "One of those chosen is not final any more, so none was released. Look at the list again.",
-    heldMeanwhile:
-      "Not all are released: somebody has held one back since, or released one that you hold back. Look at the list again.",
+    /** Of those whom the question whether to release them counted before. */
+    leftOutSince: (count: number, names: string) =>
+      `${shown(count)} of them ${count === 1 ? "is" : "are"} left out${names === "" ? "" : `: ${names}`}.`,
+    /** Of those unticked. */
+    notHeldSince: (count: number, names: string) =>
+      `${shown(count)} cannot be held back any more${names === "" ? "" : `: ${names}`}.`,
+    /** What became of a result since, beside the name. */
+    became: {
+      held: "held back since",
+      withdrawn: "withdrawn",
+      released: "released already",
+      notFinal: "not final any more",
+    },
+    /** Once `isAnyReleased`, others of the same press were released. */
+    notFinal: (isAnyReleased: boolean) =>
+      `${isAnyReleased ? "Not all are released" : "Nothing is released"}: one of those chosen is not final any more. Look at the list again.`,
+    heldMeanwhile: (isAnyReleased: boolean) =>
+      `${isAnyReleased ? "Not all are released" : "Nothing is released"}: somebody has held one back since, or released one that you hold back. Look at the list again.`,
     releasedNow: (count: number) => `${counted(count, "result")} released.`,
+    heldNow: (count: number) => `${counted(count, "result")} held back.`,
     releaseSome: "Release only some",
     stopChoosing: "Stop choosing",
     chooseWhom: "Untick whose results you hold back.",
@@ -1717,10 +1746,14 @@ export const ENGLISH = {
     history: "How this result came about",
     markedAs: (mark: string, question: string) =>
       question === "" ? `Marked ${mark}` : `${question} marked ${mark}`,
-    correctedTo: (score: string, question: string) =>
-      question === ""
-        ? `Score corrected to ${score}`
-        : `${question} corrected to ${score}`,
+    /** Of a correction, with the score it replaced where that is known. */
+    correctedTo: (score: string, question: string, before?: string) =>
+      [
+        question || "Score",
+        "corrected",
+        ...(before === undefined ? [] : ["from", before]),
+        ...["to", score],
+      ].join(" "),
     wasReleased: "Released",
     whileWriting: "What happened while they wrote",
     revisions: {
@@ -1801,8 +1834,16 @@ export const ENGLISH = {
     markComment: "Comment",
     markedAt: "When",
     doesNotCount: "Does not count",
-    outsideRange:
-      "The score was outside the points the question allowed after its rescoring",
+    markedIn: {
+      outOf: (maximum: string) =>
+        `out of ${maximum} ${maximum === "1" ? "point" : "points"}`,
+      between: (minimum: string, maximum: string) =>
+        `from ${minimum} to ${maximum} points`,
+      atLeast: (minimum: string) => `from ${minimum} points up`,
+      any: "without a highest or a lowest score",
+    },
+    givenInOtherRange: (given: string, gives: string) =>
+      `It was given ${given}, and the question is now marked ${gives}.`,
     changedByMarker: "Its marker changed it",
     corrections: "Corrections",
     correctionsOf: (question: string) => `Corrections of ${question}`,
@@ -2224,10 +2265,10 @@ export const ENGLISH = {
       count === 1
         ? "With 1 corrected question that it holds."
         : `With ${String(count)} corrected questions that it holds.`,
-    marksOutOfRange: (count: number) =>
+    markedAgain: (count: number, given: string, gives: string) =>
       count === 1
-        ? "1 answer has a mark that this version does not allow. It would have to be marked again."
-        : `${shown(count)} answers have a mark that this version does not allow. They would have to be marked again.`,
+        ? `1 answer was marked ${given}, and this version is marked ${gives}. It would have to be marked again.`
+        : `${shown(count)} answers were marked ${given}, and this version is marked ${gives}. They would have to be marked again.`,
     annulledIn: (examination: string, reason: string) =>
       `Annulled in ${examination}: “${reason}” The page of the question can give everyone its points here too.`,
     openQuestion: "Open the question",

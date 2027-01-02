@@ -204,36 +204,33 @@ pub(crate) async fn load_each(
 
 /// The examination `examination`, as [`load`] reads it, locked until
 /// `transaction` ends, so that two requests change it one after the other; a
-/// row that refers to it, such as a response to mark, is written meanwhile.
+/// row that refers to it, such as a response to mark, is written meanwhile. It
+/// is read by a statement of its own once it is locked: one that waits for its
+/// deletion finds it still, since it reads `examination_deletions` as that was
+/// before the wait ([`entries::lock`](super::entries::lock)).
 pub(crate) async fn lock(
     transaction: &mut PgConnection,
     examination: ExaminationId,
 ) -> Result<Option<Examination>, sqlx::Error> {
-    sqlx::query_as(concat!(
-        "SELECT ",
-        examination_columns!(),
-        " FROM examinations WHERE examination_id = $1 FOR NO KEY UPDATE"
-    ))
-    .bind(examination)
-    .fetch_optional(transaction)
-    .await
+    sqlx::query("SELECT FROM examinations WHERE examination_id = $1 FOR NO KEY UPDATE")
+        .bind(examination)
+        .execute(&mut *transaction)
+        .await?;
+    load(transaction, examination).await
 }
 
-/// The examination `examination`, as [`load`] reads it, locked until
+/// The examination `examination`, read as [`lock`] reads it, locked until
 /// `transaction` ends against a change of it, and not against another
 /// transaction that locks it so.
 pub(crate) async fn lock_shared(
     transaction: &mut PgConnection,
     examination: ExaminationId,
 ) -> Result<Option<Examination>, sqlx::Error> {
-    sqlx::query_as(concat!(
-        "SELECT ",
-        examination_columns!(),
-        " FROM examinations WHERE examination_id = $1 FOR SHARE"
-    ))
-    .bind(examination)
-    .fetch_optional(transaction)
-    .await
+    sqlx::query("SELECT FROM examinations WHERE examination_id = $1 FOR SHARE")
+        .bind(examination)
+        .execute(&mut *transaction)
+        .await?;
+    load(transaction, examination).await
 }
 
 /// An examination as its delivery names it.
@@ -323,20 +320,26 @@ pub(crate) async fn lock_by_delivery(
 
 /// What the candidates read of each of `examinations`, and of each whose
 /// delivery is one of `deliveries`, of the organisation `transaction` acts
-/// for, each locked as [`lock`] does, in order of identifier.
+/// for, each locked and read as [`lock`] does, in order of identifier.
 pub(crate) async fn lock_each(
     transaction: &mut PgConnection,
     examinations: &[ExaminationId],
     deliveries: &[&DeliveryId],
 ) -> Result<BTreeMap<ExaminationId, CandidatesRead>, sqlx::Error> {
     let deliveries: Vec<&str> = deliveries.iter().map(|named| named.as_str()).collect();
-    let rows: Vec<(ExaminationId, CandidatesRead)> = sqlx::query_as(
-        "SELECT examination_id, candidates_read FROM examinations
+    let locked: Vec<ExaminationId> = sqlx::query_scalar(
+        "SELECT examination_id FROM examinations
          WHERE examination_id = ANY($1) OR delivery_id = ANY($2)
          ORDER BY examination_id FOR NO KEY UPDATE",
     )
     .bind(examinations)
     .bind(&deliveries)
+    .fetch_all(&mut *transaction)
+    .await?;
+    let rows: Vec<(ExaminationId, CandidatesRead)> = sqlx::query_as(
+        "SELECT examination_id, candidates_read FROM examinations WHERE examination_id = ANY($1)",
+    )
+    .bind(&locked)
     .fetch_all(transaction)
     .await?;
     Ok(rows.into_iter().collect())
@@ -697,15 +700,13 @@ pub(super) async fn update_suspended(
 }
 
 /// Records that a request begins that does each of `kinds` to every attempt of
-/// `examination`, or to those of `rooms`, and returns when. Of two, one begins
-/// after the other.
+/// `examination`, which is locked, or to those of `rooms`, and returns when.
 pub(crate) async fn update_intervened(
     transaction: &mut PgConnection,
     examination: ExaminationId,
     kinds: &[&str],
     rooms: Option<&[String]>,
 ) -> Result<OffsetDateTime, sqlx::Error> {
-    lock(transaction, examination).await?;
     sqlx::query_scalar(
         "UPDATE examinations SET intervened_at = intervened_at ||
              (SELECT coalesce(jsonb_object_agg(concat_ws(':', kind, room), began_at), '{}')

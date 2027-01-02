@@ -127,7 +127,7 @@ function heldMedia(page: Page) {
  * platform/candidate-interface#Check by keyboard and screen reader
  * platform/candidate-interface#Device check
  */
-test("a candidate plays the sound, records 5 seconds, and hears them back with the keyboard alone, each step taking the focus and each sound said, but no second of the recording, and is then shown Start", async ({
+test("a candidate plays the sound, records 5 seconds, and hears them back with the keyboard alone, each step taking the focus and the end of each sound said, but nothing over a sound or the recording, and is then shown Start", async ({
   page,
 }) => {
   const { step, status, timer, button, start, volume } = await startPage(page, {
@@ -142,7 +142,9 @@ test("a candidate plays the sound, records 5 seconds, and hears them back with t
 
   await press(CHECK.play);
   await expect(status).toHaveText(CHECK.soundPlaying);
+  await expect(status).toHaveAttribute("aria-live", "off");
   await expect(status).toHaveText(CHECK.soundEnded);
+  await expect(status).not.toHaveAttribute("aria-live");
   await expect(
     page.getByRole("group", { name: CHECK.soundQuestion }),
   ).toBeVisible();
@@ -156,11 +158,14 @@ test("a candidate plays the sound, records 5 seconds, and hears them back with t
   await expect(status).toHaveText(CHECK.recording);
   await expect(timer).toHaveText(CHECK.secondsLeft(5));
   await expect(timer).toHaveText(CHECK.secondsLeft(4));
-  // A status that counted would speak into the recording.
+  // A screen reader would speak into the recording.
   await expect(status).toHaveText(CHECK.recording);
+  await expect(status).toHaveAttribute("aria-live", "off");
   // The 5 seconds recorded, then as long played back.
   await expect(status).toHaveText(CHECK.playingBack);
+  await expect(status).toHaveAttribute("aria-live", "off");
   await expect(status).toHaveText(CHECK.playedBack);
+  await expect(status).not.toHaveAttribute("aria-live");
   await checkScreen(
     page,
     { ...WORDS.en, player: PLAYER_ENGLISH.strings },
@@ -199,7 +204,8 @@ test("the sample and the recording are played by an audio element, the recording
   const taken = { microphones: 1, recording: 0, contexts: 0 };
   expect(await heldMedia(page)).toEqual({
     ...taken,
-    ended: 1,
+    // The sample, and the tone before the recording.
+    ended: 2,
     playing: 1,
     sounds: 1,
   });
@@ -211,7 +217,7 @@ test("the sample and the recording are played by an audio element, the recording
   expect(sent).toEqual([]);
   expect(await heldMedia(page)).toEqual({
     ...taken,
-    ended: 2,
+    ended: 3,
     playing: 0,
     sounds: 0,
   });

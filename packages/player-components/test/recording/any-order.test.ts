@@ -92,7 +92,7 @@ test("in whatever order its words load, the attempt is suspended and resumes, an
             component,
             isSuspended
               ? "No answer was recorded."
-              : "Prepare your answer. Recording starts in 20 seconds.",
+              : "Prepare your answer. Recording starts in 20 seconds, with a short tone. Then speak for up to 40 seconds.",
           );
         } finally {
           item.remove();

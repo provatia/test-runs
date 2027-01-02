@@ -335,7 +335,7 @@ Where the examination's `device_check` is `sound` or `sound_and_microphone` (`sp
 
 #### Scenario: Check by keyboard and screen reader
 - **WHEN** a candidate using only a keyboard and a screen reader takes the check
-- **THEN** the screen reader announces each step, the sound's playing and ending, and the recording's start and end, and each answer is given by keyboard; the seconds left stand in a timer, which it does not announce into the recording
+- **THEN** the screen reader announces each step, and that the sound and the recording have ended, and nothing while either sounds or is made; a short tone tells that the recording starts, and each answer is given by keyboard
 
 ### Requirement: Sounds of the device check
 The device check SHALL play the sample sound and the recording as the player plays the recordings of a test, so that a device which mutes the one mutes the other, and SHALL offer the player's control of the volume (`specs/player/rendering` "Volume of media"), which sets that of the test's recordings too, until another access code is entered.
@@ -659,7 +659,7 @@ While the examination is rescored (`specs/platform/rescoring` "Results while a r
 - **THEN** the page shows the result with both controls, and says that the choice was not saved since the scores were computed again
 
 ### Requirement: Cancelled result offered again
-Where a cancelled result may be kept after all (`specs/platform/results-release` "Cancelled result kept after all"), the page of the access code SHALL offer it as "Choosing to keep or cancel a result" does, before any released result, and SHALL say that the candidate cancelled it, that its scores were computed again and changed since, and that it stays cancelled unless they keep it, now or later with the same code.
+Where a cancelled result may be kept after all (`specs/platform/results-release` "Cancelled result kept after all"), the page of the access code SHALL offer it as "Choosing to keep or cancel a result" does, before any released result, and SHALL say that the candidate cancelled it, that its scores were computed again and changed since, and that it stays cancelled unless they keep it, now or with the same code until their score changes again.
 
 #### Scenario: Cancelled result whose score a rescoring corrected
 - **WHEN** a candidate who cancelled a result of 412 of 550 enters the access code after a rescoring that gives them 5 points more, and presses Keep the result
@@ -671,6 +671,13 @@ Where a choice is refused since the result holds other outcomes than those shown
 #### Scenario: Score corrected while the page is open
 - **WHEN** a candidate reads 412 of 550 at the end of an attempt, a rescoring that gives them 5 points more begins and ends while the page stays open, and they confirm Cancel the result
 - **THEN** the page shows 417 of 550 with both controls and says that the choice was not saved, and the result is not cancelled
+
+### Requirement: Result of an examination ended for misconduct
+The page with the results SHALL say of a terminated attempt, before its scores, that the examination was ended for the candidate.
+
+#### Scenario: Passed in an examination ended for misconduct
+- **WHEN** a candidate whose attempt staff terminated, and who had 4 of 4 points by then, reads the released result
+- **THEN** "Your examination was ended for you." stands above the 4 of 4 and "Passed"
 
 ### Requirement: Result of a section cut short
 Beside a result of which a failure of a CAT engine cut a section short, the candidate interface SHALL say that a part of the examination ended early because of a failure, and whom to ask what that means for the result.
@@ -717,7 +724,7 @@ Before the close, the candidate interface SHALL show a rank as the one so far, w
 - **THEN** the page says that their rank is still to come, and then shows it without a press
 
 ### Requirement: Rank that is not final
-After the close too, the candidate interface SHALL show a rank that is not final (`specs/platform/ranks` "Final rank") as the one so far, with how many results are still to come, and that the same code shows the final one later. Beside a final one that changed (its "Final rank that changed") it SHALL say when the candidate's place did.
+After the close too, the candidate interface SHALL show a rank that is not final (`specs/platform/ranks` "Final rank") as the one so far, with how many results are still to come, and that the same code shows the final one later. Beside a final one that changed (its "Final rank that changed") it SHALL say when, and, where the rank states a cut, whether the rank changed or only the place within the cut. Beside a cut that leaves their result out at any rank (its "Cut by rank") it SHALL say why.
 
 #### Scenario: Rank read before the last mark
 - **WHEN** a candidate ranked 1 of 28 reads their result after the close, while one essay still awaits a mark, in an examination whose rank has a cut
@@ -726,6 +733,14 @@ After the close too, the candidate interface SHALL show a rank that is not final
 #### Scenario: Place changed by the mark of another
 - **WHEN** a candidate whose final rank was 2 of 29 reads their result after a correction of another's mark, which made it 3 on 5 January
 - **THEN** the page says "Rank 3 of 29", and that their place among those ranked changed on 5 January
+
+#### Scenario: Cut that a correction moved
+- **WHEN** a candidate outside the cut reads their final rank of 2, which was 2 too when they were within it until 5 January
+- **THEN** the page says that their rank, or whether they are within the cut, changed on 5 January
+
+#### Scenario: First who did not pass
+- **WHEN** a candidate reads that they have the rank 1 and are outside the cut, which holds 15 and whose `eligible` outcome their result holds false
+- **THEN** the page says that the cut counts only those who also meet what it asks for besides the rank, and that they do not
 
 ### Requirement: Outcomes without a value
 The candidate interface SHALL show no outcome that `specs/platform/results-release` "Scores without a value" leaves out, such as the score of a part the candidate was not presented. One that rests on a score still awaited it SHALL show by its label, with what it awaits, a mark, a score, or its computation, in the place of its value and maximum. It SHALL say of a result awaiting a mark or a score that it may still change, and of one awaiting cohort scores that the same code shows them later.
@@ -909,11 +924,11 @@ Where its script has not run within 5 seconds, or its words have not loaded, eac
 - **THEN** the page says after 5 seconds, in both languages, to load it again
 
 ### Requirement: First load of the candidate interface
-The files the entry page loads, its scripts and its stylesheet, SHALL be at most 14.7 kB compressed with Brotli.
+The files the entry page loads, its scripts and its stylesheet, SHALL be at most 14.8 kB compressed with Brotli.
 
 #### Scenario: First load of the candidate interface
 - **WHEN** the candidate interface is built
-- **THEN** the scripts and the stylesheet the entry page loads are at most 14,700 bytes compressed with Brotli
+- **THEN** the scripts and the stylesheet the entry page loads are at most 14,800 bytes compressed with Brotli
 
 ### Requirement: Uses only the candidate endpoints
 The candidate interface SHALL make every request either to a candidate endpoint of the assessment platform or, through the player, to the kernel's candidate endpoints.

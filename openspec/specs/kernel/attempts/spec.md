@@ -176,6 +176,29 @@ The kernel SHALL suspend an attempt in progress and resume a suspended attempt a
 - **WHEN** a client suspends an attempt that awaits a stage of an adaptive section, the stage arrives while the attempt is suspended, and the client resumes it
 - **THEN** the attempt is suspended until resumed, and the candidate then continues at the first item of the stage
 
+### Requirement: Order of suspensions and resumptions
+A request that suspends or resumes an attempt MAY state its `order`, a number higher than that of each such request its client asked for before. Of those that state one, the kernel SHALL let the highest decide, in whichever order they arrive: it SHALL refuse one lower than the highest taken with 409 and `stale_order`, and change nothing. One that it refuses since the attempt stands so already SHALL count as taken. A request without an `order` SHALL be carried out as it arrives.
+
+#### Scenario: Three requests in every order of arrival
+- **WHEN** a client asks for a suspension with the order 1, a resumption with 2, and a suspension with 3, or for any other three, and they reach the kernel in any order
+- **THEN** the attempt stands as the request with the order 3 asked, and each that arrives after one with a higher order is refused with `stale_order`
+
+#### Scenario: Request taken though it changes nothing
+- **WHEN** an attempt is suspended with the order 2, its suspension with the order 4 is refused with `attempt_suspended`, and its resumption with the order 3 arrives
+- **THEN** the resumption is refused with `stale_order`, and the trail holds the first suspension alone
+
+#### Scenario: Request without an order
+- **WHEN** an attempt was resumed with the order 4, and a client suspends it without an order
+- **THEN** it is suspended
+
+#### Scenario: Request repeated after a later one
+- **WHEN** a suspension with the order 1 was carried out, and a resumption with 2, and the suspension is repeated with its idempotency key
+- **THEN** the kernel returns the attempt in progress
+
+#### Scenario: Suspension and resumption at once
+- **WHEN** a resumption with the order 1 and a suspension with the order 2 arrive at once
+- **THEN** the attempt is suspended
+
 ### Requirement: Changes given before a suspension
 For 90 seconds after a client has suspended an attempt without a reason, the kernel SHALL record a change to an item, a save, an upload, a comment, or a play, as it does while the attempt is in progress, since what the candidate gave before the suspension may arrive after it. The attempt SHALL stay suspended, with no time passing. The kernel SHALL record none in a break, after a suspension of its own, or while the attempt awaits a stage or a test part.
 

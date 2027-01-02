@@ -278,9 +278,11 @@ async fn release_awaiting(tenant: &Tenant, examination: &ExaminationId) -> Resul
         None => None,
     };
     let mut transaction = tenant.begin().await?;
-    let locked = examinations::lock(&mut transaction, examination).await?;
+    let Some(locked) = examinations::lock(&mut transaction, examination).await? else {
+        return Ok(());
+    };
     if let Some(of) = of
-        && locked.map(|locked| locked.settings.candidates_read) != opened
+        && Some(locked.settings.candidates_read) != opened
     {
         transaction.commit().await?;
         open_review_policy(tenant, of).await?;

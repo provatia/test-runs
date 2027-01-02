@@ -410,7 +410,7 @@ From the acceptance of their access code on, the entry SHALL tell a candidate wh
 - **THEN** the entry says that they read the score as the attempt ends
 
 ### Requirement: What a candidate reads
-An access code of a released entry, where candidates read anything but `nothing`, SHALL be accepted after the close, and SHALL give, for each completed attempt not cancelled, the examination's title, the completion time, the result's status, whether a CAT engine's failure cut a section short, and the outcomes of "Outcomes candidates read" with labels and maxima, as the kernel's result holds them. Where candidates read `nothing`, an access code SHALL give no part of a result, released or not.
+An access code of a released entry, where candidates read anything but `nothing`, SHALL be accepted after the close, and SHALL give, for each completed attempt not cancelled, the examination's title, the completion time, the result's status, whether the attempt is terminated, whether a CAT engine's failure cut a section short, and the outcomes of "Outcomes candidates read" with labels and maxima, as the kernel holds them. Where candidates read `nothing`, it SHALL give no part of a result.
 
 #### Scenario: Released result
 - **WHEN** a candidate whose attempt scored 32 of a declared maximum of 40 enters the access code after the release, of a test that declares no outcome for candidates
@@ -427,6 +427,10 @@ An access code of a released entry, where candidates read anything but `nothing`
 #### Scenario: Examination whose candidates read nothing
 - **WHEN** an entry of an examination whose candidates read `nothing` is released, and a person enters its access code
 - **THEN** the person is answered that the examination is closed, as for an entry that is not released, and reads no score
+
+#### Scenario: Result of an attempt ended for misconduct
+- **WHEN** two candidates read their released results, in an examination that neither ranks nor issues score reports, and staff terminated the attempt of the first
+- **THEN** the result of the first says that its attempt is terminated, and that of the second that it is not
 
 ### Requirement: Result corrected after its release
 Once what its candidate reads of a score has changed after the release, its value, its bounds, or the least that passes, a final result SHALL give when it last did, and the page SHALL say that the result was corrected, and when. It SHALL NOT show the reason that staff gave. A score that takes the place of an awaited one corrects nothing. One that comes where none was awaited, or that goes, is a correction.
@@ -770,7 +774,7 @@ A cancelled result SHALL NOT be released, SHALL keep its outcomes with the statu
 - **THEN** the results hold the first alone, which they review, and the review of the second is refused with 404
 
 ### Requirement: Cancelled result kept after all
-Once a cancelled result holds another value of a score (`specs/platform/rescoring` "What a rescoring changed") than it was cancelled on, its candidate SHALL be able to keep it, or cancel it again, at any time, also after the close or a release. Until then it SHALL stay cancelled. With no attempt left to start, an access code SHALL return an entry token that makes the choice. A kept one SHALL count as any other, and SHALL be released at once where results are released `at_completion`.
+While a cancelled result holds another value of a score (`specs/platform/rescoring` "What a rescoring changed") than it was cancelled on, its candidate SHALL be able to keep it, or cancel it again, also after the close or a release. Otherwise it SHALL stay cancelled. With no attempt left to start, an access code SHALL return an entry token that makes the choice. A kept one SHALL count as any other, and SHALL be released at once where results are released `at_completion`.
 
 #### Scenario: Cancelled on a score that a wrong key gave
 - **WHEN** a candidate cancels a result of 0 of 3 in an examination whose results are released `at_completion`, a rescoring after the close gives them a point, and they enter their access code and keep the result

@@ -7,6 +7,7 @@ use provatia_platform::access::Role;
 use provatia_platform::database::organization_transaction;
 use provatia_platform::examinations::deletion;
 use provatia_platform::id::{EntryId, ExaminationId, OrganizationId};
+use provatia_platform::results::releases;
 use provatia_service_testing::{LocalServer, database_now, rows_by_table};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
@@ -244,6 +245,51 @@ async fn an_examination_deleted_twice_at_once_is_deleted_once() {
     assert_eq!(closed.recorded().await, (1, 1));
 }
 
+/// The queue found the examination before its deletion was stored.
+#[tokio::test]
+async fn a_release_at_completion_that_waits_for_a_deletion_releases_nothing() {
+    let closed = Closed::new().await;
+    let pool = &closed.instance.database.pool;
+    sqlx::raw_sql(
+        "UPDATE examinations SET results_released = 'at_completion';
+         UPDATE entries SET state = 'completed';
+         UPDATE entries SET released_at = now(), released_by = 'assessment_platform'
+         WHERE entry_id = (SELECT min(entry_id::text)::uuid FROM entries)",
+    )
+    .execute(pool)
+    .await
+    .expect("one result released, and one that awaits it");
+    let tenant = (closed.instance.database)
+        .tenant(closed.organization, closed.kernel.url().as_str())
+        .await;
+    let mut deleting = pool.begin().await.expect("a transaction");
+    sqlx::raw_sql(
+        "SELECT FROM examinations FOR NO KEY UPDATE;
+         INSERT INTO examination_deletions
+             (organization_id, examination_id, expired, actor, actor_id)
+         SELECT organization_id, examination_id, false, 'staff_member', gen_random_uuid()
+         FROM examinations",
+    )
+    .execute(&mut *deleting)
+    .await
+    .expect("the deletion");
+
+    let (run, ()) = tokio::join!(releases::release_due(&tenant), async {
+        wait_for_locks(pool, 1).await;
+        deleting.commit().await.expect("the deletion commits");
+    });
+
+    run.expect("the queue's work ends");
+    let released: (i64, i64) = sqlx::query_as(
+        "SELECT (SELECT count(*) FROM entries WHERE released_at IS NOT NULL),
+                (SELECT count(*) FROM events WHERE type = 'results.released')",
+    )
+    .fetch_one(pool)
+    .await
+    .expect("what is released");
+    assert_eq!(released, (1, 0));
+}
+
 /// A draft of 1,000 entries is deleted with as many statements as one of a
 /// single entry, and each 1,000 more take one transaction more.
 ///
@@ -280,7 +326,7 @@ async fn the_entries_of_a_deleted_examination_are_removed_a_thousand_a_transacti
     let [one, thousand, more] = sent[..] else {
         panic!("three deletions: {sent:?}");
     };
-    assert_eq!(one[..2], [32, 1]);
+    assert_eq!(one[..2], [33, 1]);
     assert_eq!(thousand, one);
     assert_eq!(more[1..], [3, one[2] + 2]);
 }

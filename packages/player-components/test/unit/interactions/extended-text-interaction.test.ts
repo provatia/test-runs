@@ -313,6 +313,28 @@ test("text of the format xhtml is recorded as XHTML of paragraphs and line break
   );
 });
 
+/** player/rendering#Text that is no number */
+test("of several fields, the focus goes to the first whose text is not saved", async () => {
+  const { item, fields } = await placeFields(
+    itemMarkup(
+      '<qti-extended-text-interaction response-identifier="RESPONSE" max-strings="3"/>',
+      '<qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="integer"/>',
+    ),
+  );
+  for (const [index, field] of fields.entries()) {
+    await userEvent.fill(field, ["12", "twelve", "13"][index] ?? "");
+  }
+  await item.readResponses();
+  await expect.poll(() => item.hasUnsaved).toBe(true);
+  (document.activeElement as HTMLElement | null)?.blur();
+  item.focusUnsaved();
+  expect(fields.map((field) => field.matches(":focus"))).toEqual([
+    false,
+    true,
+    false,
+  ]);
+});
+
 test("bound to a container without max-strings, a field more than the strings typed is offered", async () => {
   const { component, fields, reported } = await placeFields(
     itemMarkup(

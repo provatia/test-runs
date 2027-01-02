@@ -105,6 +105,10 @@ pub(crate) struct AnnulmentOfQuestion {
     /// Whether a CAT engine computes a score of the test, such as an ability,
     /// which stays as it was.
     leaves_engine_score: bool,
+    /// Whether the examination ranks its candidates or computes cohort scores,
+    /// by which whoever had the question right may fall, since everyone has its
+    /// points.
+    compares_candidates: bool,
     /// Why the question cannot be annulled; absent where it can.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
@@ -157,6 +161,8 @@ pub(crate) async fn get(
         outcomes::are_from_an_engine(&state, &client, organization, &held).await?;
     Ok(Json(AnnulmentOfQuestion {
         leaves_engine_score,
+        compares_candidates: held.settings.rank.is_some()
+            || !held.settings.cohort_scores.is_empty(),
         candidates: annulment.candidates,
         still_writing: annulment.candidates_open,
         maximum: annulment.maximum_score,

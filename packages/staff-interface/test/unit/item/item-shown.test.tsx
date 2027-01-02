@@ -1,6 +1,8 @@
+import { findThroughShadowRoots } from "@provatia/browser-testing/shadow-roots";
+import { soundOf } from "@provatia/player-components/tone";
 import { startTransition, useState } from "react";
 import { expect, test } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 
 import { ItemShown } from "../../../src/item/item-shown.tsx";
 import { ENGLISH } from "../../../src/locales/english.ts";
@@ -65,6 +67,45 @@ test("beneath an essay stands how many words it has beside how many are asked fo
   show(<ItemShown answered={essay("scorer")} />);
   await expect.poll(() => page.getByText("asked for").query()).toBeNull();
   await expect.element(answer).toBeVisible();
+});
+
+/** player/rendering#Recording heard again by a marker */
+test("the recording of a question, played as often as the candidate might, is silent until staff play it, as often as they like, and counts no other play", async () => {
+  const { host } = showScreen(
+    <ItemShown
+      answered={{
+        ...essay("scorer"),
+        markup: `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="sky" title="Sky" time-dependent="false" xml:lang="en">
+          <qti-response-declaration identifier="PLAYS" cardinality="single" base-type="integer"/>
+          <qti-item-body><qti-media-interaction response-identifier="PLAYS" autostart="true" max-plays="1"><audio src="sky.wav"/></qti-media-interaction></qti-item-body>
+        </qti-assessment-item>`,
+        responses: { PLAYS: { base: { integer: 1 } } },
+      }}
+    />,
+  );
+  await expect.poll(() => findThroughShadowRoots(host, "audio")).toBeDefined();
+  const audio = findThroughShadowRoots(host, "audio") as HTMLAudioElement;
+  // Its file is not served; a file of sound stands in. A browser plays it only
+  // once somebody has pressed something.
+  audio.src = URL.createObjectURL(soundOf([440], 0.2));
+  expect([audio.controls, audio.autoplay, audio.paused]).toEqual([
+    true,
+    false,
+    true,
+  ]);
+  await userEvent.click(audio);
+  audio.pause();
+  const playToItsEnd = async () => {
+    const ended = new Promise((resolve) => {
+      audio.addEventListener("ended", resolve, { once: true });
+    });
+    await audio.play();
+    await ended;
+  };
+  await playToItsEnd();
+  await playToItsEnd();
+  const interaction = audio.closest("provatia-media-interaction");
+  expect(interaction?.shadowRoot?.textContent).toContain("1 / 1");
 });
 
 /** A row that shows an item once React has time to draw it. */

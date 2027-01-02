@@ -62,7 +62,15 @@ export const CONTENT_STYLES = [
     audio,
     video {
       max-width: 100%;
+    }
+    /* In its proportions where its box is narrower than the width it states.
+       Chrome gives the controls of an audio a height of its own, and none where
+       a style asks for that of the recording. */
+    :is(img, video):where([width], :not([height])) {
       height: auto;
+    }
+    img:where([height]:not([width])) {
+      object-fit: contain;
     }
     /* In the font of the words beside them. */
     provatia-media-start,

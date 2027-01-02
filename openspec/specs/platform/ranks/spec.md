@@ -52,6 +52,37 @@ Where an examination states a rank, the assessment platform SHALL rank each entr
 - **WHEN** an entry of an examination whose candidates may cancel a result, with an attempt limit of 2, has a first attempt kept with `SCORE` 400, and a second completed with `SCORE` 450 whose candidate has not chosen
 - **THEN** the entry has no rank until the choice is made, and is then ranked by 450 if the second is kept, or by 400 if it is cancelled
 
+### Requirement: Erased candidates in a rank
+An entry that has a rank as its candidate is erased (`specs/platform/candidates` "Erasure of a candidate record") SHALL still count in every other entry's rank, in the number ranked, and in the cut, also as other results change. Of it SHALL be kept only the values that the rank compares, and whether it is eligible for the cut, with nothing that tells whose they are. Neither it nor another in its place SHALL be returned. An entry without a rank SHALL leave nothing.
+
+#### Scenario: Candidate erased after the release
+- **WHEN** five released entries have the final ranks 1 to 5, with a cut of 2 places, and the candidate of the first is erased
+- **THEN** the third is still returned with the rank 3 of 5, outside the cut, and with no change of it, and the results, and their export, hold the ranks 2 to 5
+
+#### Scenario: Mark corrected after an erasure
+- **WHEN** a correction then gives the last of the four left the best score of all
+- **THEN** it has the rank 1, and the others 3, 4, and 5, of 5 ranked
+
+#### Scenario: Two candidates erased at once
+- **WHEN** the candidates of two of five ranked entries are erased in the same moment
+- **THEN** the other three keep their ranks, of 5 ranked
+
+#### Scenario: Candidate erased while the examination is open
+- **WHEN** before the close a candidate is erased a second after their result became final, and another who is still writing
+- **THEN** the final ranks count the first, and not the second
+
+#### Scenario: Candidate erased during a rescoring
+- **WHEN** the candidate of the first of four ranked entries is erased while a rescoring goes on, which moves the last past the third
+- **THEN** the list of what it changed holds the rank 4 and then 3 of the one, and 3 and then 4 of the other
+
+#### Scenario: Erased candidate below the threshold of the cut
+- **WHEN** the candidate of the entry ranked first is erased, whose result holds the cut's `eligible` outcome false
+- **THEN** it takes none of the places within the cut, as before
+
+#### Scenario: Withdrawn candidate erased
+- **WHEN** the first of three ranked entries is withdrawn, and its candidate erased after the other two have the ranks 1 and 2
+- **THEN** they keep these, of 2 ranked
+
 ### Requirement: Rank by the first attempt
 In an examination whose `solutions_shown` is `at_completion`, "Rank" and "No rank of a terminated attempt" SHALL take the first completed attempt that is not cancelled in place of the last, since who has read the solutions of one may answer the same questions right in the next.
 
@@ -235,7 +266,7 @@ In an examination whose rank states a cut ("Cut of a rank"), the assessment plat
 - **THEN** it is neither within the cut nor outside it, and is not counted for the others
 
 ### Requirement: Reading the cut
-To a request with `results:read`, whether each entry is within the cut, and how many are, SHALL be returned with the results of its examination, once its ranks are final ("Final rank"). A candidate who reads their rank ("Reading a rank") SHALL then read with it whether they are within the cut, with its label, and that the organisation, by its name, applies this rule to the ranks of the examination.
+To a request with `results:read`, whether each entry is within the cut, whether its result holds what the cut asks for as `eligible`, and how many entries are within the cut, SHALL be returned with the results of its examination, once its ranks are final ("Final rank"). A candidate who reads their rank ("Reading a rank") SHALL then read with it whether they are within the cut and hold what it asks for, with its label, and that the organisation, by its name, applies this rule to the ranks.
 
 #### Scenario: Cut read by a candidate
 - **WHEN** a candidate ranked 2 of 119, within a cut labelled "3 × kebutuhan, Peraturan Menteri PANRB Nomor 13 Tahun 2026, Pasal 13", reads their result once the ranks are final
@@ -244,3 +275,7 @@ To a request with `results:read`, whether each entry is within the cut, and how 
 #### Scenario: Cut read by staff
 - **WHEN** an administrator then reads the results of that examination, in which 360 entries are within the cut
 - **THEN** each entry is returned within the cut or outside it, with 360 within it
+
+#### Scenario: Cut read below a threshold
+- **WHEN** a candidate outside a cut whose `eligible` is `LULUS_PG` reads their result, which holds `LULUS_PG` false
+- **THEN** the cut is returned with `eligible` false

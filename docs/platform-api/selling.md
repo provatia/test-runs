@@ -85,9 +85,11 @@ The buyer follows `entry_url`, on any device, and is in. Whoever else has it ent
 | `entered` 0 and `withdrawn` 0 | It was sent before, or the customer has this tryout already and gets no further attempt by buying it again | Shows them the link |
 | `withdrawn` 1, and no access code is returned | The customer's money was returned before | [Reinstates](#a-refund) the entry |
 | 409 and `examination_closed` | The examination is closed or being closed | Sells it no more |
-| 422 and `invalid_request`, naming `/candidates/0/name` | The customer bought before under another name, unless the name is outside its bounds | Leaves out the `name`, which keeps the one before, or changes it, with `PATCH /v1/candidate-records/{record}` |
+| 422 and `invalid_request`, naming `/candidates/0/name` | The number is held here with another name, unless the name is outside its bounds | Shows nobody a link, and has staff compare the two people: the record held is that of `GET /v1/candidate-records?reference=customer-1042`. Is it the customer, who bought before under another name, it leaves out the `name`, which keeps the one before, or changes it, with `PATCH /v1/candidate-records/{record}`. Is it somebody else, it sends the customer under another number: without the name, they would be given that person's link, answers, and score |
 
-The number is one of the customer rather than of the order, so that staff read every result of one customer together, with `GET /v1/candidate-records/{record}/results`. Its case counts: `aB3` and `AB3` are two customers. An email address would stand in every list and on every slip, and a telephone number is [refused](conventions.md#representation) with its `+`.
+The number is the whole organisation's: another shop, or a school's own roll, may count from 1 as well. So each shop puts a mark of its own before its numbers, as `customer-` is here, which no other uses. And it sends the name with every sale, which is how the platform finds two people under one number.
+
+It is one of the customer rather than of the order, so that staff read every result of one customer together, with `GET /v1/candidate-records/{record}/results`. Its case counts: `aB3` and `AB3` are two customers. An email address would stand in every list and on every slip, and a telephone number is [refused](conventions.md#representation) with its `+`.
 
 ## A refund
 

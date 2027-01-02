@@ -260,7 +260,7 @@ Where a candidate is paused, the invigilation screens SHALL say when and by whom
 - **THEN** the screen says that 2 are paused, and that 2 who are admitted can still start
 
 ### Requirement: Everyone resumed but who is paused alone
-Where the invigilation screen shows somebody paused with others, or the examination paused as a whole, its control that resumes everyone SHALL leave paused whoever was paused with fewer, also where a colleague has resumed everyone since. Where it shows each paused alone, it SHALL resume those it shows, and nobody paused since, unless one was paused during a break, which only a resumption of everyone gives back.
+Where the invigilation screen shows somebody paused with others, or the examination paused as a whole, its control that resumes everyone SHALL leave paused whoever was paused with fewer, also where a colleague has resumed everyone since. Where it shows each paused alone, it SHALL resume those it shows, in one request that names them (`specs/platform/invigilation` "Resumption of those named"), and nobody paused since.
 
 #### Scenario: Everyone resumed once more by a colleague
 - **WHEN** one candidate is paused alone and then everyone, and two invigilators press the control that resumes everyone, the second after the first and before their screen shows it

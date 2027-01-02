@@ -166,7 +166,9 @@ test("a test typed for is chosen by the keyboard once it is found, and none of t
   await userEvent.keyboard("Plan{Tab}{Enter}");
   expect(blank.textContent).toBe(EXAMINATIONS.examinations.whichTest);
   answer({ data: [PLANETS] });
-  await expect.poll(() => document.activeElement?.textContent).toBe("Planets");
+  await expect
+    .poll(() => document.activeElement?.textContent)
+    .toMatch(/^Planets/);
   await userEvent.keyboard("{Enter}");
   await expect.poll(() => blank.textContent).toBe("Planets");
 });
@@ -175,7 +177,7 @@ test("the focus goes back to the search for a test where none is found, which a 
   const { promise: found, resolve: answer } = Promise.withResolvers<Found>();
   const { host, field } = await searchTests(found);
   await userEvent.keyboard("Mars{Tab}");
-  expect(document.activeElement?.textContent).toBe("Biology");
+  expect(document.activeElement?.textContent).toMatch(/^Biology/);
   // A status is said when it changes, and not when it comes with its text.
   const statuses = [...host.querySelectorAll(":popover-open [role=status]")];
   answer({ data: [] });

@@ -188,15 +188,19 @@ async fn an_attempt_is_suspended_and_resumed_its_trail_says_so_and_an_untimed_un
     let key = |step: &str| format!("{}-{step}", attempt.as_str());
 
     let suspended = client
-        .suspend_attempt(attempt, None, &key("suspend"))
+        .suspend_attempt(attempt, None, Some(2), &key("suspend"))
         .await
         .expect("a suspension");
     let suspended_again = client
-        .suspend_attempt(attempt, None, &key("suspend-again"))
+        .suspend_attempt(attempt, None, None, &key("suspend-again"))
+        .await
+        .expect_err("a refusal");
+    let overtaken = client
+        .resume_attempt(attempt, false, Some(1), &key("resume-late"))
         .await
         .expect_err("a refusal");
     let resumed = client
-        .resume_attempt(attempt, false, &key("resume"))
+        .resume_attempt(attempt, false, Some(3), &key("resume"))
         .await
         .expect("a resumption");
     let untimed = client
@@ -217,6 +221,7 @@ async fn an_attempt_is_suspended_and_resumed_its_trail_says_so_and_an_untimed_un
         failure => panic!("{failure:?}"),
     };
     assert_eq!(problem(&suspended_again), ProblemCode::AttemptSuspended);
+    assert_eq!(problem(&overtaken), ProblemCode::StaleOrder);
     assert_eq!(problem(&untimed), ProblemCode::InvalidRequest);
     let kinds: Vec<_> = trail.data.iter().map(|entry| &entry.kind).collect();
     assert_eq!(kinds, [&TrailKind::Suspended, &TrailKind::Resumed]);
@@ -261,7 +266,12 @@ async fn a_break_of_a_candidate_is_observed_with_its_time_and_named_in_the_trail
 
     let on_break = client.get_attempt(attempt).await.expect("the attempt");
     let resumed = client
-        .resume_attempt(attempt, false, &format!("{}-resume", attempt.as_str()))
+        .resume_attempt(
+            attempt,
+            false,
+            None,
+            &format!("{}-resume", attempt.as_str()),
+        )
         .await
         .expect("a resumption");
     let trail = client.list_trail(attempt, None).await.expect("the trail");

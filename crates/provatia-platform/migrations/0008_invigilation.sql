@@ -13,6 +13,10 @@ CREATE TABLE interventions (
     intervention_id uuid        NOT NULL,
     entry_id        uuid        NOT NULL,
     attempt_id      text        NOT NULL,
+    -- The order of the requests, which the kernel is told of a suspension and
+    -- of a resumption: it rises from one to the next, since each is stored
+    -- with its entry locked, and none has that of one deleted.
+    sequence        bigint      GENERATED ALWAYS AS IDENTITY,
     kind            text        NOT NULL CHECK (kind IN (
                                     'suspension', 'resumption', 'resumption_keeping_break',
                                     'time_grant', 'termination')),

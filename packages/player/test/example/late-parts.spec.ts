@@ -19,7 +19,7 @@ test("a question whose code arrived in part is shown once it is asked for again"
   page,
 }) => {
   await page.route(IMPORTED, (route) => route.abort());
-  await openHostPage(page, await startEssay());
+  await openHostPage(page, (await startEssay()).candidateSessionToken);
   const again = page.locator('[part="unloaded"] button');
   await expect(again).toBeVisible();
   await page.unroute(IMPORTED);
@@ -38,7 +38,7 @@ test("the page before the end comes though the code that keeps the bars from hid
     isRefused = true;
     return route.abort();
   });
-  await openHostPage(page, await startEssay());
+  await openHostPage(page, (await startEssay()).candidateSessionToken);
   await checkAnswers(page);
   await expect(
     page.locator('provatia-answer-check [part="end-test"]'),

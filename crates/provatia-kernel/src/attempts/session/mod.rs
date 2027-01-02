@@ -192,6 +192,9 @@ pub(super) struct AttemptRecord {
     pub(super) time_warning_minutes: i32,
     /// The breaks of its candidate.
     pub(super) breaks: Breaks,
+    /// The highest `order` of the suspensions and resumptions asked for with
+    /// one, 0 before the first.
+    pub(super) order_taken: i64,
     /// The review policy that holds for the attempt: its own, if a client
     /// gave it one, or its delivery's.
     pub(super) review_policy: ReviewPolicy,
@@ -777,6 +780,7 @@ impl<P: Following> AttemptSession<P> {
                 end_waits_for_answers: record.end_waits_for_answers,
                 time_warning_minutes: record.time_warning_minutes,
                 breaks: record.breaks,
+                order_taken: record.order_taken,
                 review_policy: record.review_policy,
                 pinned_rescoring: record.pinned_rescoring,
                 scored_rescoring: record.scored_rescoring,

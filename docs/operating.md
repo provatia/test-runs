@@ -154,10 +154,10 @@ An instance that hangs, having carried out nothing for 30 seconds, logs `the ins
 On [one machine](installing.md#on-one-machine), one command starts every service that is away, whatever stopped it, and interrupts none that runs:
 
 ```sh
-installation/installation.sh compose up --detach --no-recreate
+installation/installation.sh start
 ```
 
-Each service keeps the release and the settings that it had, so the command is right after an [upgrade](#an-installation-by-compose) that was cut off too. Only what a [restoration](#restoring-a-backup) that was cut off left is deleted instead.
+Each service keeps the release and the settings that it had, so the command is right after an [upgrade](#an-installation-by-compose) that was cut off too, where `docker compose up` would stop a service that runs for the next one that stands beside it. It may be given while a backup is written. Only what a [restoration](#restoring-a-backup) that was cut off left is deleted instead.
 
 Where an address does not answer a minute later, `installation/installation.sh check` says what else is wrong, `installation/installation.sh compose ps --all` which service is away or starts again and again, and `installation/installation.sh compose logs --tail 50 <service>` why. One that runs and does not answer is started anew by `installation/installation.sh compose restart <service>`.
 
@@ -273,14 +273,14 @@ The last command refuses where the kernel holds a tenant. Otherwise it does this
 1. It extracts the copy of the server into an empty volume. `pg_verifybackup` fails when a file is missing or damaged.
 2. It moves the positions of the events on, in the databases of the kernel and of the assessment platform: `SELECT setval('events_sequence_seq', last_value + 4294967296) FROM events_sequence_seq`. Clients may have read events that were recorded after the backup and are gone. Those recorded from now on follow every position a client stored, so none is missed. In the database of the kernel it moves the versions of the open attempts on alike: `UPDATE attempts SET version = version + 1000000 WHERE state <> 'completed'`. A candidate's page that stayed open passes over whatever is older than it has seen, and would stand still.
 3. It puts off the deletion of closed examinations and of photos, in the database of the assessment platform: `UPDATE organizations SET examination_retention_set_at = now() WHERE examination_retention_set_at IS NOT NULL`, and `UPDATE candidate_photos SET due_at = greatest(due_at, now() + interval '7 days')`. An instance that starts deletes each whose [retention](staff-guide.md#have-old-examinations-deleted) has passed, by the retention as it was at the backup, though an administrator took it away since. After this, nothing is deleted for 7 days, in which the administrators look at theirs.
-4. It extracts the objects with their owner, the user 10001 of the image. An instance reads files of another owner, and stays ready, but answers every upload with 503, for the `Permission denied` that the log gives beside `the object store was unavailable`.
+4. It extracts the objects with their owner, the user 10001 of the image, and last, once they are all on the disk, the directory `installations`, without which the kernel does not start: where the command was cut off, no examination goes on without its files. An instance reads files of another owner, and stays ready, but answers every upload with 503, for the `Permission denied` that the log gives beside `the object store was unavailable`.
 5. It gives the LTI tool a role and a database where the tool was added after the backup, runs `migrate` of each service, and waits. Once you have done what [the next section](#what-was-ended-since-a-backup) asks, press Enter, and the services start.
 
 To look at what you restored for practice, give the names the address of that machine in the hosts file of your computer.
 
 The time since the backup is an [outage](kernel.md#outages): an attempt that was open then goes on with the time it had, and without the answers saved since. Tell the candidates: a page that stayed open goes back to the question of then, and whoever has ended since has to enter again.
 
-After a loss of power half-way, delete what was restored with `installation/installation.sh compose down --volumes`, and give the command again.
+After a loss of power half-way, or a command that was cut off, the kernel does not start, since its store "lacks installations/…", or PostgreSQL does not. Delete what was restored with `installation/installation.sh compose down --volumes`, and give the command again.
 
 A machine that goes on from here needs the units of the [nightly backup](#a-plan-for-backups) and the line of [`check`](#what-to-watch) again, which no copy holds.
 
@@ -401,7 +401,22 @@ On [one machine](installing.md#on-one-machine), the keys of the assessment platf
 - When it prints `no key opens what is left`, a stored secret is damaged: replace it as one of a [lost key](#losing-a-key).
 - The 24 hours are those in which a publication repeated with its `Idempotency-Key` is recognised by a digest under the old key.
 
-Whoever has read both the old key and the database knows the secrets themselves, which a new key does not change. Replace them too, by the table that follows, and the signing key with `key rotate`; then revoke the API credentials.
+### After a leak
+
+Whoever has read both a key and the database, or a backup of it, knows the secrets themselves, which a new key does not change. [Replace the key](#replacing-a-key), then each secret that was sealed under it:
+
+| Service | Secret | Replaced by |
+|---|---|---|
+| Kernel | A delivery's credentials of its CAT engines | The engine's owner, who gives a new secret, and the client or [you](#the-credentials-of-a-cat-engine), who give it to each delivery |
+| LTI tool | A registration's API credential | You, who issue another, give it with `platform update --api-credential`, and [revoke](#of-the-kernel) the first |
+| | The signing keys | `key rotate`: 10 minutes later the previous key is withdrawn |
+| Assessment platform | An organisation's API credential | You, who issue another, give it with `organization replace-credential`, and [revoke](#of-the-kernel) the first |
+| | An organisation's report key | `organization rotate-report-key`, and a minute later `organization revoke-report-key` with the earlier key, which `GET /v1/report-keys/{organization}` names. Until it is revoked, a report that somebody forged with it verifies |
+| | The staff members' two-step verification secrets | `staff reset` for one administrator of each organisation, who resets the others |
+| | The access codes | An invigilator, with [**Replace**](staff-guide.md#access-codes) for each candidate who has yet to take an examination |
+| | The secret of a start code, and the quit password of a published examination | Nobody: they last as long as the examination. With a new access code for each candidate, neither lets anybody in |
+
+The candidates' photos cannot be taken back. Whom you tell of the leak, and within what time, stands in [what you told your customers](data-protection.md#what-an-operator-tells-its-customers).
 
 ### Losing a key
 

@@ -19,6 +19,7 @@ import {
   creationOf,
   likenessOf,
 } from "../../../../src/screens/examinations/settings/settings.ts";
+import { shownTime } from "../../../../src/time/shown.ts";
 import {
   answerRequests,
   buttonOf,
@@ -55,6 +56,8 @@ const SIMAK: Test = {
   device_check: "none",
   shows_solutions: true,
   draws_items: false,
+  created_at: "2027-01-02T07:05:00Z",
+  created_by: "Ani",
 };
 
 /** The same, whose author lets no solution be shown. */
@@ -852,23 +855,18 @@ test("a draft is published once its page says whether its test shows the solutio
   expect(shown.textContent).not.toContain(WORDS.noSolutions);
 });
 
-test("a draft whose candidates see no solutions, or whose test is not read, is published without what the test says", async () => {
-  const publish = WORDS.publish(DRAFT.entries);
+test("a draft whose test is not read is published without what the test says", async () => {
   const asked = answerRequests(() =>
     Response.json(...refusal(503, "kernel_unavailable")),
   );
-  const page = (examination: ExaminationInFull) =>
-    showScreen(
-      <Publication
-        examination={examination}
-        read={READ_ONCE}
-        onPublished={() => undefined}
-      />,
-    ).host;
-  await shownButton(page({ ...DRAFT, candidates_read: "score" }), publish);
-  expect(asked()).toEqual([]);
-
-  await shownButton(page(DRAFT), publish);
+  const { host } = showScreen(
+    <Publication
+      examination={DRAFT}
+      read={READ_ONCE}
+      onPublished={() => undefined}
+    />,
+  );
+  await shownButton(host, WORDS.publish(DRAFT.entries));
   expect(asked()).toHaveLength(1);
 });
 
@@ -1780,6 +1778,7 @@ test.for(["draft", "published", "closed"] as const)(
 /**
  * platform/staff-interface/examinations#Wrong admission seen before the publication
  * platform/staff-interface/examinations#End that waits for every answer
+ * platform/staff-interface/examinations#Two teachers' tests of one title
  */
 test("before its publication, a draft names each setting that then stays, and what is unusual of the rest", () => {
   const { host, show } = showScreen(
@@ -1791,7 +1790,7 @@ test("before its publication, a draft names each setting that then stays, and wh
   const lines = () =>
     [...host.querySelectorAll("li")].map(({ textContent }) => textContent);
   expect(lines()).toEqual([
-    "Test: SIMAK UI, version 2",
+    `Test: SIMAK UI, version 2 (made by Ani, ${shownTime(SIMAK.created_at, "en")})`,
     "How often each may take it: 1",
     "Who lets candidates in: Their code alone, as they enter it",
     "Candidates see their result: As soon as they end",

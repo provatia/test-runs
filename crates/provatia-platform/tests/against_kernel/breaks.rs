@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use crate::chosen_parts::{choosing, subjects};
 use crate::instance::Instance;
+use crate::interventions::act_with;
 use crate::support::{
     Published, examination_with_entries, invigilator_of, open_window, organization_of, publish,
     signed_in, taken_attempt, timed_package, with_test_parts,
@@ -581,6 +582,32 @@ async fn a_resumption_of_everyone_gives_back_the_break_that_their_suspension_too
     assert_eq!(changed(&published, "resumption").await, json!(0));
     assert_eq!(away.come_back("break-1").await.0, StatusCode::OK);
     assert_eq!(first_attempt(&published).await["state"], "in_progress");
+}
+
+/// platform/invigilation#Break of one of those named
+#[tokio::test]
+async fn a_resumption_that_names_entries_gives_back_the_break_of_one() {
+    let (published, away) = writing(2).await;
+    away.leave("break-1").await;
+    let entries: Vec<String> = (published.codes.iter())
+        .map(|(entry, _)| entry.to_string())
+        .collect();
+    for entry in &entries {
+        let held = published.act(&format!("entries/{entry}/suspension")).await;
+        assert_eq!(held.status(), StatusCode::OK, "{}", held.text());
+    }
+
+    let body = json!({ "entries": entries });
+    let resumed = act_with(&published, &published.session, "resumption", &body).await;
+
+    let resumed: Value = resumed.json();
+    assert_eq!(
+        (&resumed["changed"], &resumed["on_break"]),
+        (&json!(2), &json!(1)),
+        "{resumed}"
+    );
+    let given_back = first_attempt(&published).await;
+    assert_eq!(given_back["suspension_reason"], "break");
 }
 
 /// platform/invigilation#Candidate held after a break

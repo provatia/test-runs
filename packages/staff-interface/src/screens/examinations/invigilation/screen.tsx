@@ -11,7 +11,7 @@ import type {
   Intervened,
   ObservedEntry,
 } from "@provatia/platform-client";
-import { type ReactNode, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
 import { useEvery } from "../../../api/lists.ts";
 import { useLoaded } from "../../../api/loading.ts";
@@ -25,6 +25,7 @@ import {
   Popover,
   Select,
 } from "../../../components/index.ts";
+import { handOver } from "../../../heading.ts";
 import { byName } from "../../../language/by-name.ts";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
@@ -33,7 +34,7 @@ import { ActionLink, Link } from "../../../navigation/routing.tsx";
 import { currentTime } from "../../../time/current.ts";
 import { shownEnd, shownRemaining, shownWindow } from "../../../time/shown.ts";
 import { DAY_MILLISECONDS } from "../../../time/units.ts";
-import { useToast } from "../../../toast.tsx";
+import { endOffer, hush, useToast } from "../../../toast.tsx";
 import { partsOf } from "../named.ts";
 import { OutagesNotice } from "../outages.tsx";
 import { QuitPassword } from "../quit-password.tsx";
@@ -144,6 +145,15 @@ function Room({
   const { scopes } = me;
   const path = `/v1/examinations/${id}`;
   const isOpen = examination.state === "published";
+  const wasOpen = useRef(isOpen);
+  useEffect(() => {
+    // What was last done holds no longer once the examination is over.
+    if (wasOpen.current && !isOpen) {
+      endOffer();
+      hush();
+    }
+    wasOpen.current = isOpen;
+  }, [isOpen]);
   const abilities: Abilities = {
     isAdmitting: isOpen && scopes.includes("admission:write"),
     isIntervening: isOpen && scopes.includes("invigilation:write"),
@@ -222,6 +232,10 @@ function Room({
         },
       );
       if (done === undefined) {
+        // What was said before a refusal is said no longer.
+        if (count > 0) {
+          say(words.admittedCount(count));
+        }
         break;
       }
       count += done.value.admitted;
@@ -232,21 +246,17 @@ function Room({
     onChanged();
   });
   /**
-   * Has `operation` do `act` for each of `shown` by a request of its own, and
-   * returns for how many it was done, and whom it was refused for.
+   * Admits `shown`, who come back to a paused attempt, each by a request of
+   * its own, since that takes the attempt from the computer it was on.
    */
-  const doForEach = async (
-    operation: Operation,
-    act: "admission" | "resumption",
-    shown: readonly ObservedEntry[],
-  ) => {
+  const admitPaused = admitting(async (shown) => {
     setServedAt(standing);
     let count = 0;
     const refused: EntryRefusal[] = [];
     for (const { id: entry } of shown) {
-      const answer = await operation.answerTo(
+      const answer = await admissions.answerTo(
         "POST",
-        `${path}/entries/${entry}/${act}`,
+        `${path}/entries/${entry}/admission`,
         { isAnew: true },
       );
       if (answer?.ok === true) {
@@ -254,20 +264,12 @@ function Room({
       } else if (answer?.status === 409 && answer.problem !== undefined) {
         const { code: reason, detail } = answer.problem;
         refused.push({ entry, reason, detail });
-        // No notice says so: whoever still waits has the reason in their row.
-        operation.refuse();
+        // Their row says why.
+        admissions.refuse();
       } else {
         break;
       }
     }
-    return { count, refused };
-  };
-  /**
-   * Admits `shown`, who come back to a paused attempt, each by itself, since
-   * that takes the attempt from the computer it was on.
-   */
-  const admitPaused = admitting(async (shown) => {
-    const { count, refused } = await doForEach(admissions, "admission", shown);
     if (count > 0) {
       say(words.admittedCount(count));
     }
@@ -313,21 +315,11 @@ function Room({
    */
   const resumeEveryone = async (of = room, leaves = isAnyWithOthers) => {
     await admitted.current;
-    // Only a resumption of everyone gives back a break that a pause took over.
-    if (!leaves && known.every(({ attempt }) => attempt?.break_held !== true)) {
-      const shown = known.filter(
-        ({ attempt }) =>
-          attempt?.state === "suspended" &&
-          attempt.suspension_reason !== "break",
-      );
-      // One refused was resumed by a colleague, or has ended.
-      const { count } = await doForEach(everyone, "resumption", shown);
-      if (count > 0) {
-        say(words.resumedCount(count, 0));
-      }
-      onChanged();
-      return;
-    }
+    const shown = known.filter(
+      ({ attempt }) =>
+        attempt?.state === "suspended" && attempt.suspension_reason !== "break",
+    );
+    const [entries] = partsOf(shown.map(({ id }) => id));
     const isOfWhole = isPaused && covers && of === "";
     await intervene(
       "resumption",
@@ -350,7 +342,9 @@ function Room({
             : [words.resumedCount(changed, onBreak)]),
           ...(still === 0 ? [] : [words.stillPaused(still)]),
         ].join(" "),
-      { of, ...(leaves ? { body: { leave_narrower: true } } : {}) },
+      leaves || entries === undefined
+        ? { of, body: { leave_narrower: true } }
+        : { of: "", body: { entries } },
     );
   };
   /** What was done though its answer was lost is not to be tried again. */
@@ -605,16 +599,18 @@ function Room({
       {refusalOf(admissions)}
       {unchanged.length === 0 ? null : <NotDone id={id} refusals={unchanged} />}
       {isOpen && isPaused ? (
-        <Notice>
-          <p>{words.nobodyStarts}</p>
-          {mayResumeWhole ? (
-            <Button variant="primary" onPress={() => resumeEveryone("")}>
-              {words.resumeWhole}
-            </Button>
-          ) : (
-            <p>{words.whoResumesWhole}</p>
-          )}
-        </Notice>
+        <div ref={handOver}>
+          <Notice>
+            <p>{words.nobodyStarts}</p>
+            {mayResumeWhole ? (
+              <Button variant="primary" onPress={() => resumeEveryone("")}>
+                {words.resumeWhole}
+              </Button>
+            ) : (
+              <p>{words.whoResumesWhole}</p>
+            )}
+          </Notice>
+        </div>
       ) : null}
       {asksForCode ? (
         <StartCodePanel
@@ -627,7 +623,7 @@ function Room({
       {isOpen ? (
         <div className="staff-section" inert={isAwaited}>
           {areAllPaused && abilities.isIntervening ? (
-            <div className="staff-actions">
+            <div ref={handOver} className="staff-actions">
               {isPaused && mayResumeWhole ? null : (
                 <Button variant="primary" onPress={resumeEveryone}>
                   {words.resumeEveryone(paused)}

@@ -317,11 +317,15 @@ export function notEditable(detail: string): Response {
 }
 
 /**
- * The button of `host` whose accessible name is `name`, or whose text is.
+ * The button of `host` whose accessible name is `name`, or whose text is, or
+ * its title where it says more beneath that.
  */
 export function buttonOf(host: HTMLElement, name: string): HTMLElement {
   const button = [...host.querySelectorAll("button")].find(
-    (each) => (each.ariaLabel ?? each.textContent) === name,
+    (each) =>
+      (each.ariaLabel ??
+        (each.querySelector(".staff-option-told > span") ?? each)
+          .textContent) === name,
   );
   if (button === undefined) {
     throw new Error(`no button is named ${name}`);

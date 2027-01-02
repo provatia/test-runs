@@ -11,6 +11,7 @@ import { ENGLISH } from "../../../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
 import "../../../../src/screens/examinations/examinations.css";
 import { NewExamination } from "../../../../src/screens/examinations/new.tsx";
+import { shownTime } from "../../../../src/time/shown.ts";
 import { Toasts } from "../../../../src/toast.tsx";
 import {
   answerRequests,
@@ -254,7 +255,7 @@ test("a press meant for a test found before chooses none of those that have just
   await found.give({
     data: [titledTest("tst_sd", "TKA SD/MI"), titledTest("tst_tka", "TKA")],
   });
-  await expect.poll(() => option.textContent).toBe("TKA SD/MI");
+  await expect.poll(() => option.textContent).toMatch(/^TKA SD\/MI/);
 
   press(option);
   await drawn();
@@ -262,6 +263,37 @@ test("a press meant for a test found before chooses none of those that have just
   settle();
   press(option);
   await expect.poll(() => blank.textContent).toBe("TKA SD/MI");
+});
+
+/** platform/staff-interface/examinations#Two teachers' tests of one title */
+test("of two tests of one title, the choice says under each who made it and when", async () => {
+  answerRequests((path) => ({
+    data: path.startsWith("/v1/tests")
+      ? [
+          titledTest("tst_2", "Geography", { created_by: "Dedi" }),
+          titledTest("tst_1", "Geography", { created_by: "Sinta" }),
+          titledTest("tst_0", "Geography"),
+        ]
+      : [],
+  }));
+  const { host } = showScreen(
+    <NewExamination
+      onMeChanged={() => undefined}
+      scopes={["examinations:write"]}
+    />,
+  );
+  press(await shownButton(host, WORDS.whichTest));
+  await shownButton(host, "Geography");
+  const time = shownTime("2027-01-02T07:05:00Z", "en");
+  expect(
+    [...host.querySelectorAll(".staff-options button")].map(
+      (button) => button.querySelector("small")?.textContent,
+    ),
+  ).toEqual([
+    `Made by Dedi, ${time}`,
+    `Made by Sinta, ${time}`,
+    `Made, ${time}`,
+  ]);
 });
 
 /** platform/staff-interface/results#Test that does not allow its solutions */
@@ -698,7 +730,7 @@ test("the choice of whom says that a file makes groups, with the way there for w
 
 /** platform/staff-interface/accessibility#Tests beyond the foot of a list */
 test.each(["100%", "200%"])(
-  "a list of more tests than it shows ends in the middle of one, with text at %s",
+  "a list of more tests than it shows ends within a line of one, with text at %s",
   async (size) => {
     enlargeText(size);
     answerRequests((path) => ({
@@ -720,10 +752,16 @@ test.each(["100%", "200%"])(
       .toBe(10);
     const list = host.querySelector(".staff-options") ?? host;
     const { bottom } = list.getBoundingClientRect();
-    const last = [...list.children]
-      .map((row) => row.getBoundingClientRect())
-      .find((row) => row.top < bottom && row.bottom >= bottom);
-    expect(((last?.top ?? 0) + (last?.bottom ?? 0)) / 2).toBeCloseTo(bottom, 0);
+    const cut = [...list.querySelectorAll("button span span, small")]
+      .flatMap((said) => {
+        const words = document.createRange();
+        words.selectNodeContents(said);
+        return [...words.getClientRects()];
+      })
+      .find((line) => line.top < bottom && line.bottom > bottom);
+    const { top = 0, height = 0 } = cut ?? {};
+    expect((bottom - top) / height).toBeGreaterThan(0.25);
+    expect((bottom - top) / height).toBeLessThan(0.75);
   },
 );
 
@@ -809,7 +847,9 @@ async function checkAfter(
     press(blankOf(host, number));
     const offered = () =>
       [...host.querySelectorAll<HTMLElement>(":popover-open button")].find(
-        ({ textContent }) => textContent === name,
+        (button) =>
+          (button.querySelector(".staff-option-told > span") ?? button)
+            .textContent === name,
       );
     await expect.poll(offered).toBeDefined();
     press(offered() ?? host);

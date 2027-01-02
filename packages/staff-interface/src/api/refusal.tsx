@@ -29,7 +29,8 @@ export type Refusal = Answer<unknown> & {
 
 /**
  * What each field of a form must be, in the words of the locale, by the
- * JSON pointer under which the API names the field, or by the code of a
+ * JSON pointer under which the API names the field, `/entries/*` for any of a
+ * list, or by the code of a
  * problem that concerns one field; by the code of any other problem, what a
  * screen says of it in the place of what every screen says; and, by
  * `changedAt`, what a field says that was changed by somebody else too.
@@ -70,9 +71,14 @@ export function TechnicalDetails({
   );
 }
 
+/** The JSON pointer `pointer` of one of a list as that of each of it. */
+function ofEach(pointer: string): string {
+  return pointer.replace(/\/\d+$/u, "/*");
+}
+
 /** What `strings` say of the field `pointer`, which the screen does not show. */
 function saidOf(pointer: string, { fields }: Strings): string | undefined {
-  const each = pointer.replace(/\/\d+$/u, "/*");
+  const each = ofEach(pointer);
   return isNamed(fields, each) ? fields[each] : undefined;
 }
 
@@ -218,7 +224,10 @@ export function RefusalNotice({
     return null;
   }
   const elsewhere = fieldEntries(refusal)
-    .filter((entry) => !Object.hasOwn(rules, entry.field))
+    .filter(
+      ({ field }) =>
+        !Object.hasOwn(rules, field) && !Object.hasOwn(rules, ofEach(field)),
+    )
     .map((entry) => ({ ...entry, said: saidOf(entry.field, strings) }));
   const said = new Set(elsewhere.flatMap((entry) => entry.said ?? []));
   const unsaid = elsewhere.filter((entry) => entry.said === undefined);

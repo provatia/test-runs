@@ -63,8 +63,8 @@ provatia_api::named_values! {
         ResponseAwaitingAdjudication = "response.awaiting_adjudication",
         /// The marks of a response gave it its scores.
         ResponseSettled = "response.settled",
-        /// A rescoring let go what settled a response, which awaits a mark
-        /// again.
+        /// A rescoring gave an outcome of a response another range than marks
+        /// of it were given in, and it awaits a mark again.
         ResponseReopened = "response.reopened",
         /// A score of a settled response was replaced.
         ScoreCorrected = "score.corrected",

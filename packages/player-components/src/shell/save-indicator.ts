@@ -1,5 +1,6 @@
 import { css, html, nothing } from "lit";
 
+import { isSounding } from "./sounding.js";
 import { TEXT_STYLES } from "./text-styles.js";
 import { LocalizedElement } from "../localized-element.js";
 
@@ -14,9 +15,10 @@ export type SaveIndicatorState = "saving" | "kept" | "saved" | "unsaved";
 /**
  * Tells the candidate in a word or two where their answers stand. It is a
  * status, which assistive technology announces as it changes (WAI-ARIA 1.2),
- * but for `saving`, which each pause in typing would repeat. It shows nothing
- * until it has a state. What a candidate has to know besides, and do, is told
- * by `<provatia-notices>`.
+ * but for `saving`, which each pause in typing would repeat, and for what comes
+ * while a recording plays or is made. It shows nothing until it has a state.
+ * What a candidate has to know besides, and do, is told by
+ * `<provatia-notices>`.
  *
  * @example
  * ```ts
@@ -64,7 +66,11 @@ export class ProvatiaSaveIndicator extends LocalizedElement {
     return html`<p
       part="status"
       role="status"
-      aria-live=${state === "saving" ? "off" : nothing}
+      aria-live=${
+        state === "saving" || isSounding(this.getRootNode() as ShadowRoot)
+          ? "off"
+          : nothing
+      }
       lang=${language}
       .textContent=${state === undefined ? "" : strings.save[state]}
     ></p>`;

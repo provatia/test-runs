@@ -49,14 +49,14 @@ async fn administrator(published: &Published) -> String {
 }
 
 /// Where `response` stands, and its marks: the score of each, whether its
-/// marker replaced it, and why the kernel refused it, as `session` reads them.
+/// marker replaced it, and the ranges it waits under, as `session` reads them.
 async fn marks_of(published: &Published, session: &str, response: &str) -> Value {
     let path = format!("/v1/responses/{response}/marks");
     let held = published.instance.read(&path, session).await;
     let marks = held["marks"].as_array().expect("the marks").iter();
     let marks = marks.map(|mark| {
         let is_replaced = mark["replaced_at"].is_string();
-        json!([mark["values"]["SCORE"], is_replaced, mark["refused"]])
+        json!([mark["values"]["SCORE"], is_replaced, mark["other_ranges"]])
     });
     json!([held["state"], marks.collect::<Vec<_>>()])
 }
@@ -235,7 +235,11 @@ async fn two_marks_stand_once_a_third_marker_is_shown_them_who_changes_their_own
     assert_eq!(read.status(), StatusCode::NOT_FOUND);
     assert_eq!((before, listed), (1, Vec::new()));
     assert_eq!(returned.status(), StatusCode::NO_CONTENT);
-    let two = json!([{ "values": { "SCORE": 2.0 } }, { "values": { "SCORE": 5.0 } }]);
+    let given = |score: f64| {
+        let ranges = json!({ "SCORE": { "minimum": 0.0, "maximum": 5.0 } });
+        json!({ "values": { "SCORE": score }, "ranges": ranges })
+    };
+    let two = json!([given(2.0), given(5.0)]);
     assert_eq!(taken["marks"], two);
     assert_eq!(again["own_mark"]["values"], json!({ "SCORE": 4.0 }));
     assert_eq!(again["marks"], two);
@@ -400,9 +404,9 @@ async fn a_change_sent_twice_is_made_once_and_one_made_on_an_older_mark_is_refus
     );
     let another = sqlx::query(
         "INSERT INTO marks (organization_id, mark_id, response_id, examination_id, marked_by,
-                            marked_by_id, outcome_values, marked_at)
+                            marked_by_id, outcome_values, outcome_ranges, marked_at)
          SELECT organization_id, gen_random_uuid(), response_id, examination_id, marked_by,
-                marked_by_id, outcome_values, now()
+                marked_by_id, outcome_values, outcome_ranges, now()
          FROM marks WHERE counts",
     )
     .execute(&published.instance.database.pool)
@@ -582,12 +586,9 @@ async fn a_changed_mark_the_kernel_does_not_get_is_sent_by_the_queue_and_release
     );
 }
 
-/// The kernel holds the 3 of before, in the range of the version that refuses
-/// the 5, and the result is not final.
-///
-/// platform/marking#Changed mark that a rescoring has put outside the range
+/// platform/marking#Mark that the kernel is sent after a rescoring
 #[tokio::test]
-async fn a_changed_mark_the_kernel_refuses_leaves_its_response_to_be_marked_again() {
+async fn a_changed_mark_the_kernel_did_not_get_before_a_rescoring_waits_as_any_other() {
     let proxy = RecordingProxy::start().await;
     let content = (&essay_package()[..], 1);
     let marking = json!({ "markers": 1 });
@@ -603,19 +604,23 @@ async fn a_changed_mark_the_kernel_refuses_leaves_its_response_to_be_marked_agai
     rescore_essay(&published, &dewi, 4).await;
     send_due(&published).await;
 
-    let refused = "5 exceeds the declared maximum 4";
-    let marks = json!([[3.0, true, null], [5.0, false, refused]]);
+    let out_of_4 = json!({ "SCORE": { "minimum": 0.0, "maximum": 4.0 } });
+    let marks = json!([[3.0, true, null], [5.0, false, out_of_4]]);
     assert_eq!(
         marks_of(&published, &dewi, &response).await,
         json!(["awaiting_first", marks])
     );
     let (held, _, score) = result(&published).await;
-    assert_eq!((held, score), (ResultStatus::Final, Some(3.0)));
+    assert_eq!((held, score), (ResultStatus::PendingExternalScoring, None));
     let path = format!("/v1/attempts/{}/result", the_attempt(&published).await);
     let read = published.instance.read(&path, &dewi).await;
     assert_eq!(read["status"], "awaiting_marking", "{read}");
     let taken: Value = published.take(&ani).await.json();
-    assert_eq!(taken["refused_mark"], json!({ "values": { "SCORE": 5.0 } }));
+    let out_of_5 = json!({ "SCORE": { "minimum": 0.0, "maximum": 5.0 } });
+    assert_eq!(
+        taken["earlier_mark"],
+        json!({ "values": { "SCORE": 5.0 }, "ranges": out_of_5 })
+    );
     let anew = published
         .mark(&ani, &response, &json!({ "SCORE": 4 }))
         .await;

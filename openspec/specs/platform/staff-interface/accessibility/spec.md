@@ -48,6 +48,22 @@ Every operation SHALL be performable with a keyboard alone, and every control, s
 - **WHEN** an invigilator using only a keyboard and a screen reader opens the invigilation screen while one entry waits
 - **THEN** the screen reader announces the waiting candidate's name and reference, and the invigilator admits the entry without a pointer
 
+#### Scenario: Paused and resumed with the keyboard
+- **WHEN** an invigilator presses "Pause" on the page of a candidate with the keyboard, and "Resume" as it takes its place
+- **THEN** the focus is on "Resume" first, and on "Pause" after
+
+#### Scenario: Examination resumed with the keyboard
+- **WHEN** a coordinator presses, with the keyboard, the button that resumes a whole examination that is paused, and the notice that holds it goes
+- **THEN** the focus is on what stands where the notice stood
+
+#### Scenario: More time heard before it is given
+- **WHEN** an invigilator opens the choice of more time with a screen reader
+- **THEN** it says with each button that gives time that time given cannot be taken back
+
+#### Scenario: Status read after it was said
+- **WHEN** a screen reader has said that a candidate needs the invigilator, and the invigilator reads the page from its start 10 seconds later
+- **THEN** nothing there says so of a candidate who was admitted meanwhile
+
 #### Scenario: Signed in with the keyboard
 - **WHEN** a staff member types the last digit of the code that signs them in
 - **THEN** the focus is on the heading of the screen that takes the place of the sign-in
@@ -119,7 +135,7 @@ What a button opens over the page SHALL be seen whole wherever the window is as 
 
 #### Scenario: Tests beyond the foot of a list
 - **WHEN** a coordinator chooses the test of an examination among ten
-- **THEN** the list ends in the middle of the eighth
+- **THEN** the list ends within a line of one of them, at any size of the text
 
 ### Requirement: Quick answers without a flash
 Rows that are asked for anew, and a form that is being saved, SHALL fade only once their answer has been awaited for 220 milliseconds, also where the system of the staff member asks for less motion.

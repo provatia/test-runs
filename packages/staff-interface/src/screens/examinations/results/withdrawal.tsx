@@ -205,13 +205,7 @@ export function WithdrawalScreen({
         <TextField
           label={label}
           description={
-            reasonDescriptions[
-              verdict === "hold"
-                ? "withHeld"
-                : clears
-                  ? "withReport"
-                  : "withResult"
-            ]
+            reasonDescriptions[verdict === "hold" ? "withHeld" : "withResult"]
           }
           name="reason"
           lines={REASON_LINES}

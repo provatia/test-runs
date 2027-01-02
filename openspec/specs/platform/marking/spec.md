@@ -70,10 +70,13 @@ stateDiagram-v2
   second --> adjudication: marked, and the two too far apart
   adjudication --> settling: marked by a third, or one of the two marks changed, and they are resolved
   settling --> settled: the kernel holds the scores
-  settling --> first: the kernel refuses the scores
   settled --> settling: a mark changed, or a score corrected, or let go by a rescoring
   settled --> adjudication: one of two marks changed, and they are too far apart
-  first --> settling: a rescoring allows again what was refused
+  second --> first: a rescoring gives another range
+  adjudication --> first: a rescoring gives another range
+  settling --> first: a rescoring gives another range
+  settled --> first: a rescoring gives another range
+  first --> settling: a rescoring gives the range of earlier marks again
 ```
 
 #### Scenario: Essay in a completed attempt
@@ -191,15 +194,15 @@ What a marker reads of a response SHALL NOT tell when its candidate answered or 
 - **THEN** no part of the identifiers of the two responses and of the file is a time
 
 ### Requirement: Marker's own mark that counts no more
-Where its marker gave the response a mark that counts no more ("Scores that a rescoring lets go"), a taken response SHALL hold the last such mark, with its comment, and SHALL NOT say which score was refused, since another marker may have given it.
+Where its marker gave the response a mark in another range than it has ("Marks in another range"), a taken response SHALL hold the last such mark, as `earlier_mark`, with its comment and the range that it was given in, and SHALL NOT tell of a colleague's.
 
 #### Scenario: Mark that a rescoring let go
-- **WHEN** a rescoring lets go a marker's mark of 5 with a comment, and another marker takes the response and returns it, and then the first takes it
-- **THEN** the other marker is shown no mark, and the first their 5 and their comment
+- **WHEN** a marker gives 5 out of 5 with a comment, a rescoring puts a version in place that gives 4 at most, another marker takes the response and returns it, and then the first takes it
+- **THEN** the other marker is shown no mark, and the first their 5 out of 5 and their comment
 
 #### Scenario: Colleague's mark that a rescoring let go
-- **WHEN** of two marks of 3 and 5, resolved by the higher, a rescoring lets go the score of 5, since its version allows 4, and the marker of the 3 takes the response again
-- **THEN** they are shown their 3, and nothing that names a score of 5
+- **WHEN** a response has two marks of 3 and 5 out of 5, a rescoring puts a version in place that gives 4 at most, and the marker of the 3 takes the response again
+- **THEN** they are shown their 3, and nothing that names a 5
 
 ### Requirement: Name of a file a marker is given
 Of the name that the candidate gave a file, which may be their own, a taken response SHALL hold the extension alone, and the staff interface SHALL give it to the file a marker saves, so that the marker's device finds the program that opens it. The button that saves the file SHALL name the extension, since the file may be a program itself.
@@ -294,7 +297,7 @@ For each outcome of a response with two marks, the score SHALL be the common val
 - **THEN** the response is settled with the score 10
 
 ### Requirement: Responses sent to adjudication
-A response SHALL await adjudication when the two marks of any of its outcomes differ by more than the tolerance, when the resolution is `mean` and the mean of two marks of an outcome of base type `integer` is not a whole number, or when the score that they give an outcome lies outside its range, as a rescoring between them may have narrowed it.
+A response SHALL await adjudication when the two marks of any of its outcomes differ by more than the tolerance, or when the resolution is `mean` and the mean of two marks of an outcome of base type `integer` is not a whole number.
 
 #### Scenario: Beyond the tolerance
 - **WHEN** the markers record 2 and 5, with a tolerance of 1
@@ -307,10 +310,6 @@ A response SHALL await adjudication when the two marks of any of its outcomes di
 #### Scenario: Whole mean of an integer outcome
 - **WHEN** the markers record 3 and 5 for an outcome of base type `integer`, with a tolerance of 2 and the resolution `mean`
 - **THEN** the response is settled with the score 4
-
-#### Scenario: Maximum lowered between two marks
-- **WHEN** the first marker records 5, a rescoring lowers the maximum of the outcome to 4, and the second marker records 4, with a tolerance of 1 and the resolution `higher`
-- **THEN** the response awaits adjudication, and the 3 that a third marker records settles it
 
 ### Requirement: Adjudication
 A response awaiting adjudication SHALL be taken by a request for the next adjudication of an item, apart from the request for the next response to mark, and only by a marker who gave neither of its marks, who SHALL be shown both marks with their comments and without their markers, and whose values SHALL settle the response and be supplied to the kernel.
@@ -414,7 +413,7 @@ A request with `results:write` SHALL replace the score of an outcome of a settle
 - **THEN** the kernel's result gains a revision with the score 4, the response's two marks still read 3 and 3, and the correction is returned with its reason and the administrator's identifier
 
 ### Requirement: Range of a score
-A mark, the score that marks give, and a correction SHALL each lie in the range that the version of the item which scores the response declares, from 0 where it declares a maximum alone, or, from the acceptance of a rescoring, in that of the version it puts in place. The range of a response that the rescoring left out (`specs/kernel/results` "Items a rescoring leaves out") SHALL stay that of the version which scores it.
+A mark and a correction SHALL each lie in the range that the version of the item which scores the response declares, from 0 where it declares a maximum alone, or, from the acceptance of a rescoring, in that of the version it puts in place. The range of a response that the rescoring left out (`specs/kernel/results` "Items a rescoring leaves out") SHALL stay that of the version which scores it.
 
 #### Scenario: Correction of an essay that a rescoring left out
 - **WHEN** an essay out of 5 that prints a number is left out of a rescoring with a version out of 4 that prints another, and an administrator corrects its score to 4.5
@@ -439,50 +438,62 @@ The assessment platform SHALL keep a mark and a correction that a request gave w
 - **WHEN** the kernel stops answering as a marker changes the mark of 3 that settled a response to 5, and before it answers again the marker changes it to 4 and an administrator releases the results of the closed examination
 - **THEN** the first change is returned, the second is refused with 409 and the code `response_not_settled`, the release leaves the entry out with `result_not_final`, and once the kernel answers its result is `final` with 5
 
-### Requirement: Scores that a rescoring lets go
-Where a rescoring narrows the range of an outcome, so that the kernel lets go the score of a response (`specs/kernel/results` "External scores outside a replacement's range"), or refuses the one that its marks give, the marks and the corrections of the response SHALL be returned with the reason, as `refused`, and SHALL count as none. The response SHALL await a first mark again, from any marker, one who marked it before included.
+### Requirement: Marks in another range
+A mark means something only in the range it was given in. Each mark and each correction SHALL be returned with the range that each outcome had then, and SHALL count only while the version that scores the response gives each the same range. Once a rescoring puts one in place that gives another, higher or lower, they SHALL be returned with it, as `other_ranges`, and the response SHALL await a mark again, from any marker. No response SHALL be settled by marks of two ranges.
 
-#### Scenario: Mark that a rescoring has put outside the range
-- **WHEN** the kernel stops answering as a marker's mark of 5 is recorded, the only one its response awaits, and answers again once a rescoring has lowered the maximum of the outcome to 4
-- **THEN** the mark is returned with the reason `5 exceeds the declared maximum 4`, the response awaits a first mark, and a mark of 4 settles it
+#### Scenario: Essay worth half as much
+- **WHEN** four responses are settled with 10, 8, 5, and 0 out of 10, and a rescoring puts a version in place that gives 5 at most
+- **THEN** each awaits a first mark and no result is final, each mark is returned as given from 0 to 10 where the version gives 0 to 5, and a 4 by the marker of the 8 settles its response
 
-#### Scenario: Changed mark that a rescoring has put outside the range
-- **WHEN** the kernel stops answering as a marker changes the mark of 3 that settled a response to 5, and answers again once a rescoring has lowered the maximum of the outcome to 4
-- **THEN** the 5 is returned with the reason `5 exceeds the declared maximum 4`, the response awaits a first mark, and its result is not final, although the kernel holds the 3, until a mark of 4 settles it
+#### Scenario: Essay worth twice as much
+- **WHEN** a mark of 5 out of 5 has settled a response, and a rescoring puts a version in place that gives 10 at most
+- **THEN** the response awaits a first mark, and its result is not final
 
-#### Scenario: Mark that a rescoring lets go
-- **WHEN** a mark of 5 has settled a response, and a rescoring lowers the maximum of the outcome to 4
-- **THEN** the mark is returned with the reason `5 exceeds the declared maximum 4`, the response awaits a first mark, and a mark of 4 by the same marker settles it
+#### Scenario: First of two marks given in another range
+- **WHEN** the first marker records 5 out of 5, a rescoring puts a version in place that gives 4 at most, and the second marker records 4, with a tolerance of 1 and the resolution `higher`
+- **THEN** the response awaits a second mark, and a 3 by the first marker settles it with 4
 
-#### Scenario: Correction that a rescoring lets go
-- **WHEN** the score 3 of two marks was corrected to 5, and a rescoring lowers the maximum of the outcome to 4
-- **THEN** the marks and the correction are returned with the reason `5 exceeds the declared maximum 4`, and the response awaits a first mark
+#### Scenario: Adjudication between two marks given in another range
+- **WHEN** a response awaits adjudication between 2 and 5 out of 5, with a tolerance of 1, and a rescoring puts a version in place that gives 10 at most
+- **THEN** the response awaits a first mark, and is given to nobody for adjudication
 
-### Requirement: Correction that the kernel refuses
-A correction that the kernel refuses for its range while it holds another score of the outcome SHALL be returned with the reason, as `refused`, and SHALL count as none under every later version too, and the outcome SHALL keep the score it has. One refused while a rescoring goes on, which may widen the range, SHALL be supplied again until it has ended.
+#### Scenario: Correction given in another range
+- **WHEN** the score 3 of two marks was corrected to 5, and a rescoring lowers the maximum of the outcome from 5 to 4
+- **THEN** neither the marks nor the correction counts, and the response awaits a first mark
 
-#### Scenario: Correction that a rescoring has put outside the range
-- **WHEN** the kernel stops answering as a correction of the score 3 to 5 is recorded, and answers again once a rescoring has lowered the maximum of the outcome to 4
-- **THEN** the correction is returned with the reason `5 exceeds the declared maximum 4`, and the outcome still has the score 3
+#### Scenario: Mark that the kernel is sent after a rescoring
+- **WHEN** the kernel stops answering as a marker changes the mark of 3 that settled a response to 5, and answers again once a rescoring has lowered the maximum of the outcome from 5 to 4
+- **THEN** the kernel is not sent the 5, the response awaits a first mark, and a mark of 4 settles it
 
-#### Scenario: Correction sent before a rescoring widens the range
-- **WHEN** an administrator corrects a score to 5 once a rescoring that raises the maximum from 4 to 5 is accepted, and the kernel, which has not yet scored the attempt by it, refuses the 5
-- **THEN** the correction is returned without a refusal, and once the rescoring has ended the outcome has the score 5
+### Requirement: Mark given as a rescoring begins
+A mark SHALL be held to the range that its marker was shown last, and not be refused because a rescoring was accepted since: it is then returned as one that waits, and the response awaits another. One given in the range of the version that a rescoring puts in place SHALL settle the response once that has scored it.
 
-#### Scenario: Refused correction that a later version allows
-- **WHEN** a response has 3 in `SCORE` and in `STYLE`, its correction of `SCORE` to 5 is refused so, `STYLE` is then corrected to 1, a further rescoring lets go the 3, since its version allows 2, and another puts in place a version that allows 5
-- **THEN** the response has 3 in `SCORE` and 1 in `STYLE` again, and its correction to 5 still has its reason
+#### Scenario: Marker who was shown the earlier range
+- **WHEN** a marker takes a response whose outcome gives 5 at most, a rescoring is accepted that raises it to 10, and the marker records 4
+- **THEN** the mark is recorded as 4 from 0 to 5, the response awaits a first mark, and the marker who takes it again is shown their 4 as an earlier mark out of 5
+
+#### Scenario: Marker who is faster than the rescoring
+- **WHEN** a rescoring is accepted that raises the maximum of an outcome from 5 to 10, and a marker takes a response that it has not scored yet, is shown 10, and records 8
+- **THEN** the mark is kept, and the kernel's result holds the 8 once the rescoring has scored the response
+
+#### Scenario: Correction of marks that wait
+- **WHEN** a rescoring is accepted that raises the maximum of an outcome from 5 to 10, and an administrator corrects a score of 5 to 7 before it has scored the response
+- **THEN** the correction is refused with 409 and the code `response_not_settled`
 
 ### Requirement: Marks that count again
-The marks and the corrections that a rescoring had count as none SHALL count again, with no reason, and give the response its score without another mark, once a further rescoring puts a version in place that allows it, unless the response has been given a mark since.
+The marks and the corrections that wait for the range they were given in SHALL count again, and give the response its score without another mark, once a further rescoring puts a version in place that gives it, and those given in the range between SHALL wait.
 
 #### Scenario: Maximum lowered by mistake and raised again
-- **WHEN** a rescoring lets go the mark of 5 of each of two responses, since its version allows 4, a marker gives the first response 4 anew, and a further rescoring puts in place a version that allows 5
-- **THEN** the second response is settled with its 5, which no longer has a reason, and the first keeps the 4 given since
+- **WHEN** two responses are settled with 5 out of 5, a rescoring puts a version in place that gives 4 at most, the marker gives the first response 4, and a further rescoring puts one in place that gives 5
+- **THEN** both are settled with their 5, and the 4 is returned as one that waits
 
 #### Scenario: Version of the mark put back
-- **WHEN** a rescoring with version 2 of an essay lets go a mark of 5 given in version 1, and a further rescoring puts version 1 back in its place
+- **WHEN** a rescoring with version 2 of an essay, whose maximum is another, lets a mark of 5 given in version 1 wait, and a further rescoring puts version 1 back in its place
 - **THEN** the kernel's result holds the 5 and is final
+
+#### Scenario: Correction that counts again with its marks
+- **WHEN** a response has 3 in `SCORE` and in `STYLE`, its `SCORE` is corrected to 5, a rescoring lowers the maximum of both from 5 to 4, the response is given 2 in both, and a further rescoring raises the maximum to 5 again
+- **THEN** the response has 5 in `SCORE` and 3 in `STYLE`
 
 ### Requirement: Recorded spoken answer heard by the marker
 A taken response whose file is a recorded spoken answer (`specs/player/rendering` "Recorded spoken answer") SHALL give the file with its media type, and the staff interface SHALL show its length as the browser reads it from the file, parsing nothing on the server, and SHALL play it to the marker beside the outcomes to mark, with controls that play, pause, and move within it, which the keyboard and a screen reader operate, in each browser `docs/player.md` supports, whichever of them recorded it.

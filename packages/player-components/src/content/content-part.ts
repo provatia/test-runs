@@ -16,6 +16,8 @@ export interface ContentSetting {
   readonly locale: Locale;
   /** Whether media that would start by itself waits for the candidate. */
   readonly holdsMedia: boolean;
+  /** Whether it is looked back on, and its media played back freely. */
+  readonly isReviewed?: boolean;
   /** Hears of each thing the content in `host` waits for that does not load. */
   readonly unloaded: (error: unknown, host: HTMLElement) => void;
 }
@@ -39,7 +41,7 @@ export function contentPart(
   host: HTMLElement,
   shown: readonly Element[],
   styling: readonly (Element | undefined)[],
-  { registry, base, locale, holdsMedia, unloaded }: ContentSetting,
+  { registry, base, locale, holdsMedia, isReviewed, unloaded }: ContentSetting,
   declarations: ReadonlyMap<ResponseId, ResponseDeclaration> = new Map(),
 ): ContentPart {
   const rendering = registry.render(
@@ -49,6 +51,7 @@ export function contentPart(
     locale,
     (error) => unloaded(error, host),
     holdsMedia,
+    isReviewed,
   );
   const { links, applied } = contentStylesheets(styling, base);
   const root = host.attachShadow({ mode: "open" });

@@ -4,15 +4,21 @@ import {
   type SaveId,
 } from "@provatia/kernel-client";
 import { kernelUrl } from "@provatia/kernel-testing/environment";
-import { startAttemptOf } from "@provatia/kernel-testing/management";
+import {
+  startAttemptOf,
+  type StartedAttempt,
+} from "@provatia/kernel-testing/management";
 import { SAMPLE } from "@provatia/kernel-testing/test-packages";
 
 /**
- * Starts an attempt of the sample test whose candidate is at its essay; its
- * candidate session token.
+ * Starts an attempt of the sample test, delivered as `opening` says, whose
+ * candidate is at its essay.
  */
-export async function startEssay(): Promise<string> {
-  const { candidateSessionToken } = await startAttemptOf(SAMPLE);
+export async function startEssay(
+  opening?: Parameters<typeof startAttemptOf>[1],
+): Promise<StartedAttempt> {
+  const started = await startAttemptOf(SAMPLE, opening);
+  const { candidateSessionToken } = started;
   const client = await CandidateClient.connect({
     baseUrl: kernelUrl(),
     candidateSessionToken,
@@ -24,5 +30,5 @@ export async function startEssay(): Promise<string> {
     move: "item",
     item: "EXTENDED_TEXT" as ItemKey,
   });
-  return candidateSessionToken;
+  return started;
 }

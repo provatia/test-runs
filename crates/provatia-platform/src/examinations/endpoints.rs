@@ -1092,8 +1092,8 @@ pub(crate) struct ExaminationInFull {
     /// Whether a marker has marked a response of it, for a request with
     /// `marks:read`, so that `GET
     /// /v1/examinations/{examination}/markers/comparison` may have markers to
-    /// compare once `responses_to_mark` is 0. A mark that a rescoring let go
-    /// is none.
+    /// compare once `responses_to_mark` is 0. A mark that waits for the range it
+    /// was given in is none.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     marked: Option<bool>,

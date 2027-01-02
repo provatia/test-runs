@@ -5,12 +5,12 @@ use provatia_kernel_client::AttemptId;
 use provatia_platform::access::Role;
 use provatia_platform::cohort_scoring;
 use provatia_platform::database::organization_transaction;
-use provatia_platform::id::{EntryId, ExaminationId, ItemId, OrganizationId};
+use provatia_platform::id::{CandidateRecordId, EntryId, ExaminationId, ItemId, OrganizationId};
 use provatia_platform::marking::{self, NewResponse};
 use provatia_platform::records::Actor;
 use provatia_platform::results::rescorings::{self, Replacement};
 use provatia_platform::results::{self, ranks, rescoring_changes};
-use reqwest::{Method, StatusCode};
+use reqwest::StatusCode;
 use serde_json::json;
 use sqlx::PgPool;
 use time::OffsetDateTime;
@@ -22,11 +22,11 @@ use crate::support::{KERNEL, published_on, rank_by_scores};
 
 /// A closed examination that ranks its entries, 2027-0042 and on, by their
 /// scores, which a rescoring changes.
-struct Ranked {
-    instance: Instance,
+pub(crate) struct Ranked {
+    pub(crate) instance: Instance,
     organization: OrganizationId,
-    examination: ExaminationId,
-    entries: Vec<EntryId>,
+    pub(crate) examination: ExaminationId,
+    pub(crate) entries: Vec<EntryId>,
 }
 
 /// A row of the changes: the candidate's reference, the score before and
@@ -40,7 +40,7 @@ impl Ranked {
     }
 
     /// The examination on `instance`, with an entry for each of `scores`.
-    async fn on(instance: Instance, scores: &[f64]) -> Self {
+    pub(crate) async fn on(instance: Instance, scores: &[f64]) -> Self {
         let (instance, organization, examination, entries) =
             published_on(instance, scores.len()).await;
         rank_by_scores(&instance.database.pool, &entries, scores).await;
@@ -55,11 +55,11 @@ impl Ranked {
         ranked
     }
 
-    fn pool(&self) -> &PgPool {
+    pub(crate) fn pool(&self) -> &PgPool {
         &self.instance.database.pool
     }
 
-    async fn run(&self, statement: &'static str) {
+    pub(crate) async fn run(&self, statement: &'static str) {
         sqlx::query(statement)
             .execute(self.pool())
             .await
@@ -68,7 +68,7 @@ impl Ranked {
 
     /// Gives the result of the entry at `position` the score `score`, or, with
     /// none, stops its processing, as a rescoring may.
-    async fn score(&self, position: usize, score: Option<f64>) {
+    pub(crate) async fn score(&self, position: usize, score: Option<f64>) {
         sqlx::query(
             "UPDATE entry_attempts
              SET numeric_outcomes = jsonb_strip_nulls(jsonb_build_object('SCORE', $2)),
@@ -83,8 +83,30 @@ impl Ranked {
         .expect("the score is given");
     }
 
+    /// A session of an administrator of the organisation.
+    pub(crate) async fn administrator(&self) -> String {
+        let roles = [Role::Administrator];
+        self.instance
+            .staff_session(self.organization, "ani@example.org", &roles)
+            .await
+    }
+
+    /// Erases the candidate of the entry at `position`, as the administrator of
+    /// `session`.
+    pub(crate) async fn erase(&self, session: &str, position: usize) {
+        let record: Uuid =
+            sqlx::query_scalar("SELECT candidate_record_id FROM entries WHERE entry_id = $1")
+                .bind(self.entries[position].uuid())
+                .fetch_one(self.pool())
+                .await
+                .expect("the candidate record");
+        let path = format!("/v1/candidate-records/{}", CandidateRecordId::from(record));
+        let erased = self.instance.delete(&path, session).await;
+        assert_eq!(erased.status(), StatusCode::ACCEPTED, "{}", erased.text());
+    }
+
     /// Computes the ranks as the results stand.
-    async fn rank(&self) {
+    pub(crate) async fn rank(&self) {
         let mut transaction = organization_transaction(self.pool(), self.organization)
             .await
             .expect("a transaction");
@@ -99,7 +121,7 @@ impl Ranked {
     }
 
     /// Asks for the rescoring `number`, with version 2 of an item.
-    async fn ask(&self, number: u128) {
+    pub(crate) async fn ask(&self, number: u128) {
         let mut transaction = organization_transaction(self.pool(), self.organization)
             .await
             .expect("a transaction");
@@ -139,7 +161,7 @@ impl Ranked {
     }
 
     /// Ends the rescorings asked for, as the follower does.
-    async fn end(&self) {
+    pub(crate) async fn end(&self) {
         self.accept().await;
         self.run("UPDATE examinations SET rescorings_ended = (SELECT max(number) FROM rescorings)")
             .await;
@@ -221,7 +243,7 @@ impl Ranked {
     }
 
     /// The changes, in their order.
-    async fn changes(&self) -> Vec<Change> {
+    pub(crate) async fn changes(&self) -> Vec<Change> {
         sqlx::query_as(
             "SELECT record.reference, (scores_before -> 'SCORE')::float8,
                     (scores_after -> 'SCORE')::float8, rank_before, rank_after
@@ -720,38 +742,14 @@ async fn a_rescoring_is_compared_once_the_next_which_the_kernel_was_asked_for_is
 #[tokio::test]
 async fn what_is_kept_of_a_candidate_goes_with_their_erasure_and_withdrawal_and_the_examination() {
     let ranked = Ranked::with([4.0, 3.0, 2.0, 1.0]).await;
-    let session = ranked
-        .instance
-        .staff_session(
-            ranked.organization,
-            "ani@example.org",
-            &[Role::Administrator],
-        )
-        .await;
+    let session = ranked.administrator().await;
     ranked.ask(1).await;
     ranked.score(3, Some(5.0)).await;
     ranked.end().await;
     ranked.ask(2).await;
     assert_eq!(ranked.kept().await, (4, 4));
 
-    let record: Uuid =
-        sqlx::query_scalar("SELECT candidate_record_id FROM entries WHERE entry_id = $1")
-            .bind(ranked.entries[0].uuid())
-            .fetch_one(ranked.pool())
-            .await
-            .expect("the candidate record");
-    let record = provatia_platform::id::CandidateRecordId::from(record);
-    let erased = ranked
-        .instance
-        .with_session(
-            Method::DELETE,
-            &format!("/v1/candidate-records/{record}"),
-            &session,
-        )
-        .send()
-        .await
-        .expect("an answer");
-    assert_eq!(erased.status(), StatusCode::ACCEPTED);
+    ranked.erase(&session, 0).await;
     let withdrawal = format!(
         "/v1/examinations/{}/entries/{}/withdrawal",
         ranked.examination, ranked.entries[1]

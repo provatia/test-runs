@@ -432,8 +432,8 @@ type Current = (AttemptId, EntryId, Held);
 impl Due {
     /// The first entries queued of `examination`, if any is; none while it is
     /// rescored or its cohort scores are computed, and no entry whose own cohort
-    /// scores are, so that a report whose values these leave as they are keeps
-    /// its number.
+    /// scores are, by the scale that stands, so that a report whose values these
+    /// leave as they are keeps its number.
     async fn load(
         transaction: &mut PgConnection,
         examination: ExaminationId,
@@ -447,7 +447,11 @@ impl Due {
              JOIN entries AS entry USING (organization_id, entry_id)
              JOIN candidate_records AS record USING (organization_id, candidate_record_id)
              WHERE entry.examination_id = $1
-               AND (entry.cohort_scores_due_at < 'infinity') IS NOT TRUE
+               AND NOT (entry.cohort_scores_due_at IS NOT NULL
+                        AND entry.cohort_scores_due_at < 'infinity'
+                        AND EXISTS (SELECT FROM cohort_computations AS computation
+                                    WHERE computation.examination_id = entry.examination_id
+                                      AND computation.scale IS NOT NULL))
              ORDER BY due.entry_id LIMIT $2",
         )
         .bind(examination)

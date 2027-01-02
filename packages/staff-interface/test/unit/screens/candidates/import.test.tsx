@@ -151,7 +151,7 @@ test("lines without a number are not said to have that of another", async () => 
 });
 
 /** platform/staff-interface/actions#List as a school has it */
-test("a list as a school has it shows its first lines, which column was read as what, and which were not", async () => {
+test("a list as a school has it shows its first lines and its last, which column was read as what, and which were not", async () => {
   answerRequests(() => ({
     created: 36,
     changed: 0,
@@ -185,8 +185,9 @@ test("a list as a school has it shows its first lines, which column was read as 
     ["2027-0001", "Siswa 1", "X-1"],
     ["2027-0002", "Siswa 2", "X-1"],
     ["2027-0003", "Siswa 3", "X-1"],
+    ["2027-0036", "Siswa 36", "X-1"],
   ]);
-  expect(host.textContent).toContain(LISTS.others(33));
+  expect(host.textContent).toContain(LISTS.between(32));
   expect(host.textContent).toContain(LISTS.notRead("“No” and “L/P”"));
 
   await userEvent.click(enter);

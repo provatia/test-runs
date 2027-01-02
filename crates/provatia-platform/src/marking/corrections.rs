@@ -9,12 +9,15 @@ use provatia_kernel_client::{Client, QtiValue};
 use serde::Serialize;
 use serde_json::{Value, json};
 use sqlx::PgConnection;
+use sqlx::types::Json;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::ResponseState;
-use super::outcome_values::{described_item, least, markable, number, outcome_value};
-use super::settlements::{self, Given, Refusal};
+use super::outcome_values::{
+    OutcomeRanges, ValueRange, described_item, markable, number, outcome_value, ranges_of,
+};
+use super::settlements::{self, Given};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, change_once};
@@ -48,12 +51,18 @@ pub(crate) struct Correction {
     /// The score, in the JSON binding of QTI values.
     #[sqlx(json)]
     pub(crate) value: QtiValue,
+    /// The range of each outcome of the response in the version that it was
+    /// given in, as the marks hold them that it corrects.
+    #[sqlx(rename = "outcome_ranges", json)]
+    pub(crate) ranges: OutcomeRanges,
     /// Why.
     pub(crate) reason: String,
     /// When it was given.
     pub(crate) corrected_at: OffsetDateTime,
-    /// Why the kernel refused its score, if it did.
-    pub(crate) refusal: Option<String>,
+    /// The ranges in the version that scores the response, while they are
+    /// others, so that it does not count.
+    #[sqlx(json(nullable))]
+    pub(crate) other_ranges: Option<OutcomeRanges>,
 }
 
 /// Inserts `correction` in the organisation `transaction` acts for.
@@ -65,8 +74,8 @@ async fn insert(
     sqlx::query(
         "INSERT INTO corrections
            (organization_id, correction_id, response_id, corrected_by, corrected_by_id,
-            outcome, value, reason, corrected_at, refusal)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+            outcome, value, outcome_ranges, reason, corrected_at, other_ranges)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
     )
     .bind(organization)
     .bind(correction.id)
@@ -75,9 +84,10 @@ async fn insert(
     .bind(correction.corrected_by.uuid())
     .bind(&correction.outcome)
     .bind(&correction.value.0)
+    .bind(Json(&correction.ranges))
     .bind(&correction.reason)
     .bind(correction.corrected_at)
-    .bind(&correction.refusal)
+    .bind(correction.other_ranges.as_ref().map(Json))
     .execute(transaction)
     .await?;
     Ok(())
@@ -90,7 +100,7 @@ pub(crate) async fn list(
 ) -> Result<Vec<Correction>, sqlx::Error> {
     sqlx::query_as(
         "SELECT correction_id, response_id, corrected_by AS actor, corrected_by_id AS actor_id,
-                outcome, value, reason, corrected_at, refusal
+                outcome, value, outcome_ranges, reason, corrected_at, other_ranges
          FROM corrections WHERE response_id = ANY($1) ORDER BY corrected_at",
     )
     .bind(responses)
@@ -98,20 +108,22 @@ pub(crate) async fn list(
     .await
 }
 
-/// Has each of `corrections` count no more, whose score the kernel refused as
-/// `refusal` says.
-pub(crate) async fn update_refusal(
+/// Has each correction of `responses` count where it was given in the ranges
+/// that stand in the same place of `ranges`, as
+/// [`marks::update_ranges`](super::marks::update_ranges) has the marks count.
+pub(super) async fn update_ranges(
     transaction: &mut PgConnection,
-    corrections: &[CorrectionId],
-    refusal: &Refusal,
+    responses: &[ResponseToMarkId],
+    ranges: &[Json<&OutcomeRanges>],
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "UPDATE corrections SET refusal = $2, refused_version = $3
-         WHERE correction_id = ANY($1)",
+        "UPDATE corrections SET other_ranges = nullif(version.ranges, outcome_ranges)
+         FROM unnest($1::uuid[], $2::jsonb[]) AS version (response_id, ranges)
+         WHERE corrections.response_id = version.response_id
+           AND other_ranges IS DISTINCT FROM nullif(version.ranges, outcome_ranges)",
     )
-    .bind(corrections)
-    .bind(&refusal.why)
-    .bind(refusal.version)
+    .bind(responses)
+    .bind(ranges)
     .execute(transaction)
     .await?;
     Ok(())
@@ -130,6 +142,10 @@ pub(crate) struct CorrectionView {
     /// The score it gave the outcome.
     #[schema(value_type = f64)]
     value: Value,
+    /// The range of each outcome of the response, by its identifier, in the
+    /// version of the item that it was given in.
+    #[schema(value_type = BTreeMap<String, ValueRange>)]
+    ranges: OutcomeRanges,
     /// Why.
     reason: String,
     /// Who gave it: the identifier of a staff member or of a platform
@@ -138,11 +154,12 @@ pub(crate) struct CorrectionView {
     /// When.
     #[serde(with = "time::serde::rfc3339")]
     corrected_at: OffsetDateTime,
-    /// Why it counts no more, where it lies outside the range that a rescoring
-    /// has given the outcome since.
+    /// The ranges in the version that scores the response, where a rescoring
+    /// has put one in place since that gives others: the correction counts
+    /// again once a version gives those it was given in.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(required = false, nullable = false)]
-    refused: Option<String>,
+    #[schema(value_type = BTreeMap<String, ValueRange>, required = false, nullable = false)]
+    other_ranges: Option<OutcomeRanges>,
 }
 
 impl From<Correction> for CorrectionView {
@@ -151,11 +168,12 @@ impl From<Correction> for CorrectionView {
             id: correction.id,
             response: correction.response,
             value: number(&correction.value),
+            ranges: correction.ranges,
             outcome: correction.outcome,
             reason: correction.reason,
             corrected_by: correction.corrected_by.to_string(),
             corrected_at: correction.corrected_at,
-            refused: correction.refusal,
+            other_ranges: correction.other_ranges,
         }
     }
 }
@@ -218,7 +236,7 @@ impl CorrectScore {
         (status = 201, description = "The correction", body = CorrectionView, headers(
             ("Location" = String, description = "The path of the marks of the response, whose corrections list it"),
         )),
-        (status = 409, description = "The response awaits a mark, or the kernel does not hold its scores yet: `response_not_settled`"),
+        (status = 409, description = "The response awaits a mark, as it does once a rescoring has given an outcome another range than its marks were given in, or the kernel does not hold its scores yet: `response_not_settled`"),
         (status = 422, description = "The outcome is none of the response's, the value is not of its type, outside its range, or the score it has, or the reason is missing or of a length outside its bounds: `invalid_request`"),
         KernelProblems,
     ),
@@ -289,8 +307,9 @@ async fn give(
             ],
         )
     })?;
-    let value = outcome_value(declared, least(declared), &request.value)
+    let value = outcome_value(declared, declared.into(), &request.value)
         .map_err(|detail| refused("value", &detail))?;
+    let ranges = ranges_of(&described, &held.outcomes);
     change_once(
         &state.database,
         organization,
@@ -300,13 +319,13 @@ async fn give(
         async |transaction| {
             let locked = super::lock(transaction, response).await?;
             let locked = locked.ok_or_else(|| unknown(response))?;
-            if locked.state != ResponseState::Settled {
+            let given = Given::load(transaction, response).await?;
+            if locked.state != ResponseState::Settled || !given.is_in(&ranges) {
                 return Err(ApiError::new(
                     Code::ResponseNotSettled,
                     format!("the response {response} awaits a mark, or the kernel its scores"),
                 ));
             }
-            let given = Given::load(transaction, response).await?;
             if_match.check(&given.entity_tag())?;
             let scores = given.scores(examination.settings.marking);
             let has = scores.get(&request.outcome).and_then(QtiValue::number);
@@ -319,9 +338,10 @@ async fn give(
                 corrected_by,
                 outcome: request.outcome,
                 value,
+                ranges,
                 reason: request.reason,
                 corrected_at: read_time(&mut *transaction).await?,
-                refusal: None,
+                other_ranges: None,
             };
             insert(transaction, organization, &correction).await?;
             super::update_state(transaction, response, ResponseState::Settling).await?;
