@@ -18,6 +18,7 @@ import { createAdministrator } from "@provatia/platform-testing/platform";
 import { changeThrough } from "@provatia/platform-testing/staff-screens";
 import { checkAnswers } from "@provatia/player-testing/end-test";
 
+import { untilPressesCount } from "./candidate.ts";
 import {
   type Candidate,
   chooseResults,
@@ -228,13 +229,16 @@ export async function through(page: Page, until: Locator): Promise<void> {
  * at the screen that shows `held`, until they are past it.
  */
 export async function waitOut(held: Locator, control: Locator): Promise<void> {
+  let pressedAt = -Infinity;
   await expect(held).toBeVisible();
   await expect(async () => {
     if (await held.isVisible()) {
       await control.click();
+      pressedAt = Date.now();
     }
     await expect(held).toBeHidden({ timeout: 5_000 });
   }).toPass({ timeout: 60_000, intervals: [5_000] });
+  await untilPressesCount(held.page(), pressedAt);
 }
 
 /** The page before the end of a part or of the test. */
@@ -325,5 +329,7 @@ export async function open(
   await page
     .getByRole("button", { name: new RegExp(`^${named(number)}, `) })
     .click();
+  const pressedAt = Date.now();
   await expectPlace(page, number, count);
+  await untilPressesCount(page, pressedAt);
 }

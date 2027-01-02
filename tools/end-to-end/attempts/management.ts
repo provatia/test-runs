@@ -34,13 +34,7 @@ interface SuppliedScores {
 /** What a revision of a result changed. */
 type ResultChange =
   | ({ readonly kind: "external_score" } & SuppliedScores)
-  | {
-      readonly kind: "rescoring";
-      readonly replacements: readonly {
-        readonly item: string;
-        readonly version: number;
-      }[];
-    };
+  | { readonly kind: "rescoring" };
 
 /** A result as of its current revision. */
 export interface AttemptResult {

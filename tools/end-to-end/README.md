@@ -68,7 +68,7 @@ A client without LTI, from the import of `content/templates` to the erasure of a
 
 ## Examination
 
-`questions.spec.ts` takes one question of each kind through both interfaces, in English, Indonesian, Japanese, Korean, and Arabic: written in the editor, answered rightly for every point, marked, and rescored once a right answer is corrected.
+`questions.spec.ts` takes one question of each kind through both interfaces, in English, Indonesian, Japanese, Korean, and Arabic: written in the editor, answered rightly for every point, marked, and rescored once a right answer is corrected. It also types right answers with the dashes, the spaces, and the apostrophes that a phone or a paste gives, and wrong ones that differ from them in more.
 
 `programme.spec.ts` takes UTBK SNBT from its template: the author writes the questions that `runs/scores.json` answers, and in each section one more that gives the rest of its points, and fills the template with them. A candidate gives the answers of the script, and another none. Staff read the points that the script states, which `provatia-programmes run` proves of the imported package, and the candidate the score of each subtest over the two. Texts, times, answers, and points are read from `programmes/utbk-snbt`.
 
