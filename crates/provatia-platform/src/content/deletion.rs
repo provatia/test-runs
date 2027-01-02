@@ -20,18 +20,19 @@ use std::collections::{HashMap, HashSet};
 use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use provatia_api::InvalidField;
+use provatia_api::{IfMatch, InvalidField};
 use provatia_kernel_client::{
     Client, ContentId, ContentQuery, DeliveryQuery, Problem, ProblemCode, RequestError,
 };
 use serde_json::json;
-use sqlx::PgConnection;
+use sqlx::{FromRow as _, PgConnection, Row as _};
 use time::OffsetDateTime;
 
 use super::ContentKind;
-use super::endpoints::{content_object, missing};
+use super::endpoints::{Content, content_object, missing};
 use super::references::count_offering;
 use super::test_templates::made_tests;
+use super::topics::entity_tag;
 use super::{outlines, previews, question_sets, test_assembly};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
@@ -44,6 +45,7 @@ use crate::id::{OrganizationId, PreviewId, TestId};
 use crate::kernel::{SETTLING_TIME, Tenant, TenantError};
 use crate::queue::{self, Kind};
 use crate::records::event_type::EventType;
+use crate::records::field_change::FieldChange;
 use crate::records::{self, Actor, AuditRecord, Event, StaffActor};
 use crate::state::ApiState;
 
@@ -57,10 +59,11 @@ pub(crate) enum Deleted {
     InUse(Box<Problem>),
 }
 
-/// Records that `actor` asks now for the deletion of `content`, of the
-/// organisation `organization`, which `transaction` acts for, and returns when.
-/// One asked for before and not settled was not carried out, since the kernel
-/// holds the content object still, so this one takes its place.
+/// Records that `actor` asks now for the deletion of `content`, called
+/// `qti_identifier`, of the organisation `organization`, which `transaction`
+/// acts for, and returns when. One asked for before and not settled was not
+/// carried out, since the kernel holds the content object still, so this one
+/// takes its place.
 ///
 /// # Errors
 ///
@@ -68,18 +71,21 @@ pub(crate) enum Deleted {
 pub async fn insert_deletion(
     transaction: &mut PgConnection,
     organization: OrganizationId,
-    content: &ContentId,
+    (content, qti_identifier): (&ContentId, &str),
     actor: StaffActor,
 ) -> Result<OffsetDateTime, sqlx::Error> {
     let asked_at: OffsetDateTime = sqlx::query_scalar(
-        "INSERT INTO content_deletions (organization_id, content_id, actor, actor_id, asked_at)
-         VALUES ($1, $2, $3, $4, clock_timestamp())
+        "INSERT INTO content_deletions
+           (organization_id, content_id, qti_identifier, actor, actor_id, asked_at)
+         VALUES ($1, $2, $3, $4, $5, clock_timestamp())
          ON CONFLICT (organization_id, content_id) DO UPDATE
-         SET actor = EXCLUDED.actor, actor_id = EXCLUDED.actor_id, asked_at = EXCLUDED.asked_at
+         SET qti_identifier = EXCLUDED.qti_identifier, actor = EXCLUDED.actor,
+             actor_id = EXCLUDED.actor_id, asked_at = EXCLUDED.asked_at
          RETURNING asked_at",
     )
     .bind(organization)
     .bind(content.as_str())
+    .bind(qti_identifier)
     .bind(actor.kind())
     .bind(actor.uuid())
     .fetch_one(&mut *transaction)
@@ -240,7 +246,8 @@ async fn record(
     (kind, content): (ContentKind, &ContentId),
 ) -> Result<(), sqlx::Error> {
     let mut transaction = tenant.begin().await?;
-    if let Some(actor) = delete_deletion(&mut transaction, content).await? {
+    let deleted = delete_deletion(&mut transaction, content).await?;
+    if let Some((actor, qti_identifier, asked_at)) = deleted {
         if kind == ContentKind::Test {
             test_assembly::delete(&mut transaction, content).await?;
             made_tests::delete(&mut transaction, content).await?;
@@ -253,11 +260,17 @@ async fn record(
             &mut transaction,
             tenant.organization,
             Actor::from_staff(actor),
-            &[AuditRecord::new("content.delete", content)],
+            &[AuditRecord::new("content.delete", content)
+                .naming(vec![FieldChange {
+                    field: "/qti_identifier".to_owned(),
+                    before: Some(json!(qti_identifier)),
+                    after: None,
+                }])
+                .asked_at(asked_at)],
             &[Event {
                 kind: EventType::ContentDeleted,
                 resource: content.to_string(),
-                state: json!({ "kind": kind }),
+                state: json!({ "kind": kind, "qti_identifier": qti_identifier }),
             }],
         )
         .await?;
@@ -282,15 +295,29 @@ async fn drop_deletion(
 }
 
 /// Deletes the row of the deletion of `content`, and returns who asked for
-/// it, or `None` when it is settled already.
+/// it, the QTI identifier of what is deleted, and when it was asked for, or
+/// `None` when it is settled already.
 async fn delete_deletion(
     transaction: &mut PgConnection,
     content: &ContentId,
-) -> Result<Option<StaffActor>, sqlx::Error> {
-    sqlx::query_as("DELETE FROM content_deletions WHERE content_id = $1 RETURNING actor, actor_id")
-        .bind(content.as_str())
-        .fetch_optional(transaction)
-        .await
+) -> Result<Option<(StaffActor, String, OffsetDateTime)>, sqlx::Error> {
+    let deleted = sqlx::query(
+        "DELETE FROM content_deletions WHERE content_id = $1
+         RETURNING actor, actor_id, qti_identifier, asked_at",
+    )
+    .bind(content.as_str())
+    .fetch_optional(transaction)
+    .await?;
+    deleted
+        .map(|row| {
+            let actor = StaffActor::from_row(&row)?;
+            Ok((
+                actor,
+                row.try_get("qti_identifier")?,
+                row.try_get("asked_at")?,
+            ))
+        })
+        .transpose()
 }
 
 #[utoipa::path(
@@ -302,9 +329,10 @@ async fn delete_deletion(
     description = "Deletes a content object of the item bank and every version of it, permanently, unless an \
                    examination, a test version, or a delivery references one of its versions, or the \
                    latest version of a question or a question set refers to it. The questions of a \
-                   deleted test stay.",
+                   deleted test stay. With `If-Match`, it is deleted only with the versions its client knows of.",
     params(
         ("content" = String, Path, description = "The content object's identifier in the kernel, with the prefix of its kind"),
+        ("If-Match" = Option<String>, Header, nullable = false, description = "The `ETag` of the content object as the client read it; without it, the content object is deleted as it is"),
     ),
     responses(
         (status = 204, description = "The content object was deleted"),
@@ -317,6 +345,7 @@ pub(crate) async fn delete_content(
     State(state): State<ApiState>,
     authenticated: Authenticated,
     content: Result<Path<String>, PathRejection>,
+    if_match: IfMatch,
 ) -> Result<StatusCode, ApiError> {
     let (kind, content) = content_object(content?.0)?;
     let organization = authenticated.organization();
@@ -331,10 +360,16 @@ pub(crate) async fn delete_content(
         .transpose()
         .map_err(|_| ApiError::not_found(format!("{content} names no content object")))?;
     // From here on, content the kernel does not hold was deleted.
-    client
+    let held = client
         .get_content(&content)
         .await
         .map_err(|error| missing(&error, &content))?;
+    let held = Content::new(kind, held);
+    // A version stored from here until the kernel deletes goes with the others,
+    // since the kernel's deletion names none.
+    if let Some(read) = if_match.given() {
+        read.check(&entity_tag(&held))?;
+    }
     let mut transaction = tenant.begin().await?;
     if let Some(test) = test {
         lock_test(&mut transaction, test).await?;
@@ -350,7 +385,8 @@ pub(crate) async fn delete_content(
         }
     }
     let actor = authenticated.staff_actor();
-    let asked_at = insert_deletion(&mut transaction, organization, &content, actor).await?;
+    let named = (&content, held.qti_identifier.as_str());
+    let asked_at = insert_deletion(&mut transaction, organization, named, actor).await?;
     transaction.commit().await?;
     match delete(&tenant, (kind, &content), asked_at).await? {
         Deleted::Gone => Ok(StatusCode::NO_CONTENT),
