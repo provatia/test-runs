@@ -8,7 +8,7 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::instance::{Answer, SendChecked};
-use crate::support::{Published, open_window};
+use crate::support::{self, Published, open_window};
 
 /// An examination of 1 entry whose start code changes every 15 minutes,
 /// published, with a coordinator.
@@ -109,6 +109,23 @@ async fn an_attempt_starts_with_the_code_of_this_period_or_the_last_and_with_no_
         changed_a_minute_ago.text()
     );
     assert_eq!(attempts(&published).await, 1);
+}
+
+/// platform/admission#Release in a suspension across the end of admission
+#[tokio::test]
+async fn a_code_released_in_a_suspension_past_the_end_of_admission_starts_an_attempt_after_it() {
+    let (published, coordinator) = with_start_code().await;
+    let entry = published.entry();
+    let token = published.enter(entry).await;
+    assert_eq!(published.admit(entry).await.status(), StatusCode::OK);
+    assert_eq!(published.act("suspension").await.status(), StatusCode::OK);
+    support::pass(&published.instance, time::Duration::minutes(250)).await;
+
+    let code = released(&published, &coordinator).await;
+
+    assert_eq!(published.act("resumption").await.status(), StatusCode::OK);
+    let started = start(&published, &token, Some(&code)).await;
+    assert_eq!(started.status(), StatusCode::OK, "{}", started.text());
 }
 
 /// platform/admission#Computer changed during the attempt

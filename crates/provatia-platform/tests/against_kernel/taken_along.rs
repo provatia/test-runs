@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use crate::context::{context_package, two_parts};
 use crate::given_scores::give;
 use crate::instance::Answer;
-use crate::moves::{make_up, move_entry};
+use crate::moves::{make_up, move_entry, record_of};
 use crate::support::{
     Published, access_codes, examination_of, examination_with_entries, import_package, left,
     open_window, publish, second_stage_package, signed_in,
@@ -187,6 +187,60 @@ async fn an_addition_takes_the_score_from_elsewhere_along_and_a_repeat_changes_n
     assert_eq!(entered["added"][0]["outcomes"], json!({ "SKD": 398.0 }));
     assert_eq!(entered["left_out"], json!([]));
     assert_eq!(again["added"], json!([]));
+}
+
+/// platform/entries#Score taken along by a move
+#[tokio::test]
+async fn a_score_taken_along_stands_in_the_record_with_who_gave_it_when_why_and_where() {
+    let published = Published::by_administrator((&second_stage_package(), 1), &open_window()).await;
+    let examination = &*published.examination;
+    let entry = published.entry().to_string();
+    let path = format!("/v1/examinations/{examination}/entries/{entry}");
+    for score in [
+        json!({ "value": 350 }),
+        json!({ "value": 398, "reason": "Objection 14 upheld" }),
+    ] {
+        let given = give(
+            &published.instance,
+            &published.session,
+            (&path, "SKD"),
+            score,
+        )
+        .await;
+        assert_eq!(given.status(), StatusCode::OK, "{}", given.text());
+    }
+    let scores_in = async |examination: &str, entry: &Value| {
+        let entry = entry["id"].as_str().expect("an entry");
+        let mut record = record_of(&published, examination, entry).await;
+        record.retain(|happening| happening["type"] == "entry.score_given");
+        record
+    };
+    let given = scores_in(examination, &json!({ "id": entry })).await;
+    assert_eq!(given.len(), 2, "{given:?}");
+    let first = format!("/v1/examinations/{examination}");
+    let first = published.instance.read(&first, &published.session).await;
+    let mut taken = given[1].clone();
+    taken["taken_along_from"] = first["title"].clone();
+    let same_test = make_up(&published).await;
+    let without_score = draft_of(&published, &context_package()).await;
+    let target = make_up(&published).await;
+
+    let entered = async |to: &str| -> Value {
+        let entered = enter_in(&published, to, &json!({})).await;
+        entered.json_with(StatusCode::OK)["added"][0].clone()
+    };
+    let entered = [entered(&same_test).await, entered(&without_score).await];
+    let to = (&*entry, &*target);
+    let moved: Value = move_entry(&published, &published.session, to, "Taken ill, 09:20")
+        .await
+        .json_with(StatusCode::OK);
+
+    assert_eq!(scores_in(&same_test, &entered[0]).await, [taken.clone()]);
+    assert_eq!(
+        scores_in(&without_score, &entered[1]).await,
+        [] as [Value; 0]
+    );
+    assert_eq!(scores_in(&target, &moved["added"]).await, [taken]);
 }
 
 /// platform/entries#Told before anybody is entered
