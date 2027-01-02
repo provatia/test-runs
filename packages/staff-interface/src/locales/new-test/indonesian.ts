@@ -27,7 +27,7 @@ export const INDONESIAN: typeof ENGLISH = {
     subjects: (count) => `Tampilkan ${shown(count)} pelajaran`,
     found: (count) => `${shown(count)} templat ditemukan`,
     noneFound:
-      "Tidak ada templat yang cocok. Coba nama bahasa, jenjang, atau pelajarannya, atau buat tesnya dari nol.",
+      "Tidak ada templat dengan kata itu. Templat dinamai menurut kegunaan tesnya, bukan menurut nama tesnya. Semua templat ada di sini, atau buat tesnya dari nol.",
   },
   template: {
     time: "Waktu",
