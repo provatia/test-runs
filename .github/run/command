@@ -1,0 +1,8 @@
+set -e
+sudo apt-get install --yes --no-install-recommends pulseaudio >/dev/null 2>&1; pulseaudio --start --exit-idle-time=-1
+for t in 1 2 3; do timeout 300 pnpm exec playwright install --with-deps && break; done
+case $SHARD in
+1) scripts/test-with-kernel.sh tools/end-to-end/simulations/pte-academic,tka-sd-smp,ielts-academic,toefl-itp,toefl-ibt,skd-cpns,tka,eps-topik,utbk-snbt,jft-basic,jlpt tools/end-to-end/launch ;;
+2) scripts/test-with-kernel.sh tools/end-to-end/simulations/tbs-lpdp,ukbi-adaptif,toeic,seleksi-kedinasan,ielts-general-training,ielts-for-ukvi,skb-cpns,pppk,simak-ui ;;
+3) scripts/test-with-kernel.sh tools/end-to-end/attempts tools/end-to-end/examination scripts/test-kernel-api-guide.ts scripts/test-platform-api-guide.ts packages/kernel-client packages/player ;;
+esac
