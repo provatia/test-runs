@@ -9,6 +9,7 @@ import {
   REQUEST_TIMEOUT_MILLISECONDS,
   type ResponseId,
   type SaveId,
+  secondsOnWay,
   UnexpectedResponseError,
   WAIT_MARGIN_MILLISECONDS,
 } from "../src/index.ts";
@@ -116,8 +117,31 @@ test("a waiting request is given its wait and a margin before it times out", asy
   await rejected;
 });
 
+test.each([
+  ["whose wait elapsed", 3, 57, 2],
+  ["of a change that came soon", 4, 6, 6],
+  ["of a change that came late", 4, 57, 30],
+])(
+  "the answer %s counts as on its way for no longer than it can have been",
+  async (_, version, seconds, onWay) => {
+    const client = await connect(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(
+            () => resolve(jsonResponse({ version }, 200, "application/json")),
+            seconds * 1000,
+          );
+        }),
+    );
+    vi.useFakeTimers();
+    const status = client.state({ seen: 3, seconds: MAX_WAIT_SECONDS });
+    await vi.advanceTimersByTimeAsync(seconds * 1000);
+    expect(secondsOnWay(await status)).toBe(onWay);
+  },
+);
+
 /** player/attempt-controller#Answer over a slow network */
-test("an answer whose bytes keep coming is waited for, however long it takes", async () => {
+test("an answer whose bytes keep coming is waited for, however long it takes, and counts as on its way for so long", async () => {
   const client = await connect(
     arriving(['{"item":', '"I1",', '"revision":', "0}"], { stalls: false }),
   );
@@ -125,6 +149,8 @@ test("an answer whose bytes keep coming is waited for, however long it takes", a
   const item = client.item();
   await vi.advanceTimersByTimeAsync(80_000);
   await expect(item).resolves.toEqual({ item: "I1", revision: 0 });
+  expect(secondsOnWay(await item)).toBe(80);
+  expect(secondsOnWay({ ...(await item) })).toBe(Infinity);
 });
 
 test("an answer that stops coming is given up a timeout after its last byte", async () => {
@@ -243,7 +269,7 @@ test("the kernel's 503 carries the seconds its Retry-After asks to wait", async 
       new Response(
         JSON.stringify({
           code: "temporarily_unavailable",
-          detail: "the database did not answer in time",
+          detail: "the database was unavailable",
         }),
         {
           status: 503,
@@ -294,6 +320,7 @@ test("a problem document without a code, as an intermediary sends, is an unexpec
 test.each([
   ["cut short", "application/json", '{"item":'],
   ["that is empty", "application/json", ""],
+  ["with no document", "application/json", "null"],
   ["with a page, as of a captive portal", "text/html", "<html></html>"],
 ])(
   "a success %s is an unexpected response, and the same request may be answered later",

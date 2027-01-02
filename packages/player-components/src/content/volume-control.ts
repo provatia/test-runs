@@ -3,7 +3,14 @@ import { FRAME } from "@provatia/tokens/parts/frame";
 import { css, html, LitElement, type PropertyValues } from "lit";
 
 import { LocalizedElement } from "../localized-element.js";
+import { ItemMedia } from "./item-media.js";
 import { keepVolume, lastVolume } from "./last-volume.js";
+
+/**
+ * What the browser may play of media with `autoplay` before a pause that lasts
+ * already stops it, in seconds. Chosen.
+ */
+const UNHEARD_SECONDS = 0.25;
 
 /** The percent a press of an arrow key moves the volume by. */
 const STEP_PERCENT = 10;
@@ -28,7 +35,8 @@ function isVolumeLocked(media: HTMLMediaElement): boolean {
  * at the volume the candidate set last, at this control or at the browser's
  * own controls of another media. While the media is muted the control is at
  * 0%, and setting it has the media heard. Where the browser lets no page set the
- * volume, the control hides itself.
+ * volume, the control hides itself. Since it stands beside every media, it tells
+ * the {@link ItemMedia} of its question of each.
  */
 class ProvatiaVolumeControl extends LocalizedElement {
   static override shadowRootOptions: ShadowRootInit = {
@@ -73,7 +81,13 @@ class ProvatiaVolumeControl extends LocalizedElement {
 
   /** The media whose volume the control sets. */
   declare media: HTMLMediaElement | undefined;
+  /**
+   * Whether the media starts by itself, or would unless a support had it wait.
+   */
+  declare startsAlone: boolean | undefined;
 
+  /** The media of the question that the control stands in. */
+  #around: ItemMedia | undefined;
   /** The volume at the last press of the range, and whether it was muted. */
   #before = { volume: 1, muted: false };
 
@@ -89,8 +103,45 @@ class ProvatiaVolumeControl extends LocalizedElement {
     };
   }
 
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.#around = ItemMedia.around(this);
+    if (this.hasUpdated) {
+      this.#join();
+    }
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    if (this.media !== undefined) {
+      this.#around?.leave(this.media);
+    }
+  }
+
+  /** Tells the question that the media is in the page. */
+  #join(): void {
+    const { media } = this;
+    if (media === undefined || !this.isConnected) {
+      return;
+    }
+    this.#around?.follow(
+      media,
+      this.startsAlone === true && media.controls
+        ? {
+            goOn: () => {
+              if (media.currentTime < UNHEARD_SECONDS) {
+                // The browser's controls play what it refuses to start.
+                media.play().catch(() => undefined);
+              }
+            },
+          }
+        : {},
+    );
+  }
+
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("media")) {
+      this.#join();
       changed.get("media")?.removeEventListener("volumechange", this.#follow);
       this.hidden = this.media !== undefined && isVolumeLocked(this.media);
       if (this.media !== undefined && !this.hidden) {

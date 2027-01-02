@@ -147,6 +147,11 @@ interface KernelRequest {
    */
   readonly answer?: "json" | "file";
   /**
+   * How the browser uses its cache; `default` when omitted. With `no-store`,
+   * Chromium and Firefox send a preflight before each request.
+   */
+  readonly cache?: "default" | "no-store";
+  /**
    * How long the request waits for its answer to begin;
    * {@link REQUEST_TIMEOUT_MILLISECONDS} when omitted.
    */
@@ -156,6 +161,19 @@ interface KernelRequest {
 /** `value` as the JSON body of a request. */
 function jsonContent(value: unknown): Content {
   return { type: "application/json", body: jsonText(value) };
+}
+
+/** {@link secondsOnWay} of each answer. */
+const onWay = new WeakMap<object, number>();
+
+/**
+ * The most seconds that `answer`, a JSON document of a
+ * {@link CandidateClient}, can have been on its way, by which the times it
+ * reports are too great: those since its request was sent, without the wait
+ * that elapsed. `Infinity` for any other object.
+ */
+export function secondsOnWay(answer: object): number {
+  return onWay.get(answer) ?? Infinity;
 }
 
 /**
@@ -169,6 +187,7 @@ async function exchange<T>(
     path,
     content,
     answer = "json",
+    cache = "default",
     timeoutMilliseconds = REQUEST_TIMEOUT_MILLISECONDS,
   }: KernelRequest,
   { signal }: RequestOptions = {},
@@ -190,6 +209,7 @@ async function exchange<T>(
     }, milliseconds);
   };
   giveUpAfter(timeoutMilliseconds);
+  const sentAt = performance.now();
   const abort = () => giveUp.abort(signal?.reason);
   signal?.addEventListener("abort", abort);
   if (signal?.aborted) {
@@ -198,6 +218,7 @@ async function exchange<T>(
   try {
     const answered = await send(new URL(path, baseUrl), {
       method,
+      cache,
       headers: {
         Authorization: `Bearer ${candidateSessionToken}`,
         ...(await safeExamBrowserHeaders()),
@@ -227,7 +248,8 @@ async function exchange<T>(
     const retryAfter = retryAfterSeconds(response.headers.get("Retry-After"));
     if (response.ok && contentType === "application/json") {
       const value = json(await response.text());
-      if (value !== undefined) {
+      if (value instanceof Object) {
+        onWay.set(value, (performance.now() - sentAt) / 1000);
         return value as T;
       }
     } else if (
@@ -520,7 +542,7 @@ export class CandidateClient {
    * kernel answers when the version differs from `wait.seen` or when the
    * wait elapses, whichever comes first.
    */
-  state(wait?: Wait, options?: RequestOptions): Promise<AttemptStatus> {
+  async state(wait?: Wait, options?: RequestOptions): Promise<AttemptStatus> {
     if (wait === undefined) {
       return this.#send({ method: "GET", path: "/state" }, options);
     }
@@ -528,14 +550,27 @@ export class CandidateClient {
       seen: String(wait.seen),
       wait: String(wait.seconds),
     });
-    return this.#send(
+    const status = await this.#send<AttemptStatus>(
       {
         method: "GET",
         path: `/state?${query.toString()}`,
+        // Chromium holds a request back while another for its address is open, so a
+        // duplicated tab's would wait for the first tab's, and its token be replaced.
+        cache: "no-store",
         timeoutMilliseconds: wait.seconds * 1000 + WAIT_MARGIN_MILLISECONDS,
       },
       options,
     );
+    // The kernel reads the state as the wait elapses. When it did so for a
+    // change is not known: an answer is on its way for less than a timeout.
+    const taken = secondsOnWay(status);
+    onWay.set(
+      status,
+      status.version === wait.seen && taken >= wait.seconds
+        ? taken - wait.seconds
+        : Math.min(taken, REQUEST_TIMEOUT_MILLISECONDS / 1000),
+    );
+    return status;
   }
 
   /** Sends `request`, whose path follows that of the attempt. */

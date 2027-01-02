@@ -27,7 +27,11 @@ function render(story: Arguments): HTMLElement {
   page.dir = story.direction;
   const control = document.createElement("provatia-break-control");
   page.append(control);
-  control.breaks = story.breaks;
+  control.snapshot = {
+    breaks: story.breaks,
+    state: "in_progress",
+    item: undefined,
+  };
   control.isRecording = () => story.endsRecording;
   if (story.endsRecording) {
     onceUpdated(control, () =>
