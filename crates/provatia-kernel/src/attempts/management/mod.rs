@@ -11,5 +11,6 @@ pub(crate) mod observation;
 pub(crate) mod rescoring;
 pub(crate) mod result;
 pub(crate) mod review_policy;
+mod scored_before;
 pub(crate) mod starting;
 pub(crate) mod trail;

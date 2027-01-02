@@ -54,7 +54,8 @@ macro_rules! select_attempts {
                          WHERE call.tenant_id = attempt.tenant_id AND call.attempt_id = attempt.attempt_id
                            AND call.awaited)
                     END AS cat_engine_failed_at,
-                    CASE WHEN attempt.state = 'in_progress' THEN
+                    CASE WHEN attempt.state = 'in_progress'
+                              OR (attempt.state = 'suspended' AND attempt.break_started_at IS NULL) THEN
                         (SELECT provatia_silence(heard_at, (SELECT moment FROM provatia_time()))
                          FROM heard_attempts heard
                          WHERE heard.tenant_id = attempt.tenant_id AND heard.attempt_id = attempt.attempt_id)
@@ -120,6 +121,9 @@ pub(crate) struct AttemptSummary {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     r#break: Option<CurrentBreak>,
+    /// Whether a client suspended it while its candidate was on a break, which
+    /// a resumption with `keeps_break` gives back.
+    break_held: bool,
     /// When the CAT engine it awaits a stage from first failed, while it
     /// fails.
     #[serde(
@@ -129,8 +133,9 @@ pub(crate) struct AttemptSummary {
     #[schema(nullable = false)]
     cat_engine_failed_at: Option<OffsetDateTime>,
     /// Since when nothing has been heard of its candidate, while it is in
-    /// progress and that is more than 90 seconds: a page that is connected
-    /// sends a request at least once a minute. It ends within 20 seconds of
+    /// progress, or suspended but for a break, and that is more than 90
+    /// seconds: a page that is connected sends a request at least once a
+    /// minute. It ends within 20 seconds of
     /// the candidate's next request.
     #[serde(
         with = "time::serde::rfc3339::option",
@@ -336,6 +341,7 @@ impl AttemptRow {
                 items_responded: self.items_responded,
                 suspension_reason: self.suspension_reason,
                 r#break: self.breaks.observed(self.now),
+                break_held: self.breaks.is_held(),
                 cat_engine_failed_at: self.cat_engine_failed_at,
                 last_heard_at: self.last_heard_at,
                 created_at: self.created_at,

@@ -18,13 +18,14 @@ pub(super) struct Breaks {
     /// How many seconds they may take together, if the delivery limits them.
     #[sqlx(rename = "break_seconds")]
     limit_seconds: Option<i32>,
-    /// How long those that ended took together.
+    /// How long they took together, but for the one running.
     #[sqlx(rename = "break_milliseconds")]
     taken_milliseconds: i64,
     /// The identifier of the request that started the break the candidate is
-    /// on, and when it started.
+    /// on, or that a client's suspension took over.
     #[sqlx(rename = "break_save")]
-    pub(super) current: Option<String>,
+    save: Option<String>,
+    /// When the break they are on started, or was given back.
     #[sqlx(rename = "break_started_at")]
     started_at: Option<OffsetDateTime>,
 }
@@ -35,12 +36,23 @@ impl Breaks {
         self.started_at.is_some()
     }
 
-    /// What the attempt's record stores of the breaks: how long those that
-    /// ended took, and the identifier and the start of the one running.
+    /// The identifier of the request that started the break the candidate is
+    /// on.
+    pub(super) fn current(&self) -> Option<&str> {
+        self.save.as_deref().filter(|_| self.is_running())
+    }
+
+    /// Whether a client's suspension took over a break of the candidate.
+    pub(super) const fn is_held(&self) -> bool {
+        self.save.is_some() && !self.is_running()
+    }
+
+    /// What the attempt's record stores of the breaks: how long they took so
+    /// far, and the identifier and the start of the one running or taken over.
     pub(super) fn stored(&self) -> (i64, Option<&str>, Option<OffsetDateTime>) {
         (
             self.taken_milliseconds,
-            self.current.as_deref(),
+            self.save.as_deref(),
             self.started_at,
         )
     }
@@ -52,21 +64,38 @@ impl Breaks {
 
     /// Starts the break the request `save` asks for, at `now`.
     pub(super) fn start(&mut self, save: String, now: OffsetDateTime) {
-        self.current = Some(save);
+        self.save = Some(save);
         self.started_at = Some(now);
     }
 
-    /// Ends the break the candidate is on, if they are on one, at `now`, and
-    /// tells whether they were.
-    pub(super) fn end(&mut self, now: OffsetDateTime) -> bool {
+    /// Takes over the break the candidate is on, if they are on one, at `now`,
+    /// and tells whether they were: the time from then on counts as no break,
+    /// until [`Self::give_back`].
+    pub(super) fn hold(&mut self, now: OffsetDateTime) -> bool {
         let running = self.is_running();
         let taken = self.running_for(now).whole_milliseconds();
         self.taken_milliseconds = self
             .taken_milliseconds
             .saturating_add(i64::try_from(taken).unwrap_or(i64::MAX));
-        self.current = None;
         self.started_at = None;
         running
+    }
+
+    /// Has the break taken over, if one was, go on from `now`, and tells
+    /// whether one was.
+    pub(super) fn give_back(&mut self, now: OffsetDateTime) -> bool {
+        let held = self.is_held();
+        if held {
+            self.started_at = Some(now);
+        }
+        held
+    }
+
+    /// Ends the break the candidate is on, or that was taken over, if any, at
+    /// `now`.
+    pub(super) fn end(&mut self, now: OffsetDateTime) {
+        self.hold(now);
+        self.save = None;
     }
 
     /// The time left for breaks when the one running, if any, started, where
@@ -97,7 +126,7 @@ impl Breaks {
     pub(super) fn told(&self, now: OffsetDateTime) -> Option<CandidateBreaks> {
         self.granted.then(|| CandidateBreaks {
             seconds_left: self.seconds_left(now),
-            current: self.current.clone(),
+            current: self.current().map(str::to_owned),
         })
     }
 
