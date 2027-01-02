@@ -41,8 +41,17 @@ pub(crate) async fn essay_of_two_markers(
             (path, item.into_bytes())
         })
         .collect();
+    essay_of_package(&files, tolerance, resolution).await
+}
+
+/// As [`essay_of_two_markers`], of the essay package of `files`.
+pub(crate) async fn essay_of_package(
+    files: &[(String, Vec<u8>)],
+    tolerance: f64,
+    resolution: &str,
+) -> (Published, [String; 2]) {
     let marking = json!({ "markers": 2, "tolerance": tolerance, "resolution": resolution });
-    let published = essays_written(1, &files, &marking).await;
+    let published = essays_written(1, files, &marking).await;
     let first = published
         .staff_session("ani@example.org", &[Role::Marker])
         .await;

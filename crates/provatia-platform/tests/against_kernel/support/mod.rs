@@ -193,6 +193,7 @@ pub(crate) async fn pass(instance: &Instance, time: time::Duration) {
     for statement in [
         "UPDATE examinations
          SET opens_at = opens_at - $1, closes_at = closes_at - $1, ends_at = ends_at - $1,
+             suspended_at = suspended_at - $1,
              rooms = (
                  SELECT COALESCE(jsonb_agg(jsonb_strip_nulls(room || jsonb_build_object(
                      'opens_at', (room->>'opens_at')::timestamptz - $1,
@@ -215,11 +216,13 @@ pub(crate) async fn pass(instance: &Instance, time: time::Duration) {
 /// Work due already is left alone, since a test that waits for it calls
 /// this at each turn: were its time moved to that of each call, a look that
 /// had taken its own time just before would find nothing due, and the next
-/// comes 15 seconds later.
+/// comes 15 seconds later. A run at work, which would give the work its next
+/// time after this, is changed too, or waited for where it ends.
 pub(crate) async fn work_due(instance: &Instance, kind: &str) {
     sqlx::query(
         "WITH queued AS (
-             UPDATE queued_work SET due_at = now() WHERE kind = $1 AND due_at > now())
+             UPDATE queued_work SET due_at = now()
+             WHERE kind = $1 AND (due_at > now() OR claimed_until > now()))
          INSERT INTO queued_work (organization_id, kind, due_at)
          SELECT organization_id, $1, now() FROM organizations
          ON CONFLICT (organization_id, kind) DO NOTHING",
@@ -228,6 +231,21 @@ pub(crate) async fn work_due(instance: &Instance, kind: &str) {
     .execute(&instance.database.pool)
     .await
     .expect("the work is due");
+}
+
+/// Has the queue find what was asked of the kernel with its outcome unknown as
+/// if it had been asked `minutes` earlier, for which no test may wait.
+pub(crate) async fn asked_earlier(instance: &Instance, minutes: i32) {
+    sqlx::query(
+        "UPDATE unconfirmed_records
+         SET recorded_at = recorded_at - make_interval(mins => $1),
+             due_at = due_at - make_interval(mins => $1)",
+    )
+    .bind(minutes)
+    .execute(&instance.database.pool)
+    .await
+    .expect("the records are moved back");
+    work_due(instance, "unconfirmed_records").await;
 }
 
 /// Has the queue do the work `kind` of every organisation, and returns once
@@ -683,14 +701,15 @@ pub(crate) async fn end(token: &str, attempt: &str) {
     .await;
 }
 
-/// The answer to an import, with `session`, of the package of `files`.
+/// The answer to an import, with `session`, of the package of `files`, whose
+/// documents are new versions of the content with their QTI identifiers.
 pub(crate) async fn import_package(
     instance: &Instance,
     session: &str,
     files: &[(String, Vec<u8>)],
 ) -> Answer {
     instance
-        .with_session(Method::POST, "/v1/packages", session)
+        .with_session(Method::POST, "/v1/packages?new_versions=true", session)
         .header(CONTENT_TYPE, "application/zip")
         .body(provatia_service_testing::content::archive(files))
         .send_checked()
