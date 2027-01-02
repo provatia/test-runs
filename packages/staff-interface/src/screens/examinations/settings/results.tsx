@@ -216,7 +216,12 @@ export function ReportsField({
   refusal,
   onChange,
   fixedBy,
-}: FieldsProps & { readonly fixedBy: string | undefined }): ReactNode {
+  areIssued,
+}: FieldsProps & {
+  readonly fixedBy: string | undefined;
+  /** Whether its released results are issued as reports until now. */
+  readonly areIssued: boolean;
+}): ReactNode {
   const words = examinationsStrings.useStrings().examinations;
   if (settings.reads === "nothing") {
     return null;
@@ -229,13 +234,18 @@ export function ReportsField({
     );
   }
   return (
-    <Checkbox
-      label={words.reportsIssued}
-      description={words.reportsDescription}
-      isSelected={settings.scoreReports}
-      onChange={(scoreReports) => onChange({ ...settings, scoreReports })}
-      {...errorAt(refusal, rules, "/score_reports")}
-    />
+    <>
+      <Checkbox
+        label={words.reportsIssued}
+        description={words.reportsDescription}
+        isSelected={settings.scoreReports}
+        onChange={(scoreReports) => onChange({ ...settings, scoreReports })}
+        {...errorAt(refusal, rules, "/score_reports")}
+      />
+      <p role="status">
+        {areIssued && !settings.scoreReports ? words.reportsStay : null}
+      </p>
+    </>
   );
 }
 

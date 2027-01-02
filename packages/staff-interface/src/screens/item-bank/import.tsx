@@ -3,9 +3,11 @@
  * import put back to an earlier version, then what will not work in tests, and
  * last what was here already, or each diagnostic of a package the
  * kernel refuses, with its file, its line, and its column, to be corrected
- * where the package was written.
+ * where the package was written. One that gives other content the names of
+ * what is here is sent again once it is said what it is to that.
  */
 import type {
+  IdentifiersInUse,
   ImportedContent,
   ImportedPackage,
 } from "@provatia/platform-client";
@@ -29,6 +31,8 @@ import { itemBankStrings } from "../../locales/part-strings.ts";
 import { Page } from "../../navigation/page.tsx";
 import { ActionLink, Link } from "../../navigation/routing.tsx";
 import { faultsOf } from "./description.tsx";
+import { passedOn } from "./passed-on.ts";
+import { asIdentifier, type Relation, SameNames } from "./same-names.tsx";
 
 /**
  * Content of an import, under `heading`, each object a link to its version,
@@ -99,6 +103,25 @@ function Stored({
   );
 }
 
+/** That names of a package are in use here by other content. */
+interface Asked {
+  readonly inUse: IdentifiersInUse;
+  /** The name that the package was sent with, or `""`. */
+  readonly takenName: string;
+}
+
+/**
+ * The address of an import of a package under `name`, if it has one, whose
+ * content is new versions of what is here where it `isNewer`.
+ */
+function pathOf(isNewer: boolean, name: string): string {
+  const query = new URLSearchParams({
+    ...(isNewer ? { new_versions: "true" } : {}),
+    ...(name === "" ? {} : { identifier_prefix: `${name}-` }),
+  }).toString();
+  return query === "" ? "/v1/packages" : `/v1/packages?${query}`;
+}
+
 /** The screen that imports a package. */
 export function ImportPackage(): ReactNode {
   const strings = useStrings();
@@ -106,12 +129,22 @@ export function ImportPackage(): ReactNode {
   const importing = useOperation();
   const [file, setFile] = useState<File>();
   const [imported, setImported] = useState<ImportedPackage>();
+  const [asked, setAsked] = useState<Asked>();
+  /** The name of the package in the last request, or `""`. */
+  const [sentName, setSentName] = useState("");
+  const [relation, setRelation] = useState<Relation>({
+    isSame: undefined,
+    name: "",
+  });
   // A package that cannot be read has no file to name.
   const problem = importing.refusal?.problem;
   const isUnread =
     problem?.code === "invalid_content" && (problem.errors ?? []).length === 0;
   const rules = {
     ...words.importRules,
+    identifier_prefix: words.sameNames.nameRule,
+    "/name": words.sameNames.nameMissing,
+    ...(sentName === "" ? {} : { invalid_content: words.sameNames.noName }),
     ...(isUnread ? { invalid_content: words.unreadPackage } : {}),
   };
   const content = imported?.content ?? [];
@@ -124,20 +157,45 @@ export function ImportPackage(): ReactNode {
   const sound = others.filter((each) => !isFaulty(each));
   const stored = content.filter(({ unchanged }) => !unchanged).length;
 
+  const choose = (chosen: File) => {
+    setFile(chosen);
+    setAsked(undefined);
+    setSentName("");
+    const name = asIdentifier(chosen.name.replace(/\.zip$/iu, ""));
+    setRelation({ isSame: undefined, name });
+  };
   const importFile = async () => {
     setImported(undefined);
     if (file === undefined) {
       importing.refuse("/file");
       return;
     }
-    const stored = await importing.send<ImportedPackage>(
+    const takenName = asked?.takenName ?? "";
+    const isSame = asked === undefined ? false : relation.isSame;
+    if (isSame === undefined) {
+      setAsked(asked && { ...asked });
+      return;
+    }
+    const isOther = asked !== undefined && !isSame;
+    const name = isOther ? asIdentifier(relation.name) : takenName;
+    if (isOther && (name === "" || name === takenName)) {
+      importing.refuse(name === "" ? "/name" : "identifier_prefix");
+      return;
+    }
+    setSentName(name);
+    const answer = await importing.answerTo<ImportedPackage>(
       "POST",
-      "/v1/packages",
-      { file: { content: file, mediaType: "application/zip" } },
+      pathOf(isSame, name),
+      passedOn({ content: file, mediaType: "application/zip" }),
     );
-    if (stored !== undefined) {
-      setImported(stored.value);
+    if (answer?.ok === true) {
+      setImported(answer.value);
       setFile(onceSent<File | undefined>(file, undefined));
+      setAsked(undefined);
+    } else if (answer?.problem?.identifiers_in_use !== undefined) {
+      importing.refuse();
+      setAsked({ inUse: answer.problem.identifiers_in_use, takenName: name });
+      setRelation({ isSame: undefined, name: relation.name });
     }
   };
 
@@ -148,6 +206,7 @@ export function ImportPackage(): ReactNode {
     >
       <Form
         operation={importing}
+        missing={importing.refusal === undefined ? asked : undefined}
         rules={rules}
         underWay={words.importing}
         onSubmit={importFile}
@@ -159,8 +218,20 @@ export function ImportPackage(): ReactNode {
           acceptedFileTypes={[".zip", "application/zip"]}
           {...(file === undefined ? {} : { fileName: file.name })}
           {...errorAt(importing.refusal, rules, "/file")}
-          onSelect={setFile}
+          onSelect={choose}
         />
+        {asked === undefined ? null : (
+          <SameNames
+            {...asked}
+            relation={relation}
+            errorMessage={
+              errorAt(importing.refusal, rules, "/name").errorMessage ??
+              errorAt(importing.refusal, rules, "identifier_prefix")
+                .errorMessage
+            }
+            onChange={setRelation}
+          />
+        )}
         <Button variant="primary" type="submit">
           {strings.files.import}
         </Button>

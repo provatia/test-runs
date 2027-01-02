@@ -46,7 +46,7 @@ import { References } from "./references.tsx";
 import { Structure } from "./structure.tsx";
 import { TestParts } from "./test-parts.tsx";
 import { TopicForm } from "./topic.tsx";
-import { WhereUsed } from "./used.tsx";
+import { KeptEarlier, WhereUsed } from "./used.tsx";
 
 /** A question, which the player's item renderer shows. */
 const QuestionShown = part(
@@ -214,7 +214,7 @@ function VersionScreen({
   scopes,
 }: {
   readonly content: Content;
-  /** What a change of its topic is made on. */
+  /** What a change of its topic, and its deletion, are made on. */
   readonly changing: Changing<Content>;
   readonly version: number;
   readonly scopes: readonly Scope[];
@@ -261,7 +261,7 @@ function VersionScreen({
   // The kernel holds a version of which the platform kept no record.
   const isCutOff = set.refusal?.problem?.code === "not_found";
   const changed = Number(useQuery().get("changed"));
-  const deletion = useDeletion(content);
+  const deletion = useDeletion(content, changing.read);
   const parent = { to: "/item-bank", title: strings.areas.itemBank };
   if (
     description.value === undefined ||
@@ -387,7 +387,10 @@ function VersionScreen({
         </>
       }
     >
-      <RefusalNotice refusal={deletion.refusal} />
+      <RefusalNotice
+        refusal={deletion.refusal}
+        rules={{ precondition_failed: words.changedBeforeDeletion }}
+      />
       {deletion.preview === undefined ? null : (
         <Notice tone={deletion.preview === "ending" ? "info" : "error"}>
           {deletion.preview === "ending"
@@ -396,9 +399,9 @@ function VersionScreen({
         </Notice>
       )}
       <NotRun extensions={description.value.vendor_extensions} />
-      <UnreachedEntries outcomes={description.value.outcomes} />
+      <UnreachedEntries description={description.value} />
       {held.refusal?.problem?.code === "questions_not_exchangeable" ? (
-        <Notice>{exchangeWords.refusals.questions_not_exchangeable}</Notice>
+        <Notice>{strings.problems.questions_not_exchangeable}</Notice>
       ) : (
         <RefusalNotice refusal={held.refusal} />
       )}
@@ -447,6 +450,9 @@ function VersionScreen({
       ) : (
         <RefusalNotice refusal={stored.refusal} />
       )}
+      {content.kind === "test" && isLatest ? (
+        <KeptEarlier test={content} scopes={scopes} />
+      ) : null}
       {assembly.refusal?.problem?.code === "test_not_assembled" ? (
         <NeedsOfTest id={content.id} version={version} />
       ) : null}
