@@ -4,6 +4,7 @@ import { MODALITIES, typeInto } from "@provatia/player-testing/modalities";
 import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 
+import NUMBERS from "../../../../../crates/provatia-authoring/tests/numbers.json" with { type: "json" };
 import { itemMarkup } from "../../../samples/items.ts";
 import { ResponseChangedEvent } from "../../../src/index.ts";
 import { ENGLISH } from "../../../src/locales/index.ts";
@@ -561,6 +562,88 @@ test.each([
     }
   },
 );
+
+const NUMBER_FIELD = ' data-takes="number"';
+
+/**
+ * player/rendering#Answer with a unit in a field for a number
+ * player/rendering#Number that the question would not read
+ */
+test("a field for the text of a number takes no other text, and says how a number is written", async () => {
+  const { item, field, reported } = await placeField(
+    numberIn("id", "string", `${NUMBER_FIELD} string-identifier="TYPED"`),
+  );
+  expect(said(item)).toEqual([ANSWER.number]);
+  const refused = NUMBERS.filter(({ number }) => number === null);
+  for (const { typed } of refused) {
+    await userEvent.fill(field, typed);
+    await item.readResponses();
+    expect(reported.get("RESPONSE"), typed).toEqual({ base: null });
+    expect(reported.get("TYPED"), typed).toEqual({ base: null });
+    await expect.poll(() => said(item)).toEqual([ANSWER.notNumber]);
+    expect(item.hasUnsaved).toBe(true);
+  }
+  const taken = NUMBERS.filter(({ number }) => number !== null);
+  for (const typed of [
+    ...taken.map((stated) => stated.typed),
+    "\u2212\u00a02,5",
+    "1  384,7",
+  ]) {
+    await userEvent.fill(field, typed);
+    await item.readResponses();
+    expect(reported.get("RESPONSE"), typed).toEqual({
+      base: { string: typed.replaceAll(/\s+/g, " ") },
+    });
+    await expect.poll(() => said(item)).toEqual([ANSWER.number]);
+    expect(item.hasUnsaved).toBe(false);
+  }
+});
+
+/** player/rendering#Mark that may part thousands */
+test.each([
+  ["id", INDONESIAN, "1,500", "1500", "1.5"],
+  ["en", ENGLISH, "1.500", "1500", "1.5"],
+  ["id", ENGLISH, "1.500", "1500", "1.5"],
+  ["en", ENGLISH, "1,500", "1500", "1.5"],
+  ["en", INDONESIAN, "3.142", "3142", "3.1420"],
+  ["ja", ENGLISH, "\uff11\uff0c\uff15\uff10\uff10", "1500", "1.5"],
+] as const)(
+  "in %s, a field for the text of a number asks which of two is meant",
+  async (language, locale, typed, whole, decimal) => {
+    const { item, reported } = await placeField(
+      numberIn(language, "string", NUMBER_FIELD),
+    );
+    item.locale = locale;
+    await item.updateComplete;
+    await userEvent.fill(fieldOf(item), typed);
+    await item.readResponses();
+    expect(reported.get("RESPONSE")).toEqual({ base: null });
+    await expect
+      .poll(() => said(item))
+      .toEqual([locale.strings.answer.twoNumbers(whole, decimal)]);
+    for (const written of [whole, decimal]) {
+      await userEvent.fill(fieldOf(item), written);
+      await item.readResponses();
+      expect(reported.get("RESPONSE")).toEqual({ base: { string: written } });
+    }
+  },
+);
+
+test("a field that is not said to take a number keeps any text", async () => {
+  for (const more of ["", ' data-takes="date"']) {
+    const { item, field, reported } = await placeField(
+      numberIn("id", "string", more),
+    );
+    expect(said(item)).toEqual([""]);
+    for (const typed of ["1.500", "2,5 cm"]) {
+      await userEvent.fill(field, typed);
+      await item.readResponses();
+      expect(reported.get("RESPONSE")).toEqual({ base: { string: typed } });
+    }
+    expect(said(item)).toEqual([""]);
+    item.remove();
+  }
+});
 
 test("a number with three decimals is taken where a point marks no thousands", async () => {
   const { item, field, reported } = await placeField(numberIn("en", "float"));

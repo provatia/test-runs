@@ -8,7 +8,7 @@ import { userEvent } from "vitest/browser";
 import { itemMarkup } from "../../../samples/items.ts";
 import { type ActiveSupports, type ProvatiaItem } from "../../../src/index.ts";
 import "../../../src/shell/later-components.ts";
-import { ENGLISH } from "../../../src/locales/index.ts";
+import { ENGLISH, ENGLISH_LATER } from "../../../src/locales/index.ts";
 import { withoutFile } from "../../blocked-files.ts";
 import { bodyRoot, placeInPage, placeItem } from "../../placed-item.ts";
 import { recordSpeech, type Spoken } from "../../recorded-speech.ts";
@@ -691,11 +691,50 @@ test("modal feedback in its dialog and test feedback each offer a control that r
     feedback.supports = READS_ALOUD;
     await feedback.updateComplete;
     const control = readAloudControl(feedback);
-    expect(control?.textContent.trim()).toBe(
-      ENGLISH.strings.readAloud.startFeedback,
-    );
+    expect(control?.textContent.trim()).toBe(ENGLISH_LATER.feedback.readAloud);
     await userEvent.click(control ?? feedback);
     await expect.poll(() => spoken.at(-1)?.text).toBe(text);
+  }
+});
+
+/** player/accessibility#Reading at a pause */
+test("a reading ends as the attempt is suspended, and starts again at the candidate's press alone", async () => {
+  recordSpeech();
+  const speaking = vi.spyOn(speechSynthesis, "speak").mockReturnValue();
+  const silenced = vi.spyOn(speechSynthesis, "cancel");
+  const item = placeItem(itemMarkup("<p>Mars</p>"));
+  const ended = document.createElement("provatia-test-feedback");
+  ended.base = "https://kernel.example";
+  ended.feedback = [FINISHED];
+  placeInPage(ended);
+  const { start, stop } = ENGLISH.strings.readAloud;
+  for (const [shown, offered] of [
+    [item, start],
+    [ended, ENGLISH_LATER.feedback.readAloud],
+  ] as const) {
+    shown.supports = READS_ALOUD;
+    await shown.updateComplete;
+    const says = () => readAloudControl(shown)?.textContent.trim();
+    const read = async () => {
+      speaking.mockClear();
+      readAloudControl(shown)?.click();
+      await expect.poll(() => speaking.mock.calls.length).toBe(1);
+      expect(says()).toBe(stop);
+    };
+    await read();
+    silenced.mockClear();
+    shown.suspended = true;
+    await expect.poll(says).toBe(offered);
+    expect(silenced).toHaveBeenCalled();
+    // Who asks for it hears the question on the screen in the pause too.
+    await read();
+    speaking.mockClear();
+    shown.suspended = false;
+    await shown.updateComplete;
+    expect(says()).toBe(stop);
+    readAloudControl(shown)?.click();
+    await expect.poll(says).toBe(offered);
+    expect(speaking).not.toHaveBeenCalled();
   }
 });
 
@@ -703,7 +742,7 @@ test("one reading ends as another starts, as its dialog closes, and as what it r
   // The voices of a device, which speak on until they are cancelled.
   recordSpeech();
   const speaking = vi.spyOn(speechSynthesis, "speak").mockReturnValue();
-  const { start, startFeedback, stop } = ENGLISH.strings.readAloud;
+  const { start, stop } = ENGLISH.strings.readAloud;
   const item = placeItem(itemMarkup("<p>Mars</p>"));
   const ended = document.createElement("provatia-test-feedback");
   ended.base = "https://kernel.example";
@@ -728,7 +767,7 @@ test("one reading ends as another starts, as its dialog closes, and as what it r
   await read(ended);
   expect(says(item)).toBe(start);
   ended.feedback = [FINISHED.replace("finished", "passed")];
-  await expect.poll(() => says(ended)).toBe(startFeedback);
+  await expect.poll(() => says(ended)).toBe(ENGLISH_LATER.feedback.readAloud);
 
   const dialog = document.createElement("provatia-modal-feedback");
   dialog.base = "https://kernel.example";
@@ -738,12 +777,12 @@ test("one reading ends as another starts, as its dialog closes, and as what it r
   await dialog.updateComplete;
   await read(dialog);
   dialog.shadowRoot?.querySelector("dialog")?.close();
-  await expect.poll(() => says(dialog)).toBe(startFeedback);
+  await expect.poll(() => says(dialog)).toBe(ENGLISH_LATER.feedback.readAloud);
   dialog.markup = PRAISED.replace("Well done", "Look closer");
   await dialog.updateComplete;
   await read(dialog);
   dialog.markup = PRAISED;
-  await expect.poll(() => says(dialog)).toBe(startFeedback);
+  await expect.poll(() => says(dialog)).toBe(ENGLISH_LATER.feedback.readAloud);
 });
 
 /** player/accessibility#No voice for the language */
