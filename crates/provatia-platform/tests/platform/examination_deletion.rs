@@ -14,9 +14,10 @@ use sqlx::PgPool;
 use time::OffsetDateTime;
 
 use crate::growth::logged;
-use crate::instance::{Instance, SendChecked, wait_for_locks};
+use crate::instance::{Instance, PlatformDatabase, SendChecked, wait_for_locks};
 use crate::kernel::refusal;
-use crate::support::published_entries;
+use crate::organization_removal::FILLED;
+use crate::support::{KERNEL, publish, published_entries};
 
 /// A closed examination of two entries, on an instance whose kernel holds its
 /// delivery no more, and the session of an administrator.
@@ -184,6 +185,41 @@ async fn an_examination_is_deleted_for_every_reader_though_its_rows_are_left_to_
     assert_eq!(left, Vec::<String>::new());
     assert_eq!(closed.due().await.1, None);
     assert_eq!(closed.recorded().await, (1, 1));
+}
+
+/// [`FILLED`] deletes each examination for every reader, with a row in every
+/// table that names one: at a request the first, and as its retention passed
+/// the second. A publication outlives its examination, until the queue settles
+/// it.
+///
+/// platform/examinations#Closed examination
+#[tokio::test]
+async fn a_deleted_examination_leaves_a_row_in_no_table_but_that_of_publications() {
+    let database = PlatformDatabase::create().await;
+    let (asked, examination, _) = publish(&database, 1).await;
+    let (expired, passed, _) = publish(&database, 1).await;
+    sqlx::raw_sql(FILLED)
+        .execute(&database.pool)
+        .await
+        .expect("a row of each organisation in every table");
+    sqlx::query("UPDATE examination_deletions SET expired = true WHERE examination_id = $1")
+        .bind(passed)
+        .execute(&database.pool)
+        .await
+        .expect("a retention that passed");
+
+    for (organization, examination) in [(asked, examination), (expired, passed)] {
+        let held = tables_with(&database.pool, examination).await;
+        assert!(
+            held.iter().any(|table| table == "cohort_scales"),
+            "{held:?}"
+        );
+        deletion::delete_due(&database.tenant(organization, KERNEL).await)
+            .await
+            .expect("the examination is removed");
+        let left = tables_with(&database.pool, examination).await;
+        assert_eq!(left, ["publications"]);
+    }
 }
 
 /// Both found it before either deleted it.
