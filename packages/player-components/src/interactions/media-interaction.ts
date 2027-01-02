@@ -3,10 +3,10 @@ import { SELECT } from "@provatia/tokens/parts/select";
 import { ignoreSecondPress } from "@provatia/tokens/presses";
 import { css, html, nothing } from "lit";
 
+import { ItemMedia } from "../content/item-media.js";
 import {
   isRefusal,
   keepPlace,
-  microphoneAnswered,
   onUnloaded,
   playMedia,
 } from "../content/play-media.js";
@@ -62,7 +62,8 @@ function isLanguageTag(text: string): boolean {
  * that pauses it, and the browser allows it; without that control it waits for
  * the candidate to play it, as WCAG 2.2 success criteria 1.4.2 and 2.2.2 ask of
  * audio and of moving content that start automatically, from a control that
- * starts it, whose play is the one `autostart` asked for. Where the browser
+ * starts it, whose play is the one `autostart` asked for. When it waits all the
+ * same, and when it stands still, {@link ItemMedia} says. Where the browser
  * refuses to start it, the control that plays it does, and the candidate is
  * told so. It plays again on its own after each play where `loop` is true,
  * while plays remain. The `autoplay` and `loop` of the media element itself are
@@ -105,6 +106,8 @@ class ProvatiaMediaInteraction extends InteractionElement {
     `,
   ];
 
+  /** The media of the question. */
+  #around: ItemMedia | undefined;
   /** The media element that plays, once rendered. */
   #media: HTMLMediaElement | undefined;
   /** Lets the media be played from its start, where its plays are limited. */
@@ -131,44 +134,17 @@ class ProvatiaMediaInteraction extends InteractionElement {
   /** Whether the candidate turned the video's descriptions on. */
   #isDescribing = false;
 
-  /**
-   * Where the media stands, in seconds, until the plays have ended that it
-   * makes by itself: the one `autostart` asks for, and those `loop` adds up
-   * to `max-plays`, where it sets a limit; then `undefined`.
-   */
-  get awaitedAt(): number | undefined {
-    if (!booleanAttribute(this.interaction, "autostart")) {
-      return undefined;
-    }
-    if (!this.hasUpdated) {
-      return 0;
-    }
-    const ofItself = booleanAttribute(this.interaction, "loop")
-      ? Math.max(this.#maxPlays, 1)
-      : 1;
-    const isAwaited =
-      this.#plays < ofItself ||
-      (this.#plays === ofItself && this.#isPlayStarted);
-    return isAwaited ? this.#media?.currentTime : undefined;
-  }
-
   override connectedCallback(): void {
     super.connectedCallback();
-    if (
-      (this.#isPlayStarted || this.#begun !== undefined) &&
-      !this.#vocabulary.controls.has("play")
-    ) {
-      // The play that a break stopped goes on by itself, once the update of
-      // the item now under way has renewed the asset URLs.
-      this.#timer = setTimeout(() => {
-        void this.#play();
-      });
-    }
+    this.#around = ItemMedia.around(this);
+    this.#follow();
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.#cancelTimer();
+    if (this.#around?.isMoving !== true) {
+      this.#cancelTimer();
+    }
   }
 
   protected override renderContent(): void {
@@ -183,6 +159,8 @@ class ProvatiaMediaInteraction extends InteractionElement {
     );
     this.#media = media.querySelector("audio, video") ?? undefined;
     this.#prepare(this.#media);
+    // The control of the interaction starts it.
+    media.querySelector("provatia-media-start")?.remove();
     const volume = media.querySelector("provatia-volume-control");
     volume?.setAttribute("slot", "volume");
     this.replaceChildren(
@@ -190,6 +168,49 @@ class ProvatiaMediaInteraction extends InteractionElement {
       media,
       ...(volume === null ? [] : [volume]),
     );
+    this.#follow();
+  }
+
+  /** Tells the question that the media is in the page, and how it plays. */
+  #follow(): void {
+    if (this.#media === undefined) {
+      return;
+    }
+    this.#around?.follow(this.#media, {
+      goOn: () => {
+        const isUnderWay = this.#isPlayStarted || this.#begun !== undefined;
+        const mayBePaused = this.#vocabulary.controls.has("play");
+        if (
+          isUnderWay
+            ? !mayBePaused
+            : mayBePaused &&
+              this.#plays === 0 &&
+              booleanAttribute(this.interaction, "autostart")
+        ) {
+          void this.#play();
+        }
+      },
+      awaitedAt: () => this.#awaitedAt,
+      noteStill: () => this.requestUpdate(),
+    });
+  }
+
+  /**
+   * Where the media stands, in seconds, until the plays have ended that it
+   * makes by itself: the one `autostart` asks for, and those `loop` adds up
+   * to `max-plays`, where it sets a limit; then `undefined`.
+   */
+  get #awaitedAt(): number | undefined {
+    if (!booleanAttribute(this.interaction, "autostart")) {
+      return undefined;
+    }
+    const ofItself = booleanAttribute(this.interaction, "loop")
+      ? Math.max(this.#maxPlays, 1)
+      : 1;
+    const isAwaited =
+      this.#plays < ofItself ||
+      (this.#plays === ofItself && this.#isPlayStarted);
+    return isAwaited ? this.#media?.currentTime : undefined;
   }
 
   /** The player the interaction's shared vocabulary asks for. */
@@ -225,7 +246,7 @@ class ProvatiaMediaInteraction extends InteractionElement {
     media.addEventListener("playing", () => {
       this.#failure = undefined;
       if (!this.#mayResume) {
-        // The attempt was suspended while the media loaded.
+        // The item closed while the media loaded.
         media.pause();
       } else if (!this.#isPlayStarted && this.#begun === undefined) {
         this.#begun = {};
@@ -251,7 +272,13 @@ class ProvatiaMediaInteraction extends InteractionElement {
         this.#tellFailure(media);
       }
     });
-    media.addEventListener("pause", () => this.requestUpdate());
+    media.addEventListener("pause", () => {
+      // Its end pauses it too, before a loop plays it again, and a control
+      // that changed in between would be told of over the next play.
+      if (!media.ended) {
+        this.requestUpdate();
+      }
+    });
     // Media loaded anew stops without a `pause` event.
     media.addEventListener("emptied", () => {
       this.#begun = undefined;
@@ -272,13 +299,6 @@ class ProvatiaMediaInteraction extends InteractionElement {
       }
       this.requestUpdate();
     });
-    if (
-      booleanAttribute(this.interaction, "autostart") &&
-      this.#vocabulary.controls.has("play")
-    ) {
-      const start = () => this.#play();
-      void (microphoneAnswered(this)?.then(start) ?? start());
-    }
   }
 
   /** The plays counted. */
@@ -307,7 +327,9 @@ class ProvatiaMediaInteraction extends InteractionElement {
 
   /** Whether the control may play the media: a play goes on, or may start. */
   get #mayResume(): boolean {
-    return this.#isPlayStarted || this.#mayPlay;
+    return (
+      this.#around?.isStill !== true && (this.#isPlayStarted || this.#mayPlay)
+    );
   }
 
   /**
@@ -504,7 +526,13 @@ class ProvatiaMediaInteraction extends InteractionElement {
       : !this.#isDelaying &&
         (pauses
           ? this.#mayResume
-          : this.#isPlayStarted || (this.#plays === 0 && this.#mayPlay));
+          : this.#mayResume && (this.#isPlayStarted || this.#plays === 0));
+    // A screen reader says over the media that the control under the focus has
+    // become unavailable.
+    const isToldLater =
+      !pauses &&
+      (isPlaying || this.#isDelaying) &&
+      this.renderRoot.querySelector("[data-play]:focus") !== null;
     const captions = controls.has("captions")
       ? this.#tracksOf(CAPTION_KINDS)
       : [];
@@ -521,9 +549,12 @@ class ProvatiaMediaInteraction extends InteractionElement {
             ? html`<button
                 class="provatia-button"
                 data-play
-                aria-disabled=${mayPress ? nothing : "true"}
+                aria-disabled=${mayPress || isToldLater ? nothing : "true"}
                 aria-describedby=${this.hasPrompt ? "prompt" : nothing}
-                @click=${() => {
+                @blur=${() => this.requestUpdate()}
+                @click=${({ currentTarget }: Event) => {
+                  // Safari gives a button that is pressed no focus.
+                  (currentTarget as HTMLElement).focus();
                   if (!mayPress) {
                     return;
                   }

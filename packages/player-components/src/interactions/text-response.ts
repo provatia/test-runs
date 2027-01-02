@@ -10,6 +10,9 @@ const DOUBLE = /^([+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?|-?INF|NaN)$/;
 /** A decimal whose point stands where one that marks thousands would. */
 const ONE_POINT_OF_THOUSANDS = /^[+-]?[1-9]\d{0,2}\.\d{3}$/;
 
+/** The sign of a number, which a phone may type as a dash, and a space after it. */
+const MINUS = /^[-\u2010-\u2015\u2212\uff0d]\s*/;
+
 /** The digits of the number bases from 2 to 36, in order of value. */
 const DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz";
 
@@ -19,6 +22,14 @@ const XHTML_ESCAPES: Readonly<Record<string, string>> = {
   "<": "&lt;",
   ">": "&gt;",
 };
+
+/**
+ * What a candidate typed for a number, `text`, without white space around it,
+ * and with a hyphen alone for its minus sign.
+ */
+export function writtenNumber(text: string): string {
+  return text.trim().replace(MINUS, "-");
+}
 
 /**
  * The integer that `text` writes in the number base `base`, from 2 to 36,
@@ -48,7 +59,7 @@ function valueOf(
   declaration: ResponseDeclaration,
   base: number,
 ): string | number | undefined {
-  const written = text.trim();
+  const written = writtenNumber(text);
   switch (declaration.baseType) {
     case "integer":
       return integerOf(written, base);
@@ -75,19 +86,20 @@ function marksThousandsByPoint(language: string): boolean {
 }
 
 /**
- * The two numbers that `typed` may stand for where one of `languages` marks
- * thousands with a point, the whole one and the decimal, each written so that
- * it stands for no other: 1500 and 1.5 for "1.500", 3142 and 3.1420 for
- * "3.142". `undefined` for a text that stands for one number, or for none.
+ * The two numbers that `typed` may stand for, where one of `languages` marks
+ * thousands with a point, or in any language without them: the whole one and
+ * the decimal, each written so that it stands for no other, 1500 and 1.5 for
+ * "1.500", 3142 and 3.1420 for "3.142". `undefined` for a text that stands for
+ * one number, or for none.
  */
 export function twoNumbers(
   typed: string,
-  languages: readonly string[],
+  languages?: readonly string[],
 ): readonly [whole: string, decimal: string] | undefined {
-  const text = typed.trim();
+  const text = writtenNumber(typed);
   if (
     !ONE_POINT_OF_THOUSANDS.test(text) ||
-    !languages.some(marksThousandsByPoint)
+    languages?.some(marksThousandsByPoint) === false
   ) {
     return undefined;
   }

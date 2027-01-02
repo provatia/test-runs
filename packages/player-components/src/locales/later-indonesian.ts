@@ -49,10 +49,13 @@ export const INDONESIAN_LATER: LaterStrings = {
     checked: "Jawaban Anda sudah dicek.",
     checkedBefore:
       "Yang sudah dicek adalah jawaban Anda sebelum diubah, bukan yang baru.",
+    notChecked: "Jawaban Anda belum dicek karena tes dijeda lebih dulu.",
+    notDone: "Yang Anda minta belum muncul karena tes dijeda lebih dulu.",
   },
   feedback: {
     label: "Umpan balik",
     close: "Lanjutkan",
+    readAloud: "Bacakan umpan balik",
   },
   review: {
     notOpened: "Tidak dibuka",
