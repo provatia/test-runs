@@ -167,3 +167,36 @@ test("every request reaching the kernel during an attempt is to a documented can
     ]),
   );
 });
+
+/** player/attempt-controller#Answer changed on a page of another origin */
+test("a changed answer reaches the kernel without another preflight", async () => {
+  const { attempt, candidateSessionToken } = await startAttemptOf(OPERATIONS);
+  const controller = await AttemptController.open(
+    { baseUrl: inject("recordingProxy"), candidateSessionToken },
+    { store: storeForEnvironment("kernel-preflights") },
+  );
+  try {
+    await controller.navigate({ move: "next" });
+    for (const choice of ["ChoiceA", "ChoiceB"]) {
+      controller.respond("I2" as ItemKey, "RESPONSE" as ResponseId, {
+        base: { identifier: choice },
+      });
+      await firstSnapshot(
+        controller,
+        ({ saves }) => saves["RESPONSE" as ResponseId] === "saved",
+      );
+    }
+  } finally {
+    controller.close();
+  }
+
+  const saves = (await recordedRequests()).filter(
+    ({ target }) =>
+      target.includes(`/${attempt}/`) && target.endsWith("/I2/responses"),
+  );
+  expect(saves.map(({ method }) => method)).toEqual(
+    inject("environment") === "browser"
+      ? ["OPTIONS", "POST", "POST"]
+      : ["POST", "POST"],
+  );
+});

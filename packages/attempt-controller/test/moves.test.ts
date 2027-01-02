@@ -272,6 +272,53 @@ test("a submission resolves with whether the response that stands is the one sub
   }
 });
 
+/** player/attempt-controller#Submission that a pause follows */
+test("a submission that the kernel made just before a pause resolves once the attempt goes on, with the item as it then stands", async () => {
+  const kernel = new ScriptedKernel();
+  const { fetch } = kernel;
+  vi.spyOn(kernel, "fetch").mockImplementation(async (input, init) => {
+    const response = await fetch(input, init);
+    if (kernel.routes.at(-1)?.endsWith("/submission") === true) {
+      kernel.suspend();
+    }
+    return response;
+  });
+  const controller = await kernel.open(storeForEnvironment("submission-pause"));
+  try {
+    const settled = vi.fn();
+    const submitting = controller.submit().finally(settled);
+    await firstSnapshot(controller, ({ state }) => state === "suspended");
+    await expect.poll(() => itemRetrievals(kernel)).toBe(2);
+    expect(settled).not.toHaveBeenCalled();
+    kernel.resume();
+    expect(await submitting).toBe(true);
+    expect(controller.snapshot.item?.revision).toBe(1);
+    expect(kernel.submissions.size).toBe(1);
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#End asked for as a client suspends the attempt */
+test("an end that a pause reaches the kernel before is made as the attempt goes on", async () => {
+  const kernel = new ScriptedKernel();
+  const controller = await kernel.open(storeForEnvironment("end-pause"));
+  try {
+    kernel.suspend();
+    const ending = controller.end();
+    await expect.poll(() => kernel.routes.at(-1)).toMatch(/^POST .*\/end$/);
+    await firstSnapshot(controller, ({ state }) => state === "suspended");
+    kernel.resume();
+    await ending;
+    expect(controller.snapshot).toMatchObject({
+      state: "completed",
+      failure: undefined,
+    });
+  } finally {
+    controller.close();
+  }
+});
+
 test("a submission that waits for the connection submits the item it was asked for, not the one the candidate was moved to", async () => {
   vi.useFakeTimers();
   const kernel = new ScriptedKernel();
