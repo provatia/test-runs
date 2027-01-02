@@ -10,6 +10,7 @@ import { userEvent } from "vitest/browser";
 
 import { itemMarkup } from "../../../samples/items.ts";
 import { ENGLISH } from "../../../src/locales/index.ts";
+import { accessibleNodes } from "../../accessibility-tree.ts";
 import {
   bodyRoot,
   partOf,
@@ -232,6 +233,37 @@ test("with the keyboard, the image shows a cursor at its centre that the arrow k
   ).toBe("Point 190, 149");
   await userEvent.keyboard("{Enter}");
   expect(reported.get("RESPONSE")).toEqual({ list: null });
+});
+
+/** player/accessibility#Cursor over a picture */
+test("a screen reader hears where the arrow keys move the cursor, against the size of the image, and that a point is placed or removed there", async () => {
+  const { component, surface } = await placeImage(crater("multiple", 2));
+  const status = partOf(component, '[role="status"]', "status");
+  surface.focus();
+  const heard: (string | null)[] = [];
+  for (const key of ["{ArrowUp}", "{Enter}", "{Enter}"]) {
+    await userEvent.keyboard(key);
+    await component.updateComplete;
+    heard.push(status.textContent);
+  }
+  expect(heard).toEqual([
+    "200 of 400 across, 149 of 300 down.",
+    "Point placed.",
+    "Point removed.",
+  ]);
+});
+
+test("the control that removes a point is named with the point, its words apart", async () => {
+  const { surface } = await placeImage(crater("multiple", 2));
+  surface.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .poll(async () =>
+      (await accessibleNodes())
+        .filter(({ role }) => role === "button")
+        .map(({ name }) => name),
+    )
+    .toContain("Remove Point 200, 150");
 });
 
 test("the cursor shows while the keyboard operates the image, and not after a point the pointer marks", async () => {

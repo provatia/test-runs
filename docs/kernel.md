@@ -67,7 +67,7 @@ flowchart LR
 
 ## Object store
 
-The object store holds what is too large for a row. An object is written before the transaction that names it, in a directory as far as the disk, at a key no other write uses, and never changes:
+The object store holds what is too large for a row. An object is written before the transaction that names it, and in a store that is a directory it is on the disk by then, so that a loss of power takes none that a row names. Its key is one that no other write uses, and it never changes:
 
 | Object | Key |
 |---|---|
@@ -92,17 +92,19 @@ No object still needed is removed, since a request commits the row that names an
 
 ## Capacity
 
-What a candidate takes of the processors, in milliseconds, with tests of 100 questions on the processors of servers (AMD EPYC 7763, 9V45, and 9V74):
+What a candidate takes of the processors, in milliseconds, with tests of 100 questions on the processors of servers (AMD EPYC 7763, 9V45, and 9V74, and for the minute at work Intel Xeon 8573C and 6975P-C too):
 
 | A candidate who | Kernel | Its PostgreSQL | Assessment platform | Its PostgreSQL |
 |---|---|---|---|---|
 | Enters with an access code, and waits | 0 | 0 | 1.3 to 2.0 | 2.8 to 4.4 |
 | Starts, and gets the first question | 4.0 to 4.4 | 8.0 to 8.6 | 1.8 to 2.0 | 3.9 to 4.0 |
-| Works for a minute: saves an answer, moves on, and waits for changes | 2.4 | 3.8 | 0 | 0 |
+| Works for a minute: saves an answer, moves on, and waits for changes | 2.4 to 6.8 | 3.3 to 7.6 | 0 | 0 |
 | Comes back after a power cut | 2.7 to 3.2 | 4.2 to 5.3 | 2.7 to 3.3 | 4.6 to 5.3 |
 | Ends, with 1 answer, and with 100 | 6.3, 7.4 | 7.0, 7.3 | 1.1 with 1 | 0.9 with 1 |
 
-Multiply by the candidates, and divide by the milliseconds in which they come: 10,000 who start within a minute take 0.7 CPUs of the kernel and 1.4 of its PostgreSQL, and at work 0.4 and 0.6. Give twice what this comes to. A candidate waits longer once a processor is busy, and an instance of 0.5 CPUs that answered 99 of 100 saves within 7 ms with 8,000 candidates at work, for which it took 0.32, kept 12,000 waiting for seconds.
+The least of a minute at work was measured on the fastest of these processors, with nothing else at work on the machine, and the most on the slowest, four of which all services shared with other work. The other rows were measured with nothing else at work: on a machine that is shared, count half as much again.
+
+Multiply by the candidates, and divide by the milliseconds in which they come: 10,000 who start within a minute take 0.7 CPUs of the kernel and 1.4 of its PostgreSQL, and at work up to 1.1 and 1.3. Give twice what this comes to, since a candidate waits longer once a processor is busy. An instance limited to 0.5 CPUs that shared the slowest processors took 0.37 with 5,000 candidates at work, and answered 99 of 100 saves within 16 ms; with 6,000 it took 0.44, and answered them within 83 ms; and 7,000 were more than it serves. On the fastest, 7,000 took 0.34, and it answered within 11 ms.
 
 Whatever the processors, an instance has room for 10,000 candidates who wait, and ends attempts one after another, some 25 to 30 a second.
 
@@ -159,11 +161,11 @@ No request of a candidate reads more as its delivery, its tenant, or the install
 | Content list, topics | The page, through an index of the order, the kind, the topic, and the identifiers named; with `title`, `interactions`, or `interactions_except`, those of the kind and the topic in order until the page is full, 1,900 pages for a title that only one of 100,000 holds | The page |
 | Delivery list | The page, through an index of the order, the state, or the test, and each rescoring of its deliveries; with `title`, those of the state or the test in order until the page is full, every open one for a title that none has, as when an instructor looks for one in the [picker](lti-tool.md#resource-links) of the LTI tool; with `state=closed`, while an end that has passed waits to be applied, the open ones that come first too, 3,001 rows for a page of one behind 3,000 of them | The page |
 | What refers to a content object | The test versions that pin it, those before the latest included, and the items and sections that refer to it | The page |
-| Deliveries of an item | The test versions that pin it, and the deliveries of each | The page |
+| Deliveries of an item or a stimulus | The test versions that pin it, and the deliveries of each; of a stimulus, the deliveries of the tests that pin it, and the rescorings of each | The page |
 | Description of a test | `n`, their documents 8 MiB at a time, as they are once read | What is described of each item, its section documents, and those 8 MiB |
 | Deletion of content that is referenced, which is refused | Those of the deliveries and test versions that reference it, which `detail` counts | The same |
 | Import, export | The rows of the package's files; for an export, also the manifest of each import they came from, 8 MiB at a time | The archive, and the files read or stored at once; for an export, also one of those manifests |
-| What was corrected since a delivery | `n`, and the latest version of each item and of the test | The documents of the test, and of the items on the page |
+| What was corrected since a delivery | `n`, the latest version of each item, of its stimuli, of each section, and of the test, every version of those on the page, and the stimuli that the test versions of its rescorings pin | The documents of the test, and of the items on the page in each version that a candidate was given |
 | Whom annulling an item reaches | The attempts of the delivery, each with its plan: 0.3 s for 10,000 attempts of 100 items, and up to 1.4 beside 30,000 of other deliveries | The content of the test |
 | Rescoring, its request | The completed attempts of the delivery, counted in one index | The content of the test |
 | Rescoring, erasure, and deletion of a delivery, in the background | Those of the attempts, 10 at a time | Constant, or the content of the test |
@@ -273,11 +275,11 @@ flowchart LR
 
 ### Deadlines
 
-A request about one attempt or one delivery applies a time limit or a delivery's end that has passed before it does anything else, so none finds the attempt in progress after it. The worker applies it for a candidate who sends nothing, at most a second late and the time processing takes; until then, a list of deliveries shows the delivery closed, one of attempts shows the attempt as it was, and a start returns it. A list that completed them itself would take about 9 ms more for each, close to a second a page after an examination, while the worker completed 3,001 in 3.8 seconds ([baseline](../performance/baseline.md)). A waiting request applies one itself that is 5 seconds late, one request at a time on an instance, so that a candidate learns of it whatever became of the worker.
+A request about one attempt or one delivery applies a time limit or a delivery's end that has passed before it does anything else, so none finds the attempt in progress after it. The worker applies it for a candidate who sends nothing, at most a second late and the time processing takes: some 25 to 30 attempts of 100 questions a second on an instance ([Capacity](#capacity)), so that two instances take about a minute for 3,000 whose time ends at once. Until then, a list of deliveries shows the delivery closed, one of attempts shows the attempt as it was, and a start returns it. A list that completed them itself would keep its reader waiting 3 to 4 seconds for a page of 100. A waiting request applies one itself that is 5 seconds late, one request at a time on an instance, so that a candidate learns of it whatever became of the worker.
 
 ### Outages
 
-While no instance serves, candidates go on writing and nobody can give them time, so their time stands still. Every instance notes every 5 seconds in the database that it serves. The first note after more than 15 seconds without one records an outage, from the note before it to itself:
+While no instance serves, candidates go on writing and nobody can give them time, so their time stands still. Every instance notes every 5 seconds in the database that it serves, once PostgreSQL has written a file of 700 kB there and removed it: on a full disk, which refuses what candidates save, the note alone would still find room. The first note after more than 15 seconds without one, by the database's clock, records an outage, from the note before it to itself, and so does the first after that clock was [set forward](installing.md#clocks) by more than 10:
 
 | What | Through an outage |
 |---|---|
@@ -288,11 +290,13 @@ While no instance serves, candidates go on writing and nobody can give them time
 | A scheduled test part, for whoever starts after the outage | Closes later by as long as the outage lasted in it, as for those who were in it |
 | The time for which a call to a [CAT engine](#cat-engines) may fail | Leaves the outage out |
 
+A restart within 15 seconds of the last note is none, and its time is the candidates' loss. Where an instance starts so again and again, each start less than 5 minutes after the last, every one but the first ends an outage from 6 seconds on: an instance that serves leaves no longer between two notes, though one of them failed. So a restart beside another instance is none, and a kernel that crashes in a row costs the candidates the first crash, and those that last less than 6 seconds.
+
 Of an outage tell the trail of each attempt that stood still, the event `outage.ended` of every tenant ([Events](kernel-api/events.md#event-types)), and the kernel's log, by a warning with when it began, when it ended, and how many attempts were in progress. A backup holds the last note before it, so the first after its restoration records the time between.
 
 ### Candidates cut off
 
-A page that is connected sends a request at least once a minute, since its waiting request takes 55 seconds. One that a busy instance refuses it sends again after the 30 to 60 that `Retry-After` asks for and up to 30 of its own, so whoever is refused counts as heard until 30 seconds later. A candidate of whom nothing was heard for more than 90, though their attempt is in progress, is cut off: the page is closed, the computer dead, or the network gone. `GET /v1/attempts/{attempt}` and the list of a delivery's attempts give since when, in `last_heard_at`, for as long as it lasts. The attempt's activity trail keeps it once it is over: with the `reconnected` entry of the candidate heard again, or with the suspension or the completion that came first.
+A page that is connected sends a request at least once a minute, since its waiting request takes 55 seconds. One that a busy instance refuses it sends again after the 30 to 60 that `Retry-After` asks for and up to 30 of its own, so whoever is refused counts as heard until 30 seconds later. A candidate of whom nothing was heard for more than 90, though their attempt is in progress, is cut off: the page is closed, the computer dead, or the network gone. `GET /v1/attempts/{attempt}` and the list of a delivery's attempts give since when, in `last_heard_at`, for as long as it lasts, and of an attempt that a client suspended too, whose page goes on asking, but of none on a break. The attempt's activity trail keeps it once it is over: with the `reconnected` entry of the candidate heard again, or with the suspension or the completion that came first.
 
 It counts from the start or the last resumption where nothing was heard since, and from the end of an [outage](#outages) that met them connected. `heard_attempts` is unlogged: a database server that crashes, or a replica that takes its place, begins with it empty, and tells of no attempt until its candidate has sent another request.
 
@@ -331,11 +335,11 @@ sequenceDiagram
 |---|---|
 | A call fails, or answers what the section cannot take | Logs a `warning`, and sends it again after 1 second, then twice the last wait, up to 30 seconds; the attempt waits, and its time stands still but for that of a scheduled test part |
 | It still fails 10 minutes after the first failure | Ends the section with the items presented, reports it in the result, and goes on with the test |
-| A [last report](kernel-api/adaptive-tests.md#the-last-report) fails | Sends it again with waits of up to 15 minutes for 7 days, or for 10 minutes where the engine refuses it with 400 or 404; then gives it up, and logs an `error` naming [the attempt](operating.md#logs-and-telemetry) |
+| A [last report](kernel-api/adaptive-tests.md#the-last-report) fails | Sends it again with waits of up to 15 minutes for 7 days, or until the engine has refused it for 10 minutes, with 400 or 404 and no other failure between; then gives it up, and logs an `error` naming [the attempt](operating.md#logs-and-telemetry) |
 | An engine does not answer | Holds at most 8 calls to it, so that no call to another engine waits |
 | More than 8 calls to an engine wait, as when a room ends at once | Sends those that a candidate waits for before last reports and ending calls |
 | An ending call fails for 10 minutes | Sends it no more, and logs an `error` naming [what the engine still holds](operating.md#logs-and-telemetry); nothing else changes |
-| The credentials of a stage's call do not open, since their key [is lost](operating.md#losing-a-key) | Logs the queue's failure; the attempt waits until they are [given anew](kernel-api/adaptive-tests.md#credentials-given-anew). A last report and an ending call fail as those that the engine refuses |
+| The credentials of a stage's call do not open, since their key [is lost](operating.md#losing-a-key) | Logs the queue's failure; the attempt waits until they are [given anew](kernel-api/adaptive-tests.md#credentials-given-anew). A last report is sent for 7 days, and an ending call for 10 minutes, as one that the engine does not answer |
 
 The outcome variables an engine returns join those of the test and of the items its section has presented, and the attempt's result holds them, declared or not. One declared and reported without a value, with a number that is not finite, or with one outside its range awaits a score, while the test's rules read it as reported. The test and an item declare one they read `externalMachine`, by the identifier the engine gives it: `variable-identifier-ref` maps no name. What the kernel reports to an engine is the results of the items the section has presented, the minimum of the CAT 1.0 implementation guide, section 4.3.1, and not the results of the whole test that the guide recommends beside it.
 
@@ -362,6 +366,7 @@ A request takes one of the [connections](installing.md#databases) of its instanc
 | Waiting for room for a candidate file | 25 seconds, within the 30 that the player waits beyond the time of its file | The same |
 | A statement | 30 seconds | The same |
 | A request, or work in the background, that holds a connection and hears nothing, the database server gone without closing it | 50 seconds, more than a lock and a statement may take | The request is answered `temporarily_unavailable`; the work fails, and is tried again |
+| Recording what a candidate did at an item before a client suspended the attempt | 90 seconds from the suspension: the 65 within which the player learns of it, 55 that its waiting request asks for and 10 until it gives up one whose answer was lost, and the 21 that a recording of 7 minutes takes at 750 kbit/s | `attempt_suspended`; the player holds it, and sends it once the attempt resumes |
 | Receiving a request's head, the wait of an idle connection included | 30 seconds | The connection is closed; a proxy in front keeps its idle connections for less |
 | Receiving nothing of a body, and receiving a JSON body or a QTI document | 1 minute | `request_timeout`; the request can be repeated |
 | Receiving a package or an asset | 10 minutes | `body_too_slow` |

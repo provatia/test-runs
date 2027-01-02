@@ -87,6 +87,24 @@ export interface Way {
   leaveAttempt?: () => Promise<AttemptLeft | undefined>;
   /** How often in a row what the page asks for was not answered. */
   unanswered?: number;
+  /** When the page last took the attempt again, by its own clock. */
+  takenAgainAt?: number;
+  /** How often in a row it lost the attempt soon after that. */
+  losses?: number;
+  /**
+   * Whether the candidate has pressed a key or a control since the page last
+   * lost the attempt.
+   */
+  hasActed?: boolean;
+  /**
+   * The page whose candidate session token was refused last, and what takes
+   * the attempt again for it, after a pause unless `isAtOnce`.
+   */
+  retaking?: {
+    readonly view: View;
+    readonly signal: AbortSignal;
+    readonly isAtOnce: boolean;
+  };
 }
 
 /** The way of the candidates of a tab that has shown no page yet. */
@@ -175,17 +193,17 @@ export function ask(way: Way, refusal?: EntryRefusal): void {
   way.entry = undefined;
   way.released = undefined;
   way.isOtherCodeOpened = false;
-  show(way, { page: "entry", refusal, isEntering: false });
+  show(way, { page: "entry", refusal });
 }
 
 /**
- * Asks for the access code again, as the entry token has expired, or for
- * `refusal`. What the device holds of an attempt stays, for the attempt taken
+ * Asks for the access code again, as the entry token is not known any more, or
+ * for `refusal`. What the device holds of an attempt stays, for the attempt taken
  * again.
  */
 export function askAnew(
   way: Way,
-  refusal: EntryRefusal = { reason: "expired" },
+  refusal: EntryRefusal = { reason: "unknownToken" },
 ): void {
   way.options.storage.removeItem(ENTRY_TOKEN_KEY);
   ask(way, refusal);
@@ -316,16 +334,23 @@ export async function goOnWith(
   await follow(way, entryToken, entry, signal);
 }
 
-/** Enters with `typed`, what the candidate typed on the entry page. */
+/**
+ * Enters with `typed`, what the candidate typed on the entry page. A code that
+ * is being checked, as one that Enter follows, is not sent again: the platform
+ * may take the later request first, whose entry token the other then replaces.
+ */
 export async function enter(way: Way, typed: string): Promise<void> {
-  const signal = begin(way);
   const accessCode = symbolsOf(typed);
+  if (way.view.page === "entry" && way.view.entering === accessCode) {
+    return;
+  }
+  const signal = begin(way);
   const missing = CODE_SYMBOLS - accessCode.length;
   if (missing > 0) {
     ask(way, { reason: "incomplete", missing });
     return;
   }
-  show(way, { page: "entry", refusal: undefined, isEntering: true });
+  show(way, { page: "entry", refusal: undefined, entering: accessCode });
   // The steps of the entry load while its code is checked.
   void way.options.loadEntered();
   const entered = await way.options.endpoints.enter(accessCode, signal);

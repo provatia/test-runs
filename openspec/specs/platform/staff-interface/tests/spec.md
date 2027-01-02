@@ -13,6 +13,13 @@ The staff interface SHALL ask first whether a new test comes from a template or 
 - **WHEN** an author chooses "From a template" and enters "Korea"
 - **THEN** the list shows the template of Korean for work and that of Korean at school, and no other, and choosing one shows its parts with their times and points
 
+### Requirement: Search that finds no template
+Where no template has the words entered, the staff interface SHALL say that templates are named by what a test is for, and not by the name of a test, and SHALL show all of them by their groups, beside the way to a test from scratch.
+
+#### Scenario: Template sought by the name of a test
+- **WHEN** an author who prepares a tryout of UTBK enters "utbk" among the templates
+- **THEN** the page says so, and shows every template, that of the entry to university among them
+
 ### Requirement: Filling a template
 The screen that fills a template SHALL show for each section that asks for questions the points it has beside those it asks for, SHALL name what is still missing before the test is created, the first three of many, and SHALL let an author choose for a section questions, question sets, all that a search shows at once, and questions they paste. It SHALL let a question of a kind the section does not have stand, and say so beside it. It SHALL leave the title of the test for the author to enter.
 
@@ -74,7 +81,7 @@ What an author has chosen for a template SHALL be kept until the test is created
 - **THEN** the page of the template has both, and the first tab says of the other question that the second section uses it
 
 ### Requirement: Exchanging questions on the screen
-The page of a test that was imported or made from a template SHALL offer to exchange questions, showing of each the place, the points asked for, and the question chosen, and SHALL say that examinations already published keep the questions they have. Where the item bank has a later version of the question in a place, it SHALL offer that version for the place. For a test whose questions cannot be exchanged it SHALL say why in place of the offer.
+The page of a test that was imported or made from a template SHALL offer to exchange questions, showing of each the place, the points asked for, and the question chosen, and SHALL say that examinations already published keep the questions they have. Where the item bank has a later version of the question in a place, it SHALL offer that version for the place, and say which earlier version it is again, if any. For a test whose questions cannot be exchanged it SHALL say why in place of the offer.
 
 #### Scenario: Question exchanged by keyboard
 - **WHEN** an author opens "Exchange questions" of an imported test, chooses another question of the same points for the third place with the keyboard alone, and saves
@@ -83,6 +90,14 @@ The page of a test that was imported or made from a template SHALL offer to exch
 #### Scenario: Corrected question of an imported test
 - **WHEN** an author corrects a question that an imported test holds, and follows the interface from the question to changing the test
 - **THEN** it offers the corrected version for the question's place, and the version saved holds it
+
+#### Scenario: Question of an imported test put back
+- **WHEN** an author opens the exchange of a question that an imported test holds in version 2, whose version 3 is version 1 again
+- **THEN** it offers version 3, and says that it is version 1 again
+
+#### Scenario: Corrected passage of an imported test
+- **WHEN** an author corrects the passage of an imported test, follows the interface from the passage to changing the test, and saves without exchanging a question
+- **THEN** the page has named the passage as one that the version saved holds corrected, and that version presents it
 
 ### Requirement: Questions offered for a place
 Of a question that gives other points than the one whose place it would take, for the whole or for one answer, the page that exchanges questions SHALL say what it must give, in the place of the button that uses it. Of one whose document does not show what an answer gives, it SHALL say that this is not known.
@@ -213,6 +228,17 @@ Where the kernel holds a version of a question set of which the assessment platf
 #### Scenario: Question set whose last change was cut off
 - **WHEN** a staff member with `content:write` opens a question set whose latest version the kernel stored and the assessment platform did not record
 - **THEN** the page says that no test can hold this version, and offers to change the set again
+
+### Requirement: Examinations that keep an earlier version of a test
+The page of a test SHALL name, above what it holds, each published examination that goes on with an earlier version, with that version and when it opens or how many have started. It SHALL say that they keep its time limit, order, and instructions, what a rescoring takes over, and that another made like one has the latest and can take its candidates once it is closed, and SHALL lead who has `examinations:write` there. The screens that change a test SHALL say that examinations keep theirs.
+
+#### Scenario: Time limit changed on the eve of an examination
+- **WHEN** an author gives a test 90 minutes in place of 60 the day before the published examination "Planets, June" opens, and saves
+- **THEN** the page of the test names "Planets, June" with version 1 and when it opens, and says that it keeps the time limit of that version and that another examination made like it has the latest
+
+#### Scenario: Nothing that goes on with an earlier version
+- **WHEN** each examination of a changed test is closed, or was published with its latest version
+- **THEN** the page of the test names none
 
 ### Requirement: Whole of a test on its page
 The page of a test SHALL say what holds of the whole of it: the time limit, how a candidate moves where that is one way in every section, and, of a test of one test part, how many questions a candidate is given. The shortest of the time limits that the test, its only test part, and its only section state SHALL be the limit of the test. The questions of a test whose only section bears its title SHALL stand under "Questions".

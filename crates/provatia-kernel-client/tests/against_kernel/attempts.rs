@@ -196,7 +196,7 @@ async fn an_attempt_is_suspended_and_resumed_its_trail_says_so_and_an_untimed_un
         .await
         .expect_err("a refusal");
     let resumed = client
-        .resume_attempt(attempt, &key("resume"))
+        .resume_attempt(attempt, false, &key("resume"))
         .await
         .expect("a resumption");
     let untimed = client
@@ -261,7 +261,7 @@ async fn a_break_of_a_candidate_is_observed_with_its_time_and_named_in_the_trail
 
     let on_break = client.get_attempt(attempt).await.expect("the attempt");
     let resumed = client
-        .resume_attempt(attempt, &format!("{}-resume", attempt.as_str()))
+        .resume_attempt(attempt, false, &format!("{}-resume", attempt.as_str()))
         .await
         .expect("a resumption");
     let trail = client.list_trail(attempt, None).await.expect("the trail");

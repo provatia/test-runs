@@ -20,10 +20,10 @@ use serde_json::Value;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
-use super::item_faults::{CompanionMaterial, KeyFault, UnmatchedKey};
+use super::item_faults::{CompanionMaterial, HiddenEntries, KeyFault, UnmatchedKey};
 use super::placing::{GivenPoints, answer_points};
 use super::structure::TestStructure;
-use super::topics::UpdateContent;
+use super::topics;
 use super::{ContentKind, previews, question_sets, readings};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
@@ -31,6 +31,7 @@ use crate::api::problem::{ApiError, KernelProblems};
 use crate::api::{filter_text, kernel};
 use crate::database::organization_transaction;
 use crate::state::ApiState;
+use crate::text::deserialize_name;
 
 /// The media type of a QTI document.
 const XML: &str = "application/xml";
@@ -43,13 +44,13 @@ pub(crate) struct Content {
     /// Its kind.
     kind: ContentKind,
     /// The QTI identifier of its latest version.
-    qti_identifier: String,
+    pub(super) qti_identifier: String,
     /// The title of its latest version.
     title: String,
     /// The number of its latest version: its versions are numbered from 1
     /// to it.
     #[schema(minimum = 1)]
-    version: u32,
+    pub(super) version: u32,
     /// The topic of an item that has one.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
@@ -113,6 +114,7 @@ pub(crate) struct ContentFilter {
     kind: Option<String>,
     /// Only content objects whose latest version's title contains this
     /// text, compared without regard to case.
+    #[serde(default, deserialize_with = "deserialize_name")]
     #[param(nullable = false)]
     title: Option<String>,
     /// Only items that hold a question of this kind.
@@ -120,6 +122,7 @@ pub(crate) struct ContentFilter {
     question_kind: Option<String>,
     /// Only items of this topic, compared without regard to case or to
     /// white space around it.
+    #[serde(default, deserialize_with = "deserialize_name")]
     #[param(nullable = false)]
     topic: Option<String>,
 }
@@ -306,7 +309,7 @@ pub(crate) async fn list(
     ),
     responses(
         (status = 200, description = "The content object", body = Content, headers(
-            ("ETag" = String, description = "The entity tag of what a change of the content object changes"),
+            ("ETag" = String, description = "The entity tag of its topic and its latest version, on which it is changed or deleted"),
         )),
         KernelProblems,
     ),
@@ -325,7 +328,8 @@ pub(crate) async fn get(
         .get_content(&content)
         .await
         .map_err(|error| missing(&error, &content))?;
-    Ok(Tagged::of::<UpdateContent>(Content::new(kind, read)))
+    let content = Content::new(kind, read);
+    Ok(Tagged::new(topics::entity_tag(&content), content))
 }
 
 #[utoipa::path(
@@ -453,6 +457,11 @@ pub(crate) struct ContentDescription {
     /// Each response variable of an item whose key no candidate can give, in
     /// document order.
     unmatched_keys: Vec<UnmatchedKey>,
+    /// Each response variable of an item whose mapping holds entries that no
+    /// answer reaches, in document order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[schema(required = false)]
+    hidden_entries: Vec<HiddenEntries>,
     /// Each companion material an item declares, by kind.
     companion_materials: Vec<CompanionMaterial>,
     /// The test parts and sections of a test, with their questions and time
@@ -502,6 +511,12 @@ impl From<kernel_client::ContentDescription> for ContentDescription {
                 .unmatched_keys
                 .into_iter()
                 .map(UnmatchedKey::from)
+                .collect(),
+            hidden_entries: described
+                .hidden_entries
+                .into_iter()
+                .flatten()
+                .map(HiddenEntries::from)
                 .collect(),
             companion_materials: described
                 .companion_materials

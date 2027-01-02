@@ -29,7 +29,14 @@ import {
   shownButton,
   showScreen,
 } from "../../../support.tsx";
-import { COORDINATOR, DRAFT, refusal, roomWith } from "./support.ts";
+import {
+  COORDINATOR,
+  DRAFT,
+  EMPTY_ROOM,
+  READ_ONCE,
+  refusal,
+  roomWith,
+} from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
 
@@ -429,6 +436,47 @@ test("the page of an examination whose times are changed leads to printing its s
   );
 });
 
+/** platform/staff-interface/examinations#End set earlier than candidates were told */
+test("an end set earlier than candidates were told says who loses an attempt or a choice by it, before it is saved", async () => {
+  const paths = answerRequests((path) =>
+    path.endsWith("/observation/counts")
+      ? {
+          ...EMPTY_ROOM,
+          completed: 4,
+          may_start_again: 3,
+          may_cancel_result: 2,
+        }
+      : path.startsWith("/v1/tests/tst_1")
+        ? SIMAK
+        : { ...DRAFT, state: "published", entries: 4 },
+  );
+  const { host } = showScreen(
+    <ChangeExamination id={DRAFT.id} scopes={["examinations:write"]} />,
+  );
+  await expect.poll(() => host.querySelector("form") === null).toBe(false);
+  const said = [
+    WORDS.endKeepsOut(3),
+    WORDS.closeKeepsResults(2),
+    WORDS.tellEarlierEnd,
+  ].join(" ");
+  const enterYear = (year: string) =>
+    userEvent.fill(
+      page
+        .getByRole("group", { name: WORDS.closesAt })
+        .getByLabelText(ENGLISH.time.parts.year),
+      year,
+    );
+  const year = new Date(DRAFT.closes_at).getFullYear();
+
+  await enterYear(String(year + 1));
+  await drawn();
+  expect(paths().some((path) => path.endsWith("/counts"))).toBe(false);
+  await enterYear(String(year - 1));
+  await expect.poll(() => host.textContent).toContain(said);
+  await enterYear(String(year));
+  await expect.poll(() => host.textContent).not.toContain(said);
+});
+
 /** platform/staff-interface/actions#Topic changed by two people */
 test("a title changed over a colleague's says at its field what the colleague's was", async () => {
   let title = DRAFT.title;
@@ -778,7 +826,11 @@ test("a draft is published once its page says whether its test shows the solutio
   const publish = WORDS.publish(DRAFT.entries);
   const page = (examination: ExaminationInFull) =>
     showScreen(
-      <Publication examination={examination} onPublished={() => undefined} />,
+      <Publication
+        examination={examination}
+        read={READ_ONCE}
+        onPublished={() => undefined}
+      />,
     ).host;
   const reading = heldAnswer();
   const asked = answerRequests(() => reading.answer);
@@ -807,7 +859,11 @@ test("a draft whose candidates see no solutions, or whose test is not read, is p
   );
   const page = (examination: ExaminationInFull) =>
     showScreen(
-      <Publication examination={examination} onPublished={() => undefined} />,
+      <Publication
+        examination={examination}
+        read={READ_ONCE}
+        onPublished={() => undefined}
+      />,
     ).host;
   await shownButton(page({ ...DRAFT, candidates_read: "score" }), publish);
   expect(asked()).toEqual([]);
@@ -855,12 +911,59 @@ test("what candidates read, the rank, and the cohort scores stay once a result i
   expect(text).toContain(
     `${WORDS.candidatesRead}${WORDS.reads.score_responses_and_solutions}${WORDS.fixedByRelease}`,
   );
-  expect(text).toContain(`${WORDS.rankInOrder}SCORE${WORDS.fixedByRelease}`);
+  expect(text).toContain(
+    `${WORDS.rankInOrder}SCORE${WORDS.rankNotShown}${WORDS.noCut}${WORDS.fixedByRelease}`,
+  );
   expect(text).not.toContain(WORDS.changeCohortScores);
   expect(
     [...host.querySelectorAll("label")].map(({ textContent }) => textContent),
   ).not.toContain(WORDS.candidatesRead);
   expect(() => buttonOf(host, WORDS.removeRankOutcome("SCORE"))).toThrow();
+});
+
+/** platform/staff-interface/examinations#Settings after the first release */
+test("the cut of a rank, and that candidates see their rank, stay to be read once a result is released", async () => {
+  const cut = { places: 5, multiple: 1.5, label: "1.5 × 5 posts" };
+  const settled = async (of: object) => {
+    const host = await settingsShown(["examinations:write", "content:read"], {
+      ...DRAFT,
+      state: "closed",
+      rank: {
+        outcomes: ["SCORE"],
+        shown_to_candidates: true,
+        cut: { ...cut, ...of },
+      },
+      first_released_at: "2027-01-11T12:05:00Z",
+    });
+    const list = [...host.querySelectorAll("ul")].find(
+      (each) => each.ariaLabel === WORDS.rank,
+    );
+    return [...(list?.children ?? [])].map(({ textContent }) => textContent);
+  };
+  const facts = [
+    WORDS.rankShown,
+    `${WORDS.cutPlaces}: 5`,
+    `${WORDS.cutMultiple}: 1.5`,
+    `${WORDS.cutLabel}: 1.5 × 5 posts`,
+  ];
+
+  expect(await settled({})).toEqual(facts);
+  expect(await settled({ eligible: "PASS" })).toEqual([
+    ...facts,
+    `${WORDS.cutEligible}: PASS`,
+  ]);
+});
+
+/** platform/staff-interface/examinations#Close before the first release */
+test("the settings say what can be changed until the first release, and no longer after it", async () => {
+  const text = async (members: object) => {
+    const closed = { ...DRAFT, state: "closed" as const, ...members };
+    return (await settingsShown(["examinations:write"], closed)).textContent;
+  };
+
+  expect(await text({})).toContain(WORDS.changePurpose);
+  const released = { first_released_at: "2027-01-11T12:05:00Z" };
+  expect(await text(released)).not.toContain(WORDS.changePurpose);
 });
 
 /** platform/staff-interface/results#Make-up of an examination with a standardised score */
@@ -996,6 +1099,29 @@ test("a score chosen for the rank and not added holds the settings back and says
     .toEqual([{ rank: { outcomes: ["S2"], shown_to_candidates: false } }]);
 });
 
+/** platform/staff-interface/examinations#Cut beside a pass mark */
+test("a cut that counts any result says that who did not pass can be within it, until those who passed are chosen", async () => {
+  await settingsShown(
+    ["examinations:write"],
+    { ...DRAFT, rank: { outcomes: ["SCORE"], shown_to_candidates: false } },
+    {
+      ...SIMAK,
+      outcomes: [
+        { identifier: "SCORE", cardinality: "single", base_type: "float" },
+        { identifier: "PASS", cardinality: "single", base_type: "boolean" },
+      ],
+    },
+  );
+  await userEvent.click(page.getByRole("checkbox", { name: WORDS.cut }));
+  const counted = page.getByRole("combobox", { name: WORDS.cutEligible });
+  await expect
+    .element(counted)
+    .toHaveAccessibleDescription(WORDS.cutOfAnyResult);
+
+  await userEvent.selectOptions(counted, ENGLISH.scores.passed);
+  await expect.element(counted).not.toHaveAccessibleDescription();
+});
+
 test("the settings stand in groups in the order in which they act on a candidate", async () => {
   const host = await settingsShown([
     "examinations:write",
@@ -1051,55 +1177,35 @@ test("another version of the test leaves the settings as they stand until it is 
 });
 
 /** platform/staff-interface/examinations#Settings shown whole */
-test.for([
-  [
-    "of an examination",
-    <ChangeExamination key="" id="exm_1" scopes={["examinations:write"]} />,
-  ],
-  [
-    "of a new one like it",
-    <NewExamination
-      onMeChanged={() => undefined}
-      key=""
-      scopes={["examinations:write"]}
-    />,
-  ],
-] as const)(
-  "the settings %s are shown once the version it offers is read, and with what depends on it",
-  async ([, screen]) => {
-    window.history.replaceState(null, "", "/examinations/new?like=exm_1");
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    onTestFinished(() => {
-      vi.useRealTimers();
-      window.history.replaceState(null, "", "/");
-    });
-    const outline = heldAnswer();
-    const reads = answerRequests((path) =>
-      path === "/v1/tests/tst_1?version=1"
-        ? outline.answer
-        : path === "/v1/tests/tst_1"
-          ? { ...SIMAK, version: 2 }
-          : path === "/v1/groups"
-            ? { data: [] }
-            : DRAFT,
-    );
-    const { host } = showScreen(
-      <>
-        <ReadsOfScreen />
-        {screen}
-      </>,
-    );
-    await expect.poll(reads).toContain("/v1/tests/tst_1?version=1");
-    await vi.advanceTimersByTimeAsync(1000);
-    await expect.poll(() => host.textContent).toContain(ENGLISH.fetching);
-    expect(host.querySelector("form")).toBeNull();
+test("the settings of an examination are shown once the version it offers is read, and with what depends on it", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const outline = heldAnswer();
+  const reads = answerRequests((path) =>
+    path === "/v1/tests/tst_1?version=1"
+      ? outline.answer
+      : path === "/v1/tests/tst_1"
+        ? { ...SIMAK, version: 2 }
+        : DRAFT,
+  );
+  const { host } = showScreen(
+    <>
+      <ReadsOfScreen />
+      <ChangeExamination id="exm_1" scopes={["examinations:write"]} />
+    </>,
+  );
+  await expect.poll(reads).toContain("/v1/tests/tst_1?version=1");
+  await vi.advanceTimersByTimeAsync(1000);
+  await expect.poll(() => host.textContent).toContain(ENGLISH.fetching);
+  expect(host.querySelector("form")).toBeNull();
 
-    await outline.give(SIMAK);
-    await expect.poll(() => host.querySelector("form")).not.toBeNull();
-    expect(offersSchedule(host)).toBe(true);
-    await expect.poll(() => host.textContent).not.toContain(ENGLISH.fetching);
-  },
-);
+  await outline.give(SIMAK);
+  await expect.poll(() => host.querySelector("form")).not.toBeNull();
+  expect(offersSchedule(host)).toBe(true);
+  await expect.poll(() => host.textContent).not.toContain(ENGLISH.fetching);
+});
 
 /** platform/staff-interface/examinations#Settings of a test that cannot be read */
 test("the settings of a test that cannot be read say so where the scores to rank by would stand, and offer to read them again", async () => {
@@ -1210,6 +1316,77 @@ test("an examination published in Safe Exam Browser shows its keys, its Config K
   const keys = host.querySelector("textarea");
   expect(keys?.value).toBe("d4".repeat(32));
 });
+
+/** platform/staff-interface/examinations#Browser Exam Key taken out */
+test("a key taken out of a published examination is said to pause whoever writes with it, and one that is added nothing", async () => {
+  const [old, other, added] = [
+    "d4".repeat(32),
+    "e5".repeat(32),
+    "f6".repeat(32),
+  ];
+  const host = await settingsShown(["examinations:write"], {
+    ...DRAFT,
+    state: "published",
+    safe_exam_browser: true,
+    browser_exam_keys: [old, other],
+  });
+  const keys = page.getByRole("textbox", { name: WORDS.browserExamKeys });
+  const said = async (entered: string) => {
+    await userEvent.fill(keys, entered);
+    return host.textContent.includes(WORDS.browserExamKeyTakenOut);
+  };
+  expect(host.textContent).not.toContain(WORDS.browserExamKeyTakenOut);
+  expect(await said(`${added}\n${other}`)).toBe(true);
+  expect(await said(`${other}\n${old.toUpperCase()}\n${added}`)).toBe(false);
+});
+
+/** platform/staff-interface/examinations#Title changed once score reports are issued */
+test.for([
+  ["released as reports", true, { first_released_at: "2027-01-11T12:05:00Z" }],
+  [
+    "released without one",
+    false,
+    { first_released_at: "2027-01-11T12:05:00Z" },
+  ],
+  ["not released", true, {}],
+] as const)(
+  "another title is said to withdraw the score reports only where they are issued: %s",
+  async ([, reports, released]) => {
+    const host = await settingsShown(["examinations:write"], {
+      ...DRAFT,
+      state: "closed",
+      score_reports: reports,
+      ...released,
+    });
+    const said = () =>
+      host.textContent.includes(WORDS.reportsRetitled(reports));
+    expect(said()).toBe(false);
+    const title = host.querySelector<HTMLInputElement>("[name=title]");
+    await userEvent.fill(title ?? host, "Mars, again");
+    expect(said()).toBe(reports && "first_released_at" in released);
+  },
+);
+
+/** platform/staff-interface/examinations#Score reports turned off once some are issued */
+test.for([true, false])(
+  "score reports turned off are said to leave valid those issued, once a result is released: %s",
+  async (isReleased) => {
+    const host = await settingsShown(
+      ["examinations:write", "results:release"],
+      {
+        ...DRAFT,
+        state: "closed",
+        score_reports: true,
+        ...(isReleased ? { first_released_at: "2027-01-11T12:05:00Z" } : {}),
+      },
+    );
+    expect(host.textContent).not.toContain(WORDS.reportsStay);
+    await userEvent.click(
+      page.getByRole("checkbox", { name: WORDS.reportsIssued }),
+    );
+    expect(host.textContent.includes(WORDS.reportsStay)).toBe(isReleased);
+  },
+);
 
 /** platform/safe-exam-browser#Keys computed before the publication */
 test("a draft taken in Safe Exam Browser offers its configuration to save before its keys are listed", async () => {

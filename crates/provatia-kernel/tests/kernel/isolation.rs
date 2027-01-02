@@ -187,8 +187,13 @@ fn content_call(operation: &str, ids: &Identifiers) -> Option<Call> {
         "create_content_version" => document(content(Method::POST, "/versions")),
         "get_content_version" => content(Method::GET, "/versions/1"),
         "describe_content_version" => content(Method::GET, "/versions/1/description"),
+        "list_superseded_content" => Call::new(
+            Method::GET,
+            format!("/v1/content/{}/versions/1/superseded-content", ids.test),
+            Sender::Credential,
+        ),
         "list_content_references" => content(Method::GET, "/references"),
-        "list_item_deliveries" => content(Method::GET, "/deliveries"),
+        "list_content_deliveries" => content(Method::GET, "/deliveries"),
         "create_root" => Call::new(Method::POST, "/v1/roots".to_owned(), Sender::Credential)
             .json(&json!({ "items": [{ "item": ids.item, "version": 1 }] })),
         "get_root_file" => Call::new(

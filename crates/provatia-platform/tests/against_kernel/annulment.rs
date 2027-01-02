@@ -3,10 +3,12 @@
 
 use std::time::Duration;
 
+use provatia_kernel_client::{AnnulledItem, Rescoring};
 use provatia_platform::access::Role;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
+use crate::context::invalid_fields;
 use crate::instance::{Answer, SendChecked};
 use crate::release_at_completion::answer;
 use crate::rescoring::{Rescored, rescored_events};
@@ -17,7 +19,7 @@ use crate::support::{
 
 /// The planets package whose question `I2`, `faulty`, is worth 5 points, for
 /// the choice `key` alone.
-fn faulty(key: &str) -> Vec<(String, Vec<u8>)> {
+pub(crate) fn faulty(key: &str) -> Vec<(String, Vec<u8>)> {
     let question = format!(
         r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="faulty" title="Oxide" adaptive="false" time-dependent="false">
   <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
@@ -48,7 +50,7 @@ fn faulty(key: &str) -> Vec<(String, Vec<u8>)> {
 /// An examination of [`faulty`] with the key `B` and `entries` entries, the
 /// first of whose candidates have ended their attempts, each having answered the
 /// question with that of `choices`, `None` for one who never opened it.
-async fn sat(entries: usize, choices: &[Option<&str>]) -> Rescored {
+pub(crate) async fn sat(entries: usize, choices: &[Option<&str>]) -> Rescored {
     let mut members = open_window();
     members["candidates_read"] = json!("score");
     members["rank"] = json!({ "outcomes": ["SCORE"], "shown_to_candidates": false });
@@ -80,7 +82,7 @@ async fn started(published: &Published, entry: provatia_platform::id::EntryId) -
 }
 
 /// The identifier of the item with the QTI identifier `qti_identifier`.
-async fn item_of(rescored: &Rescored, qti_identifier: &str) -> String {
+pub(crate) async fn item_of(rescored: &Rescored, qti_identifier: &str) -> String {
     let content = rescored
         .published
         .instance
@@ -95,7 +97,7 @@ async fn item_of(rescored: &Rescored, qti_identifier: &str) -> String {
 }
 
 /// What annuls `item`.
-fn annulment(item: &str) -> Value {
+pub(crate) fn annulment(item: &str) -> Value {
     json!({ "item": item, "annulled": true, "reason": "B and C are both right" })
 }
 
@@ -108,7 +110,7 @@ async fn reach(rescored: &Rescored, item: &str) -> Value {
 }
 
 /// Waits until `count` rescorings have ended.
-async fn ended(rescored: &Rescored, count: usize) {
+pub(crate) async fn ended(rescored: &Rescored, count: usize) {
     within(Duration::from_secs(30), async || {
         rescored_events(&rescored.published).await.len() == count
     })
@@ -116,7 +118,7 @@ async fn ended(rescored: &Rescored, count: usize) {
 }
 
 /// The staff member of `rescored`, by their identifier.
-async fn asker(rescored: &Rescored) -> Value {
+pub(crate) async fn asker(rescored: &Rescored) -> Value {
     let instance = &rescored.published.instance;
     let mut member = instance.read("/v1/me", &rescored.administrator).await;
     member["id"].take()
@@ -182,7 +184,7 @@ async fn everyone_given_an_annulled_question_has_its_points_until_a_version_scor
         with,
         json!({
             "id": item, "kind": "item", "title": "Oxide", "reason": "B and C are both right",
-            "asked_at": null, "asked_by": "Rina Halim",
+            "asked_at": null, "asked_by": asker(&rescored).await,
         })
     );
     assert_eq!(last["scores_changed"], 2);
@@ -237,6 +239,7 @@ async fn everyone_given_an_annulled_question_has_its_points_until_a_version_scor
 
 /// platform/rescoring#Candidate who still writes
 /// platform/rescoring#Annulment without a reason
+/// platform/rescoring#Rescoring without a reason
 /// platform/rescoring#Two administrators annul one question
 #[tokio::test]
 async fn a_question_says_whom_annulling_it_reaches_and_is_annulled_once_with_a_reason() {
@@ -249,10 +252,18 @@ async fn a_question_says_whom_annulling_it_reaches_and_is_annulled_once_with_a_r
         json!({ "candidates": 3, "still_writing": 1, "maximum": 5.0, "leaves_engine_score": false })
     );
 
-    let without = json!({ "item": item, "annulled": true });
-    let refused = rescored.rescore_by(&without, "without-a-reason").await;
-    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(refused.json::<Value>()["errors"][0]["field"], "/reason");
+    for (place, without) in [
+        json!({ "item": item, "annulled": true }),
+        json!({ "item": item, "version": 1 }),
+        json!({ "test_version": 1 }),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let key = format!("without-a-reason-{place}");
+        let refused = rescored.rescore_by(without, &key).await;
+        assert_eq!(invalid_fields(&refused), ["/reason"], "{without}");
+    }
     assert_eq!(rescored.recorded().await, (0, 0));
 
     let budi = published
@@ -301,9 +312,68 @@ async fn an_annulment_whose_answer_is_lost_is_recorded_for_who_asked() {
         audited(&rescored).await,
         [rescored.published.examination.clone(), item]
     );
+    let [recorded, asked] = (rescored.recorded_and_asked("examination.annul_item")).await;
+    assert_eq!(recorded, asked);
     let result = rescored.results().await.remove(0);
     let annulled = &result["revisions"][1]["annulled"][0];
     assert_eq!(annulled["annulled_by"], asker(&rescored).await);
+}
+
+/// platform/results#Question annulled by another client
+#[tokio::test]
+async fn an_annulment_by_another_client_is_named_without_a_person() {
+    let rescored = sat(1, &[Some("C")]).await;
+    let item = item_of(&rescored, "faulty").await;
+    let published = &rescored.published;
+
+    let elsewhere = Rescoring::AnnulledItem(AnnulledItem {
+        item: item.clone().into(),
+        annulled: true,
+    });
+    let accepted = published
+        .kernel
+        .rescore_delivery(&published.delivery, &elsewhere, "elsewhere")
+        .await;
+    accepted.expect("another client annuls the question");
+    ended(&rescored, 1).await;
+
+    assert_eq!(rescored.scores().await, [(5.0, 2)]);
+    let result = rescored.results().await.remove(0);
+    assert_eq!(
+        result["revisions"][1]["annulled"],
+        json!([{ "item": item }])
+    );
+}
+
+/// The version of the test holds another of the question, which stays
+/// annulled.
+#[tokio::test]
+async fn an_annulment_is_named_in_the_first_revision_that_holds_it_alone() {
+    let rescored = sat(1, &[Some("C")]).await;
+    let item = item_of(&rescored, "faulty").await;
+    let annulled = rescored.rescore_by(&annulment(&item), "annulment").await;
+    assert_eq!(annulled.status(), StatusCode::ACCEPTED);
+    ended(&rescored, 1).await;
+    rescored.version_in(&faulty("A"), "faulty").await;
+
+    let by_test = json!({ "test_version": 2, "reason": "A is right" });
+    let corrected = rescored.rescore_by(&by_test, "corrected").await;
+
+    assert_eq!(
+        corrected.status(),
+        StatusCode::ACCEPTED,
+        "{}",
+        corrected.text()
+    );
+    ended(&rescored, 2).await;
+    let result = rescored.results().await.remove(0);
+    assert_eq!(result["items"][1]["annulled"], true, "{result}");
+    let revisions = result["revisions"].as_array().expect("its revisions");
+    let named = revisions.iter().map(|revision| {
+        let named = ["annulled", "rescorings"].map(|of| revision[of].as_array().map(Vec::len));
+        named.map(|named| named.expect("a list"))
+    });
+    assert_eq!(named.collect::<Vec<_>>(), [[0, 0], [1, 0], [0, 1]]);
 }
 
 /// platform/rescoring#Essay that a person marks
@@ -328,11 +398,47 @@ async fn a_question_that_a_person_marks_is_not_annulled() {
     assert_eq!(rescored.recorded().await, (0, 0));
 }
 
+/// A session of the results role, and the secret of a program that reads
+/// results.
+async fn readers_of_results(published: &Published, administrator: &str) -> [String; 2] {
+    let role = published
+        .staff_session("fitri@example.org", &[Role::Results])
+        .await;
+    let program: Value = published
+        .instance
+        .platform_credential(administrator, &["results:read"])
+        .await;
+    [
+        role,
+        program["secret"].as_str().expect("a secret").to_owned(),
+    ]
+}
+
+/// The title of what was corrected last since `published`, as counting its
+/// release tells each of `readers`.
+async fn titles_told(published: &Published, readers: &[String; 2]) -> [Option<Value>; 2] {
+    let [role, program] = readers;
+    let path = format!("/v1/examinations/{}/release", published.examination);
+    let of_role = published.instance.read(&path, role).await;
+    let request = published.instance.request(Method::GET, &path);
+    let of_program: Value = request.bearer_auth(program).send_checked().await.json();
+    [of_role, of_program].map(|counted| counted["corrected_content"][0].get("title").cloned())
+}
+
+/// Those of `listed`, a page of what was corrected since an examination, that
+/// are annulled in another.
+fn annulled_in_another(listed: &Value) -> Vec<Value> {
+    let mut listed = listed["data"].as_array().expect("a page").clone();
+    listed.retain(|content| content.get("annulled_in").is_some());
+    listed
+}
+
 /// platform/rescoring#Question annulled in session A
 /// platform/rescoring#Question annulled in both
 /// platform/rescoring#Question corrected after it was annulled elsewhere
 /// platform/results-release#Key corrected before the release
 /// platform/results-release#Question annulled in the other session
+/// platform/results-release#Titles that the results role is told
 /// platform/examinations#Question annulled in the morning
 /// platform/examinations#Annulled question read by an invigilator
 #[tokio::test]
@@ -350,13 +456,8 @@ async fn a_question_annulled_in_one_session_is_named_in_the_others_until_it_is_t
         let path = format!("/v1/examinations/{examination}{path}");
         instance.read(&path, administrator).await
     };
-    let annulled_there = async |examination: &str| -> Vec<Value> {
-        let listed = read(examination, "/corrected-content").await;
-        let listed = listed["data"].as_array().expect("a page").iter();
-        listed
-            .filter(|content| content.get("annulled_in").is_some())
-            .cloned()
-            .collect()
+    let annulled_there = async |examination: &str| {
+        annulled_in_another(&read(examination, "/corrected-content").await)
     };
     let in_session_a = async |read: Value| -> Value {
         let shared = read["shared_items"].as_array().expect("the examinations");
@@ -369,19 +470,12 @@ async fn a_question_annulled_in_one_session_is_named_in_the_others_until_it_is_t
         .staff_session("eka@example.org", &[Role::Invigilator])
         .await;
     assert_eq!(published.close().await.status(), StatusCode::OK);
-    assert_eq!(
-        read(&published.examination, "/release").await["corrected_content"],
-        json!([])
-    );
+    let count = async || read(&published.examination, "/release").await["corrected_content"].take();
+    assert_eq!(count().await, json!([]));
 
     let path = format!("/v1/examinations/{session_a}/rescoring");
     let accepted = instance.post(&path, administrator, &annulment(&item)).await;
-    assert_eq!(
-        accepted.status(),
-        StatusCode::ACCEPTED,
-        "{}",
-        accepted.text()
-    );
+    assert_eq!(accepted.status(), StatusCode::ACCEPTED);
     ended(&session_b, 1).await;
 
     let mut listed = annulled_there(&published.examination).await;
@@ -397,9 +491,18 @@ async fn a_question_annulled_in_one_session_is_named_in_the_others_until_it_is_t
         })]
     );
     assert_eq!(session_b.scores().await, [(0.0, 1)]);
-    let named = |annulled: bool| json!([{ "id": item, "kind": "item", "title": "Oxide", "annulled": annulled }]);
-    let count = async || read(&published.examination, "/release").await["corrected_content"].take();
+    let named = |annulled: bool| {
+        json!([{
+            "id": item, "kind": "item", "title": "Oxide", "annulled": annulled, "restored": false,
+            "was_replaced": false,
+        }])
+    };
     assert_eq!(count().await, named(true));
+    let readers = readers_of_results(published, administrator).await;
+    assert_eq!(
+        titles_told(published, &readers).await,
+        [Some(json!("Oxide")), None]
+    );
     assert_eq!(
         in_session_a(read(&draft, "").await).await,
         json!([session_a, 3, 1, ["Oxide"]])
@@ -431,14 +534,54 @@ async fn a_question_annulled_in_one_session_is_named_in_the_others_until_it_is_t
         annulled_there(&published.examination).await,
         Vec::<Value>::new()
     );
-    assert_eq!(count().await, named(false));
+    assert_eq!(count().await, json!([]));
 
     let version = session_b.version_in(&faulty("C"), "faulty").await;
     let rescored = session_b.rescore(&version, "corrected").await;
     assert_eq!(rescored.status(), StatusCode::ACCEPTED);
     ended(&session_b, 3).await;
     assert_eq!(count().await, json!([]));
+    import_package(instance, &published.session, &faulty("A")).await;
+    assert_eq!(count().await, named(false));
+    assert_eq!(titles_told(published, &readers).await, [None, None]);
     let released = published.release(administrator, None).await;
     assert_eq!(released.status(), StatusCode::OK);
     assert_eq!(count().await, Value::Null);
+}
+
+/// platform/rescoring#Question mended after everyone got its points
+/// platform/results-release#Question annulled here and then mended
+#[tokio::test]
+async fn a_question_annulled_here_and_mended_is_listed_as_annulled_and_keeps_nobody_from_a_release()
+{
+    let session = sat(1, &[Some("C")]).await;
+    let published = &session.published;
+    let (instance, administrator) = (&published.instance, &session.administrator);
+    let item = item_of(&session, "faulty").await;
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    let annulled = session.rescore_by(&annulment(&item), "annulment").await;
+    assert_eq!(annulled.status(), StatusCode::ACCEPTED);
+    ended(&session, 1).await;
+    // Of the question, whether it is annulled here, and how many the release
+    // names.
+    let said = async || -> Value {
+        let [listed, counted] = ["corrected-content", "release"]
+            .map(|what| format!("/v1/examinations/{}/{what}", published.examination));
+        let listed = instance.read(&listed, administrator).await;
+        let mut rows = listed["data"].as_array().expect("a page").iter();
+        let row = rows.find(|row| row["id"] == item).expect("the question");
+        let counted = instance.read(&counted, administrator).await;
+        let named = counted["corrected_content"].as_array().map(Vec::len);
+        json!([row["annulled_here"], named])
+    };
+
+    let version = session.version_in(&faulty("C"), "faulty").await;
+    assert_eq!(said().await, json!([true, 0]));
+
+    let rescored = session.rescore(&version, "corrected").await;
+    assert_eq!(rescored.status(), StatusCode::ACCEPTED);
+    ended(&session, 2).await;
+    assert_eq!(session.scores().await, [(5.0, 3)]);
+    import_package(instance, &published.session, &faulty("A")).await;
+    assert_eq!(said().await, json!([false, 1]));
 }

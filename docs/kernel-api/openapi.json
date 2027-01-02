@@ -181,7 +181,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -402,7 +402,7 @@
             }
           },
           "503": {
-            "description": "The database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The database or the object store was unavailable; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -531,7 +531,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -717,7 +717,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -899,7 +899,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -1026,7 +1026,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -1172,7 +1172,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -1341,7 +1341,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -1485,7 +1485,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -1628,7 +1628,7 @@
             }
           },
           "409": {
-            "description": "The revision is not current, the item is not presented, its session control allows no comment, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `comment_not_allowed`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`",
+            "description": "The revision is not current, the item is not presented, its session control allows no comment, or the attempt is completed, or suspended but not by a client without a reason within the last 90 seconds, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `comment_not_allowed`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1678,7 +1678,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -1865,7 +1865,7 @@
             }
           },
           "409": {
-            "description": "The revision is not current, the item is not presented or is closed, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`",
+            "description": "The revision is not current, the item is not presented or is closed, or the attempt is completed, or suspended but not by a client without a reason within the last 90 seconds, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1915,7 +1915,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -2058,7 +2058,7 @@
             }
           },
           "409": {
-            "description": "The revision is not current, the item is not presented or is closed, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`",
+            "description": "The revision is not current, the item is not presented or is closed, or the attempt is completed, or suspended but not by a client without a reason within the last 90 seconds, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2108,7 +2108,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -2251,7 +2251,7 @@
             }
           },
           "409": {
-            "description": "The revision is not current, the item is not presented or is closed, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`",
+            "description": "The revision is not current, the item is not presented or is closed, or the attempt is completed, or suspended but not by a client without a reason within the last 90 seconds, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2301,7 +2301,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -2494,7 +2494,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -2678,7 +2678,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -2820,7 +2820,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -2956,7 +2956,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -2991,7 +2991,7 @@
           "results"
         ],
         "summary": "Retrieve an item of a result in a role's view",
-        "description": "An item the completed attempt presented, in the version the candidate was delivered and as the attempt presented it, in the QTI view the query names: with the rubric blocks of that view and, but in the view `candidate`, the item's declarations, processing, and feedback; and the candidate's responses, the item's outcomes, and those awaiting an external score.",
+        "description": "An item the completed attempt presented, in the version the candidate was delivered and as the attempt presented it, in the QTI view the query names: with the rubric blocks of that view and, but in the view `candidate`, the declarations, processing, feedback, and rubric blocks for others than candidates of the version that scored it; and the candidate's responses, the item's outcomes, and those awaiting an external score.",
         "operationId": "get_result_item",
         "parameters": [
           {
@@ -3110,7 +3110,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -3257,7 +3257,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -3316,7 +3316,7 @@
           {
             "name": "If-Match",
             "in": "header",
-            "description": "The `ETag` of the result as the client read it, from its `GET` or the answer to its last scores; without it, the scores are taken on any revision",
+            "description": "The `etag` of the result as the client read it, alone, in a list, or in the answer to its last scores; without it, the scores are taken on any revision",
             "required": false,
             "schema": {
               "type": "string"
@@ -3469,7 +3469,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -3504,7 +3504,7 @@
           "attempts"
         ],
         "summary": "Resume an attempt",
-        "description": "Resumes the suspended attempt, which ends a break of its candidate: its time runs again from where it stopped, and the candidate continues at the same item, or awaits the stage of an adaptive section it awaited, or continues at the stage that arrived meanwhile.",
+        "description": "Resumes the suspended attempt, which ends a break of its candidate: its time runs again from where it stopped, and the candidate continues at the same item, or awaits the stage of an adaptive section it awaited, or continues at the stage that arrived meanwhile. With `keeps_break`, an attempt whose candidate was on a break as it was suspended is on that break again instead, until they return or the limit of breaks ends it.",
         "operationId": "resume_attempt",
         "parameters": [
           {
@@ -3526,9 +3526,18 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResumeAttempt"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "The attempt, in progress, or as it stands for a repeated request",
+            "description": "The attempt, in progress, on the break it keeps, or as it stands for a repeated request",
             "content": {
               "application/json": {
                 "schema": {
@@ -3538,7 +3547,7 @@
             }
           },
           "400": {
-            "description": "The path cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3593,8 +3602,38 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
-            "description": "The attempt is in progress, or completed: `attempt_not_suspended`, `attempt_not_in_progress`",
+            "description": "The attempt is in progress, or on a break that the request keeps, or completed: `attempt_not_suspended`, `attempt_not_in_progress`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body is sent and is not `application/json`: `unsupported_media_type`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3604,7 +3643,7 @@
             }
           },
           "422": {
-            "description": "The query holds a parameter that the endpoint does not take: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "description": "The query or the body is invalid: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3624,7 +3663,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -3810,7 +3849,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -3954,7 +3993,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -4131,7 +4170,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -4290,7 +4329,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -4323,7 +4362,7 @@
           "attempts"
         ],
         "summary": "Suspend an attempt",
-        "description": "Suspends the attempt in progress: its time stops, and it refuses every request of the candidate but reading its state until it is resumed. The suspension of an attempt on its candidate's break ends the break, and the candidate waits for a client to resume the attempt. A request may send no body, or give the reason of the suspension.",
+        "description": "Suspends the attempt in progress: its time stops, and until it is resumed it refuses every request of the candidate but reading its state and, for 90 seconds unless a reason is given, a change that they made to an item before, such as a save. The suspension of an attempt on its candidate's break takes the break over: the time from then on counts as no break, and the candidate waits for a client to resume the attempt. A request may send no body, or give the reason of the suspension.",
         "operationId": "suspend_attempt",
         "parameters": [
           {
@@ -4482,7 +4521,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -4637,7 +4676,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -4832,7 +4871,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -4989,7 +5028,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -5094,7 +5133,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -5307,7 +5346,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -5518,7 +5557,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -5673,7 +5712,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -5810,7 +5849,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -6032,7 +6071,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -6056,6 +6095,163 @@
           {
             "api_credential": [
               "content:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/v1/content/{content}/deliveries": {
+      "get": {
+        "tags": [
+          "deliveries"
+        ],
+        "summary": "List the deliveries of an item or a stimulus",
+        "description": "The deliveries whose test version pins a version of the item or the stimulus, the latest first, a page at a time, each with the versions of the item that score its attempts, and whether the item is annulled there, or with the versions of the stimulus that whoever starts next is presented.",
+        "operationId": "list_content_deliveries",
+        "parameters": [
+          {
+            "name": "content",
+            "in": "path",
+            "description": "The item or the stimulus",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ContentId"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "The number of resources on the page, from 1 to 100; 100 when omitted.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The `next_cursor` of the previous page; the first page when omitted.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of the deliveries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_DeliveryOfContent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The path or the query cannot be decoded: `malformed_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API credential: `unauthenticated`",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The `Bearer` challenge of RFC 6750, section 3: its realm names the credential the endpoint takes, and its error is `invalid_token` when the request carried a bearer token"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The credential lacks the scope the operation's security requirement names: `missing_scope`; or its tenant is suspended: `tenant_suspended`",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The `Bearer` challenge of RFC 6750, section 3, whose realm is `api_credential`; for `missing_scope`, its error is `insufficient_scope` and its scope the one the operation needs"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The query is invalid: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The kernel failed; the request may be repeated: `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "description": "The seconds after which to repeat the request"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api_credential": [
+              "deliveries:read"
             ]
           }
         ]
@@ -6189,7 +6385,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -6422,7 +6618,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -6457,7 +6653,7 @@
           "content"
         ],
         "summary": "Retrieve a version of a content object",
-        "description": "The version's QTI document, byte for byte as it was submitted, through the API or in a package, but for the rules of a response processing template of the package, which stand in the place of the reference to it.",
+        "description": "The version's QTI document, byte for byte as it was submitted, through the API or in a package, but for the rules of a response processing template of the package, which stand in the place of the reference to it, and for the prefix an import puts before the identifier.",
         "operationId": "get_content_version",
         "parameters": [
           {
@@ -6569,7 +6765,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -6716,7 +6912,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -6745,22 +6941,33 @@
         ]
       }
     },
-    "/v1/content/{item}/deliveries": {
+    "/v1/content/{content}/versions/{version}/superseded-content": {
       "get": {
         "tags": [
-          "deliveries"
+          "content"
         ],
-        "summary": "List the deliveries of an item",
-        "description": "The deliveries whose test version pins a version of the item, the latest first, a page at a time, each with the versions of the item that score its attempts, and whether the item is annulled there.",
-        "operationId": "list_item_deliveries",
+        "summary": "List what a version of a test holds in an earlier version than there is",
+        "description": "The items, sections, and stimuli that the version of the test pins and that have a later version, oldest first, a page at a time: what a next version of the test could hold instead. An item finds its stimuli by their paths, so only a version stored at the path of the one pinned counts as later for a stimulus. One whose latest version is the same document in the same root is left out.",
+        "operationId": "list_superseded_content",
         "parameters": [
           {
-            "name": "item",
+            "name": "content",
             "in": "path",
-            "description": "The item",
+            "description": "The test; other content pins nothing",
             "required": true,
             "schema": {
-              "$ref": "#/components/schemas/ItemId"
+              "$ref": "#/components/schemas/ContentId"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "description": "The version's number, counted from 1",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1
             }
           },
           {
@@ -6787,11 +6994,11 @@
         ],
         "responses": {
           "200": {
-            "description": "A page of the item's deliveries",
+            "description": "A page of what has a later version",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_DeliveryOfItem"
+                  "$ref": "#/components/schemas/Page_SupersededContent"
                 }
               }
             }
@@ -6873,7 +7080,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -6896,7 +7103,7 @@
         "security": [
           {
             "api_credential": [
-              "deliveries:read"
+              "content:read"
             ]
           }
         ]
@@ -6978,7 +7185,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -7155,7 +7362,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -7337,7 +7544,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -7481,7 +7688,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -7618,7 +7825,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -7860,7 +8067,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -8005,7 +8212,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -8182,7 +8389,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -8393,7 +8600,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -8538,7 +8745,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -8573,7 +8780,7 @@
           "deliveries"
         ],
         "summary": "List what was corrected since a delivery",
-        "description": "Each item of the delivery whose latest version is later than the one that scores it there and has another document, and the delivery's test where the scoring of its latest version, or the highest score of an item it pins, differs from the one in force; the latest stored first, a page at a time. Each has what a rescoring with that version would be refused for. A fragment or a response processing template that an item includes is no part of its document.",
+        "description": "Each item of the delivery whose latest version corrects the one that scores it there, and the delivery's test where the scoring of its latest version, or the highest score of an item it pins, differs from the one in force, or where a corrected item that it pins refers to another stimulus; the latest stored first, a page at a time. Each has what a rescoring with that version would be refused for.\n\nA later version corrects an earlier one where its document is another; where a picture, a sound, or a stylesheet that the document names, a file that such a stylesheet loads, or one that a module of it may load has other bytes; and where a reference of an item leads to another stimulus. The files count as their root held them when the version was stored; what a module may load counts as other in any other root where a request of its own stored one of the versions. A fragment or a response processing template that an item includes does not count.\n\nWhat an item asks is the same in both versions where `changes` has neither `text` nor `files`. A template that is another counts as `scoring` and `text`. Of the versions that a stimulus has, `changes` tells nothing.\n\nOf a delivery that is open, also what whoever starts next is presented as it was: the test where its latest version pins a corrected stimulus, or shows another file itself; a stimulus of which its items find a corrected version that no version of the test pins yet; and a section whose latest version refers to other items.",
         "operationId": "list_corrected_content",
         "parameters": [
           {
@@ -8695,7 +8902,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -8730,7 +8937,7 @@
           "deliveries"
         ],
         "summary": "Rescore a delivery",
-        "description": "Scores the completed attempts of the delivery again, in the background, with what the body puts in place. The delivery lists what was put in place, and reports the progress until the rescoring ends, which the event `delivery.rescored` records. One asked for while another runs starts the count again, and each attempt is scored against both.\n\nA version of an item is accepted when it declares the response variables and the externally scored outcomes of the version that scores the item, and no others; at least that version's other outcome variables, each with the same cardinality and base type; and every other variable that the test reads of it; when it binds a portable custom interaction to each response that version binds one to; and when it refers only to stimuli that the delivery's test version pins. One with another highest score needs a version of the test that pins it, unless the test declares no highest score of its own, which may sum it.\n\nA version of the test is accepted when it differs from the version delivered, its title and tool name apart, in its scoring alone: its outcome declarations, its outcome processing, and the weights, variable mappings, and categories of its item references. It declares each outcome of that version, with its cardinality, base type, and `external-scored` value, and an externally scored one with its range too, and no further externally scored one. Each later version of an item that it pins is put in place with it, under the conditions above but that of the highest score.\n\nAn item is annulled unless an outcome of it is externally scored or it says no highest score, which `GET /v1/deliveries/{delivery}/annulments/{item}` tells before. A rescoring with a version of the item takes the place of its annulment; one with a version of the test leaves it annulled, with the points of the version that the test pins.\n\nWhat holds of each attempt:\n\n- One that is completed gains a result revision, `rescored`, which names the versions that scored it, also where its score stays, unless it holds nothing of what was put in place.\n- One that is open goes on with what it started with, and is scored with what was put in place once it completes. One started afterwards is presented it too.\n- What was presented stays as it was, and so does the route: a candidate who took the easier stage by a weight that was wrong keeps its items.\n- A templated item is scored by the values its candidate was shown, and a context variable by the value supplied, or else by the version's default.\n- What a CAT engine set, such as an ability, stays: the engine is asked for nothing, and the result names in `outdated_outcomes` each that it set by a score which has changed since. A last report still owed to the engine tells the scores as they become.\n- An item that the version cannot score keeps its score, and the result says why in `left_out`.\n- An external score outside the range that the version gives its outcome is let go: the outcome awaits another, and the result is not final until it has one.\n- One whose stored state cannot be used keeps its result, and counts as skipped.",
+        "description": "Scores the completed attempts of the delivery again, in the background, with what the body puts in place. The delivery lists what was put in place, and reports the progress until the rescoring ends, which the event `delivery.rescored` records. One asked for while another runs starts the count again, and each attempt is scored against both.\n\nA version of an item is accepted when it declares the response variables and the externally scored outcomes of the version that scores the item, and no others; at least that version's other outcome variables, each with the same cardinality and base type; and every other variable that the test reads of it; when it binds a portable custom interaction to each response that version binds one to; and when it refers only to stimuli that the delivery's test version pins, or one that a rescoring put in place. One with another highest score needs a version of the test that pins it, unless the test declares no highest score of its own, which may sum it.\n\nA version of the test is accepted when it differs from the version delivered, its title and tool name apart, in its scoring alone: its outcome declarations, its outcome processing, and the weights, variable mappings, and categories of its item references. It declares each outcome of that version, with its cardinality, base type, and `external-scored` value, and an externally scored one with its range too, and no further externally scored one. Each later version of an item that it pins is put in place with it, under the conditions above but that of the highest score. Whoever starts afterwards is presented each stimulus in the version that it pins, and the test's own instructions and feedback with the files that it names.\n\nAn item is annulled unless an outcome of it is externally scored or it says no highest score, which `GET /v1/deliveries/{delivery}/annulments/{item}` tells before. A rescoring with a version of the item takes the place of its annulment; one with a version of the test leaves it annulled, with the points of the version that the test pins.\n\nWhat holds of each attempt:\n\n- One that is completed gains a result revision, `rescored`, which names the versions that scored it, also where its score stays, unless it holds nothing of what was put in place.\n- One that is open goes on with what it started with, and is scored with what was put in place once it completes. One started afterwards is presented it too.\n- What was presented stays as it was, and so does the route: a candidate who took the easier stage by a weight that was wrong keeps its items.\n- A templated item is scored by the values its candidate was shown, and a context variable by the value supplied, or else by the version's default.\n- What a CAT engine set, such as an ability, stays: the engine is asked for nothing, and the result names in `outdated_outcomes` each that it set by a score which has changed since. A last report still owed to the engine tells the scores as they become.\n- An item that the version cannot score keeps its score, and the result says why in `left_out`.\n- An external score outside the range that the version gives its outcome is let go: the outcome awaits another, and the result is not final until it has one.\n- One whose stored state cannot be used keeps its result, and counts as skipped.",
         "operationId": "rescore_delivery",
         "parameters": [
           {
@@ -8880,7 +9087,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -9075,7 +9282,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -9241,7 +9448,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -9410,7 +9617,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -9570,7 +9777,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -9722,7 +9929,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -9787,9 +9994,29 @@
           "content"
         ],
         "summary": "Import a content package",
-        "description": "Creates a root holding the package's tests, sections, items, and stimuli, each as the package holds it, and its assets, each in the media type its extension gives, at their paths in the package. An item that a response processing template of the package scores holds the template's rules in the place of its reference to it. A document becomes a new version of the content object of its kind with its QTI identifier, or a new content object when the tenant has none. One that is as the latest version is, with the files and the documents it refers to, becomes none, and the root holds that version at its path. An item without a topic is given the first entry of the first classification of the purpose `discipline` in the LOM metadata of its resource. Everything is stored, or nothing is.",
+        "description": "Creates a root holding the package's tests, sections, items, and stimuli, each as the package holds it, and its assets, each in the media type its extension gives, at their paths in the package. An item that a response processing template of the package scores holds the template's rules in the place of its reference to it. A document becomes a new content object when the tenant has none of its kind with its QTI identifier. One that is as the latest version of it is, with the files and the documents it refers to, becomes no version, and the root holds that version at its path. Any other becomes a new version with `new_versions`, and is refused without: a package of somebody else may use the same identifiers for other questions, which `identifier_prefix` keeps apart. An item without a topic is given the first entry of the first classification of the purpose `discipline` in the LOM metadata of its resource. Everything is stored, or nothing is.",
         "operationId": "import_package",
         "parameters": [
+          {
+            "name": "new_versions",
+            "in": "query",
+            "description": "With `true`, a document that differs from the content of its kind with\nits QTI identifier is a new version of that content. With `false`, or\nwhen omitted, a package with such a document is refused, since it may\nbe of somebody else, who used the same identifier for another question.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "identifier_prefix",
+            "in": "query",
+            "description": "What to put before the QTI identifier of each test, section, item, and\nstimulus of the package, in the documents stored, which keeps them\napart from others with the same identifiers, such as `physics-`. A\nlater package of the same source with the same prefix finds them again.\nAn identifier takes at most 1,024 bytes with it.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 1024,
+              "minLength": 1
+            }
+          },
           {
             "name": "Idempotency-Key",
             "in": "header",
@@ -9828,7 +10055,7 @@
             }
           },
           "400": {
-            "description": "The body cannot be received whole: `malformed_request`",
+            "description": "The query cannot be decoded, or the body cannot be received whole: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9883,6 +10110,16 @@
               }
             }
           },
+          "409": {
+            "description": "Content of the tenant has the QTI identifiers of documents that differ from it, which `identifiers_in_use` lists, and `new_versions` is not `true`: `qti_identifier_in_use`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "413": {
             "description": "The package is longer than 128 MiB: `body_too_large`; or has not arrived within 10 minutes: `body_too_slow`",
             "content": {
@@ -9904,7 +10141,7 @@
             }
           },
           "422": {
-            "description": "The package is invalid: `invalid_content`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "description": "The package is invalid, or with `identifier_prefix` an identifier of it is too long, or a test of it names a section document by the identifier the document declares and not by that of the reference: `invalid_content`; or a query parameter is invalid: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9924,7 +10161,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -10089,7 +10326,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -10249,7 +10486,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -10387,7 +10624,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -10704,6 +10941,7 @@
           "preview",
           "status",
           "revision",
+          "etag",
           "reason",
           "revised_at",
           "scored_test_version",
@@ -10720,7 +10958,7 @@
           "annulled_items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ItemId"
+              "$ref": "#/components/schemas/ItemInAnnulment"
             },
             "description": "The items annulled as of the revision that the candidate was given, in\norder of item: they have the points of each, whatever they answered,\nand of one they never opened, which `items` leaves out, too."
           },
@@ -10756,6 +10994,10 @@
           },
           "delivery": {
             "$ref": "#/components/schemas/DeliveryId"
+          },
+          "etag": {
+            "type": "string",
+            "description": "The entity tag of the revision, as the `ETag` of the result: scores\nare supplied on it with `If-Match`."
           },
           "id": {
             "$ref": "#/components/schemas/ResultId"
@@ -10816,7 +11058,7 @@
           },
           "status": {
             "$ref": "#/components/schemas/ResultStatus",
-            "description": "Whether it awaited a score from outside the kernel as of the\nrevision."
+            "description": "Whether it awaited anything as of the revision."
           },
           "test_outcomes": {
             "type": "object",
@@ -10849,7 +11091,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The test's outcomes whose value rests on a score still awaited, of an\nitem or of the test, in the order declared: those of\n`awaiting_scores`, and each that a rule of outcome processing reads\nfrom such a score, or sets where one decides whether it does. Until a\nscore is given, its outcome holds the value it starts with, 0 unless\ndeclared otherwise, so a total that counts it is no result yet. An\nitem whose processing stopped awaits its scores, and where outcome\nprocessing stopped, every outcome does. One that reads an answer that\nthe kernel could not read, or what only a CAT engine may have given\nits item, is among them until the item is annulled."
+            "description": "The test's outcomes whose value rests on a score still awaited, of an\nitem or of the test, in the order declared: those of\n`awaiting_scores`, and each that a rule of outcome processing reads\nfrom such a score, or sets where one decides whether it does. Until a\nscore is given, its outcome holds the value it starts with, 0 unless\ndeclared otherwise, so a total that counts it is no result yet. An\nitem whose processing stopped awaits its scores, and where outcome\nprocessing stopped, every outcome does. One that reads an answer that\nthe kernel could not read, or what only a CAT engine may have given\nits item, is among them until the item is annulled or, where its\nprocessing counts no response, each of its external scores is given."
           }
         }
       },
@@ -10976,6 +11218,10 @@
             "$ref": "#/components/schemas/CandidateBreaks",
             "description": "The breaks the candidate may take, where the attempt's PNP document\ngrants them any, while the attempt is open."
           },
+          "delivery_end_comes_first": {
+            "type": "boolean",
+            "description": "Whether that end comes before the time limits of the test and its test\nparts can have ended the attempt, were it to run on without a stop: once\nthe test's has elapsed, or that of the current test part and of every\none after it. True where neither the test nor each of those parts has a\nlimit that ends it. Absent where `seconds_until_delivery_end` is."
+          },
           "position": {
             "type": "string",
             "description": "The key of the item the candidate is at, as the item view gives it,\nwhile the attempt is open and awaits neither a stage nor the opening\nof a test part."
@@ -11040,12 +11286,17 @@
           "remaining_times",
           "items_presented",
           "items_responded",
+          "break_held",
           "created_at"
         ],
         "properties": {
           "break": {
             "$ref": "#/components/schemas/CurrentBreak",
             "description": "The break its candidate is on, while it is suspended for one."
+          },
+          "break_held": {
+            "type": "boolean",
+            "description": "Whether a client suspended it while its candidate was on a break, which\na resumption with `keeps_break` gives back."
           },
           "candidate": {
             "type": "string",
@@ -11083,7 +11334,7 @@
           "last_heard_at": {
             "type": "string",
             "format": "date-time",
-            "description": "Since when nothing has been heard of its candidate, while it is in\nprogress and that is more than 90 seconds: a page that is connected\nsends a request at least once a minute. It ends within 20 seconds of\nthe candidate's next request."
+            "description": "Since when nothing has been heard of its candidate, while it is in\nprogress, or suspended but for a break, and that is more than 90\nseconds: a page that is connected sends a request at least once a\nminute. It ends within 20 seconds of\nthe candidate's next request."
           },
           "position": {
             "type": "string",
@@ -11463,6 +11714,18 @@
           }
         }
       },
+      "ChangedPart": {
+        "type": "string",
+        "description": "A part of an item that a later version may change.\n\n- `key`: The correct responses.\n- `scoring`: All else that decides the score, such as what a wrong answer costs.\n- `text`: What a candidate reads and chooses from, and the stimuli beside it.\n- `files`: The files that this names, those that they load, and its modules.\n- `explanation`: The feedback, with its files.\n- `guide`: The rubric blocks that no candidate sees, with their files.",
+        "enum": [
+          "key",
+          "scoring",
+          "text",
+          "files",
+          "explanation",
+          "guide"
+        ]
+      },
       "ClientSuspensionReason": {
         "type": "string",
         "description": "The reasons a client suspends an attempt for.\n\n- `safe_exam_browser_required`: It refused a request of the candidate as from outside Safe Exam\n  Browser.",
@@ -11546,6 +11809,13 @@
               "$ref": "#/components/schemas/ContextVariableDescription"
             },
             "description": "Its context variables, in order of first declaration: for a test,\nits own and then those of the items its version pins, and for a\nsection document, those of the items its references name. A variable\ndeclared with another cardinality or base type elsewhere is listed\nwith each."
+          },
+          "hidden_entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HiddenEntriesDescription"
+            },
+            "description": "Each response variable of an item whose mapping holds entries that no\nanswer reaches, in document order."
           },
           "interactions": {
             "type": "array",
@@ -11645,7 +11915,7 @@
       },
       "ContentDifferenceKind": {
         "type": "string",
-        "description": "What a later version differs in: of a test each value up to `outcome_kind`, and of an item each from `outcome_missing` on.\n\n- `questions`: The items a test part or section names, or the values it gives their\n  templates.\n- `arrangement`: The parts and sections, their order, or how a candidate goes through\n  them.\n- `text`: A title, a rubric block, a test feedback, or how one is presented.\n- `outcome_missing`: The version does not declare the outcome.\n- `outcome_kind`: The version declares the outcome with another type, or lets other\n  scores be given for it.\n- `responses`: The version declares a response variable otherwise, or asks for it\n  by no portable custom interaction where the item delivered does.\n- `marks`: The version declares an externally scored outcome otherwise.\n- `passage`: The version presents a stimulus the delivery does not.\n- `points`: The version of an item has another highest score than the one that\n  the test counts or that scores the item, or cannot be annulled as\n  the item is.\n- `content`: The kernel does not deliver the version, or not in this test.",
+        "description": "What a later version differs in: of a test each value up to `outcome_kind`, of an item, one that the test pins included, each from `outcome_missing` on, and of a section `questions`.\n\n- `questions`: The items a test part or section names, or the values it gives their\n  templates.\n- `arrangement`: The parts and sections, their order, or how a candidate goes through\n  them.\n- `text`: A title, a rubric block, a test feedback, or how one is presented.\n- `outcome_missing`: The version does not declare the outcome.\n- `outcome_kind`: The version declares the outcome with another type, or lets other\n  scores be given for it.\n- `responses`: The version declares a response variable otherwise, or asks for it\n  by no portable custom interaction where the item delivered does.\n- `choice_missing`: The scoring of the version names an option, or a pair, that a\n  version which scored the delivery as a candidate started did not let\n  them choose.\n- `marks`: The version declares an externally scored outcome otherwise.\n- `passage`: The version presents a stimulus the delivery does not, or is one: it\n  goes with a version of the test that pins it.\n- `points`: The version of an item has another highest score than the one that\n  the test counts or that scores the item, or cannot be annulled as\n  the item is.\n- `content`: The kernel does not deliver the version, or not in this test.",
         "enum": [
           "questions",
           "arrangement",
@@ -11654,6 +11924,7 @@
           "outcome_missing",
           "outcome_kind",
           "responses",
+          "choice_missing",
           "marks",
           "passage",
           "points",
@@ -11944,7 +12215,7 @@
       },
       "CorrectedContent": {
         "type": "object",
-        "description": "Something corrected since a delivery was created: an item it delivers, or\nits test, whose latest version a rescoring could score its attempts by.",
+        "description": "Something corrected since a delivery was created: an item it delivers, or\nits test, whose latest version a rescoring could score its attempts by; or,\nwhile it is open, a stimulus or a section that it presents.",
         "required": [
           "id",
           "kind",
@@ -11955,6 +12226,17 @@
           "differences"
         ],
         "properties": {
+          "annulled": {
+            "type": "boolean",
+            "description": "Whether the item is annulled here, which a rescoring with the version\nalone ends. Absent but for an item."
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChangedPart"
+            },
+            "description": "What of the item the version changes, beside the one that scores it\nhere: empty where only its title, a label, or the name of a file is\nanother. Absent but for an item that the kernel delivers."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -11969,17 +12251,33 @@
           },
           "id": {
             "$ref": "#/components/schemas/ContentId",
-            "description": "The item, or the delivery's test."
+            "description": "The item, the delivery's test, the stimulus, or the section."
           },
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ItemVersion"
+              "$ref": "#/components/schemas/CorrectedItem"
             },
-            "description": "The later versions of its items that the version of the test pins,\nwhich a rescoring with it puts in place too. Absent for an item."
+            "description": "The later versions of its items that the version of the test pins,\nwhich a rescoring with it puts in place too. Absent but for the test."
           },
           "kind": {
             "$ref": "#/components/schemas/CorrectedKind"
+          },
+          "other_files": {
+            "type": "boolean",
+            "description": "Whether the version of the test shows another picture, sound, or\nstylesheet in its own instructions and feedback, or in those of its\nsections, which whoever starts after a rescoring with it is presented.\nAbsent but for the test."
+          },
+          "replaced_by": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The last rescoring that put another version in the place of one with the\nsame document and files, by its place among those that the delivery\naccepted, counted from 1. Absent where none of these scored the delivery\nbefore, and of a stimulus and a section.",
+            "minimum": 1
+          },
+          "restored_version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The number of the latest version before the one that scores the item or\nthe test here, or that presents the stimulus, of which the version has\nthe document and the files again.",
+            "minimum": 1
           },
           "root": {
             "$ref": "#/components/schemas/RootId",
@@ -11990,7 +12288,14 @@
             "items": {
               "$ref": "#/components/schemas/CorrectedScoring"
             },
-            "description": "What of the test's scoring changed, of the parts that have a name:\nempty where only other rules or labels did. Absent for an item."
+            "description": "What of the test's scoring changed, of the parts that have a name:\nempty where only other rules or labels did. Absent where none did, and\nbut for the test."
+          },
+          "stimuli": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CorrectedStimulus"
+            },
+            "description": "The stimuli that the version of the test pins, in a later version than\nthe delivery presents or of a later version of an item, which whoever\nstarts after a rescoring with it is presented. Absent but for the test."
           },
           "title": {
             "type": "string",
@@ -11999,17 +12304,63 @@
           "version": {
             "type": "integer",
             "format": "int32",
-            "description": "The number of its latest version.",
+            "description": "The number of its latest version, and of a stimulus that of the latest\nwhich the delivery's items find.",
+            "minimum": 1
+          }
+        }
+      },
+      "CorrectedItem": {
+        "type": "object",
+        "description": "An item that a corrected version of a test pins in a later version. Each\nmember is as that of an item of the list.",
+        "required": [
+          "item",
+          "version",
+          "title"
+        ],
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChangedPart"
+            },
+            "description": "What of the item the version changes. Absent where the kernel does not\ndeliver it."
+          },
+          "item": {
+            "$ref": "#/components/schemas/ItemId",
+            "description": "The item."
+          },
+          "replaced_by": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The last rescoring of this delivery that put another in its place, if\none did.",
+            "minimum": 1
+          },
+          "restored_version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The number of the earlier version that it is again, if it is one.",
+            "minimum": 1
+          },
+          "title": {
+            "type": "string",
+            "description": "The title of the version."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The number of the version.",
             "minimum": 1
           }
         }
       },
       "CorrectedKind": {
         "type": "string",
-        "description": "What of a delivery a corrected version is of.",
+        "description": "What of a delivery a corrected version is of.\n\n- `stimulus`: It goes with a version of the test that pins it.\n- `section`: Its latest version refers to other items, which no rescoring brings.",
         "enum": [
           "item",
-          "test"
+          "test",
+          "stimulus",
+          "section"
         ]
       },
       "CorrectedScoring": {
@@ -12019,6 +12370,46 @@
           "conversion_table",
           "pass_mark",
           "weight"
+        ]
+      },
+      "CorrectedStimulus": {
+        "type": "object",
+        "description": "A stimulus that a corrected version of a test brings.",
+        "required": [
+          "stimulus",
+          "version",
+          "title"
+        ],
+        "properties": {
+          "restored_version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The number of the earlier version that it is again, if it is one.",
+            "minimum": 1
+          },
+          "stimulus": {
+            "$ref": "#/components/schemas/StimulusId",
+            "description": "The stimulus."
+          },
+          "title": {
+            "type": "string",
+            "description": "The title of the version."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The number of the version.",
+            "minimum": 1
+          }
+        }
+      },
+      "Cost": {
+        "type": "string",
+        "description": "What an answer takes from the score.\n\n- `nothing`: Nothing.\n- `not_shown`: Perhaps points: the rules hold what can take some, and do not show\n  when they do.\n- `points`: Points.",
+        "enum": [
+          "nothing",
+          "not_shown",
+          "points"
         ]
       },
       "CreateDelivery": {
@@ -12263,9 +12654,9 @@
         "description": "The identifier of a delivery.",
         "pattern": "^dlv_[0-7][0-9a-hjkmnp-tv-z]{25}$"
       },
-      "DeliveryOfItem": {
+      "DeliveryOfContent": {
         "type": "object",
-        "description": "A delivery whose test version pins a version of an item.",
+        "description": "A delivery whose test version pins a version of an item or a stimulus.",
         "required": [
           "delivery",
           "versions",
@@ -12287,7 +12678,7 @@
               "format": "int32",
               "minimum": 1
             },
-            "description": "The number of each version of the item that scores its attempts, in\norder: the one the last rescoring with the item put in place, or else\nthose the test version pins.",
+            "description": "The number of each version, in order: of an item those that score its\nattempts, the one the last rescoring with the item put in place, or\nelse those the test version pins; of a stimulus those that whoever\nstarts next is presented, which the last version of the test pins that\na rescoring put in place, or else the one it delivers.",
             "minItems": 1
           }
         }
@@ -12625,6 +13016,89 @@
           }
         }
       },
+      "HiddenEntriesDescription": {
+        "type": "object",
+        "description": "The entries that no answer reaches in the mapping of a response variable.",
+        "required": [
+          "variable",
+          "keys"
+        ],
+        "properties": {
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The `map-key` of each, in document order: an entry before it matches\nevery answer that it matches, and gives another value."
+          },
+          "variable": {
+            "type": "string",
+            "description": "The response variable."
+          }
+        }
+      },
+      "IdentifierInUse": {
+        "type": "object",
+        "description": "A document of a package, and the content that has its QTI identifier.",
+        "required": [
+          "file",
+          "qti_identifier",
+          "title",
+          "content",
+          "content_title",
+          "version"
+        ],
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/ContentId",
+            "description": "The content of its kind that has the identifier."
+          },
+          "content_title": {
+            "type": "string",
+            "description": "The title of the latest version of that content."
+          },
+          "file": {
+            "type": "string",
+            "description": "The path of the document in the package."
+          },
+          "qti_identifier": {
+            "type": "string",
+            "description": "Its QTI identifier, with the prefix that the import gives it."
+          },
+          "title": {
+            "type": "string",
+            "description": "Its title."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The number of that version.",
+            "minimum": 1
+          }
+        }
+      },
+      "IdentifiersInUse": {
+        "type": "object",
+        "description": "The documents of a package that differ from the content that has their QTI\nidentifiers.",
+        "required": [
+          "count",
+          "documents"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "description": "How many there are.",
+            "minimum": 1
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IdentifierInUse"
+            },
+            "description": "The first 100 of them: tests, sections, items, and stimuli, each kind\nby path."
+          }
+        }
+      },
       "Import": {
         "type": "object",
         "description": "What an import placed in its root, each content object as of the version\nthe import stored, or found unchanged.",
@@ -12658,7 +13132,7 @@
             "items": {
               "$ref": "#/components/schemas/Restored"
             },
-            "description": "The content objects of which the import stored a version with the\ndocument of an earlier one, which a later version had replaced."
+            "description": "The content objects of which the import stored a version with the\ndocument and the files of an earlier one, which a later version had\nreplaced."
           },
           "root": {
             "$ref": "#/components/schemas/RootId",
@@ -12818,6 +13292,26 @@
         "type": "string",
         "description": "The identifier of an item.",
         "pattern": "^itm_[0-7][0-9a-hjkmnp-tv-z]{25}$"
+      },
+      "ItemInAnnulment": {
+        "type": "object",
+        "description": "An item annulled in a result.",
+        "required": [
+          "item",
+          "rescoring"
+        ],
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/ItemId",
+            "description": "The item."
+          },
+          "rescoring": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The rescoring that annulled it, by its place among those that the\ndelivery accepted, counted from 1.",
+            "minimum": 1
+          }
+        }
       },
       "ItemProcessing": {
         "type": "string",
@@ -13476,7 +13970,7 @@
           }
         }
       },
-      "Page_DeliveryOfItem": {
+      "Page_DeliveryOfContent": {
         "type": "object",
         "description": "A page of a list.",
         "required": [
@@ -13486,7 +13980,7 @@
           "data": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/DeliveryOfItem"
+              "$ref": "#/components/schemas/DeliveryOfContent"
             },
             "description": "The resources of the page."
           },
@@ -13507,6 +14001,26 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ReferringContent"
+            },
+            "description": "The resources of the page."
+          },
+          "next_cursor": {
+            "type": "string",
+            "description": "The cursor of the next page, present when another page follows."
+          }
+        }
+      },
+      "Page_SupersededContent": {
+        "type": "object",
+        "description": "A page of a list.",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupersededContent"
             },
             "description": "The resources of the page."
           },
@@ -13581,7 +14095,7 @@
           },
           "presented_unchosen": {
             "type": "boolean",
-            "description": "Whether an attempt that is given no value of that variable is presented\nthe part, by the variable's default or because its `qti-pre-condition`\ndoes not ask whether it is NULL; stated with `chosen_by`."
+            "description": "Whether an attempt that is given no value of that variable is presented\nthe part, because the variable's default holds its identifier; stated\nwith `chosen_by`."
           },
           "sections": {
             "type": "array",
@@ -13606,19 +14120,19 @@
       },
       "PenaltyDescription": {
         "type": "object",
-        "description": "That a wrong answer takes points away, or may.",
+        "description": "That a wrong answer, or none, takes points away, or may.",
         "required": [
-          "shown",
-          "spares_blanks"
+          "wrong_answer",
+          "no_answer"
         ],
         "properties": {
-          "shown": {
-            "type": "boolean",
-            "description": "Whether each of these items shows that one does. Otherwise the rules of\none hold what can take points away, and do not show when they do."
+          "no_answer": {
+            "$ref": "#/components/schemas/Cost",
+            "description": "What a question left unanswered takes: `points` where one shows it."
           },
-          "spares_blanks": {
-            "type": "boolean",
-            "description": "Whether the documents show that no answer takes none away."
+          "wrong_answer": {
+            "$ref": "#/components/schemas/Cost",
+            "description": "What a wrong answer takes: `points` where each question of which one\ntakes some shows it."
           }
         }
       },
@@ -13894,6 +14408,10 @@
             },
             "description": "Each invalid field, content diagnostic, or refused response, when\nthere are any."
           },
+          "identifiers_in_use": {
+            "$ref": "#/components/schemas/IdentifiersInUse",
+            "description": "With `qti_identifier_in_use` of a package: its documents that differ\nfrom the content that has their QTI identifiers."
+          },
           "position": {
             "type": "string",
             "description": "With `position_expired`: the position of the last event of the log,\nto read after once the resources are read again."
@@ -13926,7 +14444,7 @@
       },
       "ProblemCode": {
         "type": "string",
-        "description": "The stable, machine-readable condition of a problem. Each code has one status, and the codes are ordered by status.\n\n- `malformed_request`: The path or the query cannot be decoded, or the body cannot be received\n  whole or is not JSON within its bounds.\n- `unauthenticated`: No credential, or one that is unknown, revoked, or expired;\n  `WWW-Authenticate` holds the challenge.\n- `missing_scope`: The credential lacks the scope the operation needs, which `detail` and\n  `WWW-Authenticate` name.\n- `tenant_suspended`: The tenant of the API credential, the candidate session token, or\n  the asset URL is suspended.\n- `grant_expired`: An asset URL has expired; a newly retrieved item carries a valid one.\n- `safe_exam_browser_required`: A candidate request of an open attempt of a delivery taken in Safe\n  Exam Browser lacks the hashes of its keys.\n- `breaks_not_granted`: The PNP document of the attempt grants its candidate no breaks.\n- `not_found`: No endpoint or resource at the path, or an identifier of another type,\n  whose expected type `detail` states.\n- `method_not_allowed`: No endpoint at the path takes the request's method; `Allow` names\n  those that one takes.\n- `request_timeout`: The body stopped arriving, or a short one did not arrive in time; the\n  request may be sent again.\n- `path_in_use`: The path of the root already holds another content object or an\n  asset, or lies in the directory of an item or a section placed there.\n- `qti_identifier_in_use`: Content of the same kind already has the QTI identifier.\n- `content_in_use`: A delivery, a test version, or the latest version of other content\n  references the content object, which therefore stays; `referenced_by`\n  lists them.\n- `delivery_closed`: The delivery is closed, so it starts no new attempt, and its end and\n  its keys of Safe Exam Browser do not change; or the last of its\n  scheduled test parts has closed, so it starts none either.\n- `nothing_presented`: The attempt would present no item with the context values given, so\n  it does not start: the pre-conditions of the test pass over every test\n  part that has not closed, as for a candidate who has chosen none.\n- `delivery_in_use`: An attempt of the delivery is open, so the delivery stays.\n- `attempt_started`: An attempt of the delivery has started, so the schedule of its test\n  parts does not change.\n- `attempt_not_in_progress`: The attempt is completed, so nothing in it can change and it has no\n  current item.\n- `attempt_suspended`: The attempt is suspended, so it accepts no change but its\n  resumption, its termination, time granted, or its candidate's return\n  from a break.\n- `attempt_not_suspended`: The attempt is not suspended, so it cannot be resumed.\n- `breaks_used_up`: The breaks of the attempt have taken the time its delivery allows\n  them, so its candidate takes no further one.\n- `timed_unit_ended`: The timed unit has ended, the candidate has left it for good, or the\n  attempt does not present it, so time granted to it would give the\n  candidate none.\n- `stale_revision`: A candidate's change states an item session revision that is no longer\n  current; `current_revision` gives the current one.\n- `stale_position`: A candidate's move states a position that is no longer current;\n  `detail` names the current one.\n- `stale_version`: The version to store follows one that is no longer the latest of its\n  content object.\n- `item_not_open`: The item is not presented, or is closed, so its responses cannot\n  change.\n- `move_not_available`: The move goes where the test part does not let the candidate go.\n- `minimum_time_not_elapsed`: The move or the end leaves a timed unit before its minimum time has\n  passed; `seconds_until_allowed` gives the seconds until it has.\n- `items_unanswered`: The end waits for every answer, and questions the candidate can still\n  answer are not answered; the detail names those within their reach.\n- `simultaneous_submission`: The test part submits its items together when it ends, so an item\n  is not submitted on its own.\n- `comment_not_allowed`: The item's session control allows no comment.\n- `attempt_not_completed`: The attempt is not completed, so it has no review.\n- `awaiting_stage`: The attempt awaits the next stage of an adaptive section from its\n  CAT engine, so it presents no item until the stage arrives.\n- `awaiting_opening`: The attempt awaits the opening of a scheduled test part, so it\n  presents no item until the part opens.\n- `position_expired`: Events after the position are deleted; `position` is the one to read\n  after once the resources are read again.\n- `precondition_failed`: The resource was changed since the client read it: its entity tag\n  is none the request's `If-Match` names.\n- `body_too_large`: The body is longer than the endpoint takes.\n- `body_too_slow`: A package or a file did not arrive in the time the endpoint gives it,\n  so it is too long for the client's connection.\n- `unsupported_media_type`: The body is not in the media type the endpoint takes.\n- `invalid_request`: Request fields are missing or invalid; `errors` names each.\n- `invalid_content`: The submitted document does not validate; `errors` lists each fault.\n- `content_not_deliverable`: The kernel does not deliver the version of the test or of the item,\n  as `detail` says: it presents no item, uses what the kernel does not\n  run, or holds an adaptive section that the kernel cannot create on\n  its CAT engine. `errors` lists each element whose behaviour a vendor\n  defines.\n- `cat_engine_refused`: A CAT engine or its token endpoint is at an address the kernel does\n  not call: one without HTTPS, or an internal one.\n- `item_pool_mismatch`: The item pool a CAT engine reports for an adaptive section differs from\n  the items the section references; `errors` names each item.\n- `invalid_response`: A response is not a value the item accepts, or breaks a constraint of its\n  interaction; `errors` names each response, once for each constraint it\n  breaks; or the responses of the attempt would take too much together.\n- `idempotency_key_reused`: The idempotency key was used for a different request within 24 hours.\n- `precondition_required`: The change carries no `If-Match`, which every change by merge patch\n  needs.\n- `internal_error`: The kernel failed; the request may be repeated.\n- `cat_engine_failed`: A CAT engine or its token endpoint could not be reached, or did not\n  accept a call; the request may be repeated.\n- `temporarily_unavailable`: The instance is at work on what other requests sent, did not record in\n  time what the request stored, had no answer in time from the database or\n  the object store, or has yet to record the outage after which it serves\n  again; the request may be repeated, to this instance or to another,\n  after the seconds of its `Retry-After`.",
+        "description": "The stable, machine-readable condition of a problem. Each code has one status, and the codes are ordered by status.\n\n- `malformed_request`: The path or the query cannot be decoded, or the body cannot be received\n  whole or is not JSON within its bounds.\n- `unauthenticated`: No credential, or one that is unknown, revoked, or expired;\n  `WWW-Authenticate` holds the challenge.\n- `missing_scope`: The credential lacks the scope the operation needs, which `detail` and\n  `WWW-Authenticate` name.\n- `tenant_suspended`: The tenant of the API credential, the candidate session token, or\n  the asset URL is suspended.\n- `grant_expired`: An asset URL has expired; a newly retrieved item carries a valid one.\n- `safe_exam_browser_required`: A candidate request of an open attempt of a delivery taken in Safe\n  Exam Browser lacks the hashes of its keys.\n- `breaks_not_granted`: The PNP document of the attempt grants its candidate no breaks.\n- `not_found`: No endpoint or resource at the path, or an identifier of another type,\n  whose expected type `detail` states.\n- `method_not_allowed`: No endpoint at the path takes the request's method; `Allow` names\n  those that one takes.\n- `request_timeout`: The body stopped arriving, or a short one did not arrive in time; the\n  request may be sent again.\n- `path_in_use`: The path of the root already holds another content object or an\n  asset, or lies in the directory of an item or a section placed there.\n- `qti_identifier_in_use`: Content of the same kind already has the QTI identifier; of a\n  package, `identifiers_in_use` lists what has those of its documents.\n- `content_in_use`: A delivery, a test version, or the latest version of other content\n  references the content object, which therefore stays; `referenced_by`\n  lists them.\n- `delivery_closed`: The delivery is closed, so it starts no new attempt, and its end and\n  its keys of Safe Exam Browser do not change; or the last of its\n  scheduled test parts has closed, so it starts none either.\n- `nothing_presented`: The attempt would present no item with the context values given, so\n  it does not start: the pre-conditions of the test pass over every test\n  part that has not closed, as for a candidate who has chosen none.\n- `delivery_in_use`: An attempt of the delivery is open, so the delivery stays.\n- `attempt_started`: An attempt of the delivery has started, so the schedule of its test\n  parts does not change.\n- `attempt_not_in_progress`: The attempt is completed, so nothing in it can change and it has no\n  current item.\n- `attempt_suspended`: The attempt is suspended, so it accepts no change but its\n  resumption, its termination, time granted, its candidate's return\n  from a break, or, for 90 seconds after a client suspended it without\n  a reason, what its candidate did at an item before.\n- `attempt_not_suspended`: The attempt is not suspended, so it cannot be resumed.\n- `breaks_used_up`: The breaks of the attempt have taken the time its delivery allows\n  them, so its candidate takes no further one.\n- `timed_unit_ended`: The timed unit has ended, the candidate has left it for good, or the\n  attempt does not present it, so time granted to it would give the\n  candidate none.\n- `stale_revision`: A candidate's change states an item session revision that is no longer\n  current; `current_revision` gives the current one.\n- `stale_position`: A candidate's move states a position that is no longer current;\n  `detail` names the current one.\n- `stale_version`: The version to store follows one that is no longer the latest of its\n  content object.\n- `item_not_open`: The item is not presented, or is closed, so its responses cannot\n  change.\n- `move_not_available`: The move goes where the test part does not let the candidate go.\n- `minimum_time_not_elapsed`: The move or the end leaves a timed unit before its minimum time has\n  passed; `seconds_until_allowed` gives the seconds until it has.\n- `items_unanswered`: The end waits for every answer, and questions the candidate can still\n  answer are not answered; the detail names those within their reach.\n- `simultaneous_submission`: The test part submits its items together when it ends, so an item\n  is not submitted on its own.\n- `comment_not_allowed`: The item's session control allows no comment.\n- `attempt_not_completed`: The attempt is not completed, so it has no review.\n- `awaiting_stage`: The attempt awaits the next stage of an adaptive section from its\n  CAT engine, so it presents no item until the stage arrives.\n- `awaiting_opening`: The attempt awaits the opening of a scheduled test part, so it\n  presents no item until the part opens.\n- `position_expired`: Events after the position are deleted; `position` is the one to read\n  after once the resources are read again.\n- `precondition_failed`: The resource was changed since the client read it: its entity tag\n  is none the request's `If-Match` names.\n- `body_too_large`: The body is longer than the endpoint takes.\n- `body_too_slow`: A package or a file did not arrive in the time the endpoint gives it,\n  so it is too long for the client's connection.\n- `unsupported_media_type`: The body is not in the media type the endpoint takes.\n- `invalid_request`: Request fields are missing or invalid; `errors` names each.\n- `invalid_content`: The submitted document does not validate; `errors` lists each fault.\n- `content_not_deliverable`: The kernel does not deliver the version of the test or of the item,\n  as `detail` says: it presents no item, uses what the kernel does not\n  run, or holds an adaptive section that the kernel cannot create on\n  its CAT engine. `errors` lists each element whose behaviour a vendor\n  defines.\n- `cat_engine_refused`: A CAT engine or its token endpoint is at an address the kernel does\n  not call: one without HTTPS, or an internal one.\n- `item_pool_mismatch`: The item pool a CAT engine reports for an adaptive section differs from\n  the items the section references; `errors` names each item.\n- `invalid_response`: A response is not a value the item accepts, or breaks a constraint of its\n  interaction; `errors` names each response, once for each constraint it\n  breaks; or the responses of the attempt would take too much together.\n- `idempotency_key_reused`: The idempotency key was used for a different request within 24 hours.\n- `precondition_required`: The change carries no `If-Match`, which every change by merge patch\n  needs.\n- `internal_error`: The kernel failed; the request may be repeated.\n- `cat_engine_failed`: A CAT engine or its token endpoint could not be reached, or did not\n  accept a call; the request may be repeated.\n- `temporarily_unavailable`: The instance is at work on what other requests sent, did not record in\n  time what the request stored, found the database or the object store\n  unavailable, or has yet to record the outage after which it serves\n  again; the request may be repeated, to this instance or to another,\n  after the seconds of its `Retry-After`.",
         "enum": [
           "malformed_request",
           "unauthenticated",
@@ -14298,6 +14816,35 @@
           }
         }
       },
+      "RescoringTakenIn": {
+        "type": "object",
+        "description": "A rescoring that a revision of a result took in, with the versions that it\nput in place: none of an item that the candidate was not given or that it\nleft out, nor one taken back by another before the revision.",
+        "required": [
+          "number",
+          "replacements"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Its place among those that the delivery accepted, counted from 1.",
+            "minimum": 1
+          },
+          "replacements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemVersion"
+            },
+            "description": "Each item whose version it put in place, and that version."
+          },
+          "test_version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The version of the test that it put in place; absent where it put none.\nThe next in the list may have put another in its place.",
+            "minimum": 1
+          }
+        }
+      },
       "ResourceType": {
         "type": "string",
         "description": "The type of the resource an event concerns.",
@@ -14328,7 +14875,7 @@
       },
       "Restored": {
         "type": "object",
-        "description": "A content object that an import gave the document of an earlier version.",
+        "description": "A content object that an import gave the document and the files of an\nearlier version.",
         "required": [
           "content",
           "version"
@@ -14341,7 +14888,7 @@
           "version": {
             "type": "integer",
             "format": "int32",
-            "description": "The number of the latest earlier version with the document.",
+            "description": "The number of the latest earlier version with them.",
             "minimum": 1
           }
         }
@@ -14384,7 +14931,7 @@
           },
           "markup": {
             "type": "string",
-            "description": "The item version the candidate was delivered, as QTI XML, as the\nattempt presented it, its choices in their order and the values drawn\nfor it in their places, with path-absolute asset URLs. It holds the\nrubric blocks of the view and, but in the view `candidate`, its\ndeclarations, processing, and feedback."
+            "description": "The item version the candidate was delivered, as QTI XML, as the\nattempt presented it, its choices in their order and the values drawn\nfor it in their places, with path-absolute asset URLs. It holds the\nrubric blocks of the view and, but in the view `candidate`, the\ndeclarations, the processing, the feedback, and the rubric blocks that\nno candidate sees of the version that scored it. Where a rescoring put\nthat version in place and it asks otherwise, of its body only the blocks\ndirectly in it are given, each after the answer it follows there."
           },
           "outcomes": {
             "type": "object",
@@ -14421,11 +14968,21 @@
       },
       "ResultStatus": {
         "type": "string",
-        "description": "Whether a result awaits what only a client can give: a score from outside the kernel, or a version whose processing ends.\n\n- `pending_external_scoring`: An item, or the test, awaits the score of an outcome it declares\n  externally scored, or its processing stopped, or an outcome of the\n  test rests on an answer that the kernel could not read.\n- `final`: Every outcome has its value.",
+        "description": "Whether a result awaits anything: a score from outside the kernel, which a client gives or a CAT engine answers to a last report, a version whose processing ends, or the annulment of an item whose answer the kernel could not read.\n\n- `pending_external_scoring`: An item, or the test, awaits the score of an outcome it declares\n  externally scored, or its processing stopped, or an outcome of the\n  test rests on an answer that the kernel could not read.\n- `final`: Every outcome has its value.",
         "enum": [
           "pending_external_scoring",
           "final"
         ]
+      },
+      "ResumeAttempt": {
+        "type": "object",
+        "description": "A request to resume an attempt; a request without a body keeps no break.",
+        "properties": {
+          "keeps_break": {
+            "type": "boolean",
+            "description": "Whether a break of its candidate that the suspension took over goes on:\nthe attempt is then on that break again, with the time of breaks that\nwas left at the suspension, and one that is on a break already is\nrefused. `false` when omitted."
+          }
+        }
       },
       "ReturnFromBreak": {
         "type": "object",
@@ -14499,7 +15056,12 @@
           },
           "markup": {
             "type": "string",
-            "description": "The item as QTI XML, as the candidate was shown it, in the version\ndelivered, which a rescoring leaves as it was, without catalogs,\nwith the feedback its final outcomes make visible where the review\npolicy shows solutions and the effective `show-feedback` is true or\nthe item is adaptive, and with path-absolute asset URLs."
+            "description": "The item as QTI XML, as the candidate was shown it, in the version\ndelivered, without catalogs, with path-absolute asset URLs, and, where\nthe review policy shows solutions and the effective `show-feedback` is\ntrue or the item is adaptive, with the feedback its final outcomes make\nvisible. The feedback is that of the version that scored the item. Where\na rescoring put it in place and it asks otherwise, of its body only the\nblocks directly in it are given, each after the answer it follows there."
+          },
+          "maximum_score": {
+            "type": "number",
+            "format": "double",
+            "description": "Where `outcomes` is given: the greatest value the item declares its\n`SCORE` normally takes, where it does, or the points of the item, where\nit is annulled."
           },
           "number": {
             "type": "integer",
@@ -14585,9 +15147,9 @@
           },
           {
             "type": "object",
-            "description": "The item versions the item sessions were re-evaluated against, and the\nversion of the test whose scoring the test was: neither, where a\nrescoring annulled an item, which `annulled_items` says.",
+            "description": "The versions that rescorings put in place, of items and of the test.\nAn annulment puts none in place: `annulled_items` says it.",
             "required": [
-              "replacements",
+              "rescorings",
               "kind"
             ],
             "properties": {
@@ -14597,18 +15159,12 @@
                   "rescoring"
                 ]
               },
-              "replacements": {
+              "rescorings": {
                 "type": "array",
                 "items": {
-                  "$ref": "#/components/schemas/ItemVersion"
+                  "$ref": "#/components/schemas/RescoringTakenIn"
                 },
-                "description": "Each item and the version it was re-evaluated against."
-              },
-              "test_version": {
-                "type": "integer",
-                "format": "int32",
-                "description": "The version of the test; absent where its scoring stayed.",
-                "minimum": 1
+                "description": "Each rescoring that put a version in place, in the order accepted."
               }
             }
           },
@@ -14857,7 +15413,7 @@
           "closes_at": {
             "type": "string",
             "format": "date-time",
-            "description": "When the part closes, an RFC 3339 time after `opens_at`: the kernel\nends it with the responses recorded, whether or not the candidate is\nconnected. It closes later for an attempt by its additional time, and\nby the time it was suspended or granted in the part, stood still there\nin an outage of the kernel, or stayed in the one before after\n`opens_at`."
+            "description": "When the part closes, an RFC 3339 time after `opens_at`: the kernel\nends it with the responses recorded, whether or not the candidate is\nconnected. It closes later for an attempt by its additional time; by\nthe time granted to the part, or to the test while the attempt is in\nthe part; and by the time the attempt was suspended in the part, stood\nstill there in an outage of the kernel, or stayed in the one before\nafter `opens_at`."
           },
           "opens_at": {
             "type": "string",
@@ -14935,7 +15491,7 @@
           },
           "penalty": {
             "$ref": "#/components/schemas/PenaltyDescription",
-            "description": "What a wrong answer to an item it holds itself costs; absent where the\ndocuments of its items show that none takes points away."
+            "description": "What a wrong answer to an item it holds itself takes, and no answer;\nabsent where the documents of its items show that neither takes points."
           },
           "presented": {
             "type": "integer",
@@ -15144,6 +15700,49 @@
         ],
         "description": "An item after its submission."
       },
+      "SupersededContent": {
+        "type": "object",
+        "description": "An item, a section, or a stimulus that a version of a test pins in an\nearlier version than its latest.",
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "version",
+          "latest_version"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/ContentId",
+            "description": "Its identifier."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ContentKind",
+            "description": "The kind of content."
+          },
+          "latest_version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The number of its latest version; for a stimulus, the latest stored at\nthe path of the one pinned.",
+            "minimum": 2
+          },
+          "restored_version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The number of the latest version before the one pinned of which the\nlatest has the document and the files again. Absent where there is none.",
+            "minimum": 1
+          },
+          "title": {
+            "type": "string",
+            "description": "The title of the version pinned."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The number of the version pinned, the earliest of several.",
+            "minimum": 1
+          }
+        }
+      },
       "SuppliedScore": {
         "type": "object",
         "description": "The score of one outcome.",
@@ -15293,6 +15892,10 @@
             },
             "description": "Its test parts."
           },
+          "penalty": {
+            "$ref": "#/components/schemas/PenaltyDescription",
+            "description": "What the rules of the test itself may take for a wrong answer, and for\nnone, beside what those of its items do; absent where they take nothing."
+          },
           "shows_solutions": {
             "type": "boolean",
             "description": "Whether a review can show the solution of any of its questions: the\nitem session control in force for it has `allow-review` and\n`show-solution` true."
@@ -15426,7 +16029,7 @@
       },
       "TrailKind": {
         "type": "string",
-        "description": "What an entry of the trail records.\n\n- `item_viewed`: The candidate retrieved an item, or moved to one.\n- `response_saved`: A save of responses to an item, a play of its media, a file, or a\n  comment was applied. One repeated is not recorded again.\n- `item_submitted`: An item was submitted, by the candidate or by their move to the\n  next item.\n- `navigated`: The candidate moved to `item`, or the end of the time of the one\n  they were at moved them on, the actor then being the kernel.\n- `suspended`: A client suspended the attempt, the kernel did for a request from\n  outside Safe Exam Browser, or the candidate did, for a break at\n  `item`. Where a client suspends an attempt on a break, this one\n  entry ends the break too. With the `reason` `outage`, the time of\n  the attempt, which stayed in progress, stood still from here on.\n- `resumed`: A client resumed the attempt. With the `reason` `break`, a break\n  ended: the candidate returned from it, a client resumed the attempt,\n  or the kernel did at the limit of the breaks. With the `reason`\n  `outage`, the time of the attempt ran again.\n- `reconnected`: The candidate of an attempt in progress was heard again, of whom\n  nothing had been since `last_heard_at`, more than 90 seconds\n  before.\n- `time_granted`: A client granted `seconds` to the timed unit `unit`.\n- `time_limit_elapsed`: The maximum time of the timed unit `unit` elapsed, or the scheduled\n  test part `unit` closed, which ended it.\n- `adaptive_stage_received`: A CAT engine's stage of the adaptive section `unit` arrived.\n- `cat_engine_failure`: A call to the CAT engine of the adaptive section `unit` failed, or\n  brought a stage the section cannot take. The kernel sends it again,\n  or, once it has failed for 10 minutes, ends the section.\n- `terminated`: A client terminated the attempt.\n- `delivery_ended`: The delivery's end completed the attempt.\n- `attempt_completed`: The attempt was completed: by the candidate; by the client that\n  terminated it, or that resumed it where nothing was left to take;\n  or by the kernel, where time ended the test, as its own, the close\n  of its last scheduled part, or the delivery's end does, or where\n  its CAT engine did, with a stage of no items or by failing too\n  long.",
+        "description": "What an entry of the trail records.\n\n- `item_viewed`: The candidate retrieved an item, or moved to one.\n- `response_saved`: A save of responses to an item, a play of its media, a file, or a\n  comment was applied. One repeated is not recorded again.\n- `item_submitted`: An item was submitted, by the candidate or by their move to the\n  next item.\n- `navigated`: The candidate moved to `item`, or the end of the time of the one\n  they were at moved them on, the actor then being the kernel.\n- `suspended`: A client suspended the attempt, the kernel did for a request from\n  outside Safe Exam Browser, or the candidate did, for a break at\n  `item`. Where a client suspends an attempt on a break, this one\n  entry ends the break too, and one with the `reason` `break` by a\n  client says that its resumption gave the break back. With the\n  `reason` `outage`, the time of the attempt, which stayed in\n  progress, stood still from here on.\n- `resumed`: A client resumed the attempt. With the `reason` `break`, a break\n  ended: the candidate returned from it, a client resumed the attempt,\n  or the kernel did at the limit of the breaks. With the `reason`\n  `outage`, the time of the attempt ran again.\n- `reconnected`: The candidate of an attempt in progress was heard again, of whom\n  nothing had been since `last_heard_at`, more than 90 seconds\n  before.\n- `time_granted`: A client granted `seconds` to the timed unit `unit`.\n- `time_limit_elapsed`: The maximum time of the timed unit `unit` elapsed, or the scheduled\n  test part `unit` closed, which ended it.\n- `adaptive_stage_received`: A CAT engine's stage of the adaptive section `unit` arrived.\n- `cat_engine_failure`: A call to the CAT engine of the adaptive section `unit` failed, or\n  brought a stage the section cannot take. The kernel sends it again,\n  or, once it has failed for 10 minutes, ends the section.\n- `terminated`: A client terminated the attempt.\n- `delivery_ended`: The delivery's end completed the attempt.\n- `attempt_completed`: The attempt was completed: by the candidate; by the client that\n  terminated it, or that resumed it where nothing was left to take;\n  or by the kernel, where time ended the test, as its own, the close\n  of its last scheduled part, or the delivery's end does, or where\n  its CAT engine did, with a stage of no items or by failing too\n  long.",
         "enum": [
           "item_viewed",
           "response_saved",

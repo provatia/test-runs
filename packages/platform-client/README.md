@@ -20,7 +20,7 @@ console.log(greeting, refused);
 | Export | Holds |
 |---|---|
 | `request` | The answer to a request on the page's origin, as an `Answer`: the JSON value, or the status and problem document of a refusal, with status 0 when no answer came within the time the request states, or else 2 minutes, or 12 for a file, the request was aborted, or the body is not JSON; it never rejects |
-| `requestFile` | The answer to a request answered with a file, such as an exported package, as a `Blob`, or the refusal |
+| `requestFile` | The answer to a request answered with a file, such as an exported package, as a `Blob`, or the refusal, with the status of the success, such as 200, when the file did not arrive whole |
 | `Answer`, `RequestOptions` | The answer a request gives, and the body, media type, file, bearer token, idempotency key, abort signal, and longest time it takes |
 | `whenShownAfter` | Calls a function once a time has passed while the page is shown, and at once when a page hidden meanwhile is shown again or the device of a shown one comes online, so that a hidden page asks for nothing on a timer |
 | `Me`, `Examination`, `ObservedEntry`, `ProblemCode`, and every other schema of `docs/platform-api/openapi.json` | The requests and answers of the API, each under its schema's name |

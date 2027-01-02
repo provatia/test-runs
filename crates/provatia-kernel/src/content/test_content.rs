@@ -59,12 +59,16 @@ pub(crate) struct Replacements {
     /// The version of the test whose scoring stands in the place of that of
     /// the version delivered.
     scoring: Option<i32>,
+    /// The versions of the test whose stimuli the attempt is presented in the
+    /// place of those of the version delivered, and the last of them its own
+    /// files, in the order of their rescorings.
+    presenting: Vec<i32>,
 }
 
 impl Replacements {
     /// The replacements `pinned` and `reevaluated`, each given in any order,
-    /// the last given of an item kept, with the scoring of the test version
-    /// delivered.
+    /// the last given of an item kept, with the scoring and the stimuli of the
+    /// test version delivered.
     pub(crate) fn new(
         pinned: impl IntoIterator<Item = (ItemId, ItemReplacement)>,
         reevaluated: impl IntoIterator<Item = (ItemId, ItemReplacement)>,
@@ -74,6 +78,7 @@ impl Replacements {
             pinned: in_order(pinned.into_iter().collect()),
             reevaluated: in_order(reevaluated.into_iter().collect()),
             scoring: None,
+            presenting: Vec::new(),
         }
     }
 
@@ -86,9 +91,22 @@ impl Replacements {
         }
     }
 
-    /// The versions pinned in the place of those of the test version.
-    pub(crate) fn pinned(&self) -> &[(ItemId, ItemReplacement)] {
-        &self.pinned
+    /// These with the stimuli that `versions`, versions of the test in the
+    /// order of their rescorings, pin, and with the files of the last.
+    pub(crate) fn presenting(self, versions: Vec<i32>) -> Self {
+        Self {
+            presenting: versions,
+            ..self
+        }
+    }
+
+    /// What the attempt is presented of these: without the versions its item
+    /// sessions were re-evaluated against.
+    pub(crate) fn delivered(&self) -> Self {
+        Self {
+            reevaluated: Vec::new(),
+            ..self.clone()
+        }
     }
 
     /// The versions the attempt's item sessions were re-evaluated against.
@@ -161,7 +179,9 @@ pub(crate) async fn content(
 /// keeps: the item versions the test version pins, those of
 /// `replacements.pinned` in their place, and its content with them, with
 /// each item reference of an item of `replacements.reevaluated` carrying
-/// that version, and with the scoring of `replacements.scoring`.
+/// that version, with the scoring of `replacements.scoring`, with the files of
+/// the last of `replacements.presenting`, and with the stimuli that
+/// [`presented_stimuli`] finds.
 pub(crate) async fn replaced(
     transaction: &mut Transaction,
     cache: &ContentCache,
@@ -186,8 +206,6 @@ pub(super) async fn read(
             if replacements.reevaluated.is_empty() {
                 return Box::pin(load(source, of, test, replacements)).await;
             }
-            let base =
-                Replacements::new(replacements.pinned.clone(), []).scored_by(replacements.scoring);
             let versions = Replacements::new(
                 replacements
                     .pinned
@@ -196,8 +214,10 @@ pub(super) async fn read(
                     .copied(),
                 [],
             )
-            .scored_by(replacements.scoring);
-            let tested = Box::pin(read(source.reborrow(), of, test, &base)).await?;
+            .scored_by(replacements.scoring)
+            .presenting(replacements.presenting.clone());
+            let delivered = replacements.delivered();
+            let tested = Box::pin(read(source.reborrow(), of, test, &delivered)).await?;
             let carried = Box::pin(read(source, of, test, &versions)).await?;
             carrying(&tested, &carried, &replacements.reevaluated)
         })
@@ -434,28 +454,31 @@ pub(crate) async fn item_versions(
     .await
 }
 
-/// The `href` of the first stimulus reference of each of `items`, item
-/// versions, in order, whose stimulus the test version `test` does not pin:
-/// the stimuli a test version pins are those it was stored with, and no
-/// candidate could be shown another.
-pub(crate) async fn unpinned_stimuli(
+/// The stimuli that each of `items`, item versions, is presented with, in
+/// order, or else the `href` of the first of its stimulus references whose
+/// stimulus none of `versions` of `test` pins, the one delivered and those that
+/// rescorings put in place: the stimuli a test version pins are those it was
+/// stored with, and no candidate could be shown another.
+pub(crate) async fn item_stimuli(
     transaction: &mut Transaction,
-    test: (TestId, i32),
+    test: TestId,
+    versions: (i32, &[i32]),
     items: &[&CachedItem],
-) -> Result<Vec<Option<String>>, ApiError> {
-    let pinned = pinned_stimuli(transaction, test, items.iter().copied()).await?;
-    let is_pinned = |root: RootId, path: Option<String>| {
-        path.is_some_and(|path| pinned.contains_key(&(root, path)))
-    };
+) -> Result<Vec<Result<Vec<(StimulusId, i32)>, String>>, ApiError> {
+    let pinned = presented_stimuli(transaction, test, versions, items.iter().copied()).await?;
+    let stimulus =
+        |root: RootId, path: Option<String>| path.and_then(|path| pinned.get(&(root, path)));
     Ok(items
         .iter()
         .map(|item| {
-            let references = &item.content.item().stimulus_refs;
+            let references = item.content.item().stimulus_refs.iter();
             references
-                .iter()
                 .zip(item.stimulus_paths())
-                .find(|(_, path)| !is_pinned(item.location.root, path.clone()))
-                .map(|(stimulus_ref, _)| stimulus_ref.href.clone())
+                .map(|(stimulus_ref, path)| {
+                    let found = stimulus(item.location.root, path).copied();
+                    found.ok_or_else(|| stimulus_ref.href.clone())
+                })
+                .collect()
         })
         .collect())
 }
@@ -553,7 +576,20 @@ impl StoredTest {
     /// The section document each of its section references names, by the
     /// identifier of the reference.
     fn included_sections(&self) -> BTreeMap<Identifier, AssessmentSection> {
-        included_sections(&self.location.path, &self.document, &self.sections)
+        let included = included_sections(&self.location.path, &self.document, &self.sections);
+        let documents = included.into_iter();
+        documents
+            .map(|(reference, held)| (reference.clone(), held.section.clone()))
+            .collect()
+    }
+
+    /// The path of each of [`Self::included_sections`].
+    fn section_paths(&self) -> BTreeMap<Identifier, String> {
+        let included = included_sections(&self.location.path, &self.document, &self.sections);
+        let documents = included.into_iter();
+        documents
+            .map(|(reference, held)| (reference.clone(), held.path.clone()))
+            .collect()
     }
 }
 
@@ -587,6 +623,7 @@ fn carrying(
         pins: tested.pins.clone(),
         location: tested.location.clone(),
         sections: tested.sections.clone(),
+        section_paths: tested.section_paths.clone(),
         items,
         stimuli: tested.stimuli.clone(),
         weight: tested.weight.saturating_add(carried.weight),
@@ -609,7 +646,9 @@ async fn load(
     replacements: &Replacements,
 ) -> Result<CachedTest, ApiError> {
     let missing = || ApiError::unusable_stored("content", "a delivered version is not stored");
-    let versions = [test_version, replacements.scoring.unwrap_or(test_version)];
+    let presenting = replacements.presenting.last().copied();
+    let versions = [Some(test_version), replacements.scoring, presenting];
+    let versions: Vec<i32> = versions.into_iter().flatten().collect();
     let items = replacements.item_versions();
     let mut apart;
     let (transaction, _room) = match source {
@@ -636,12 +675,18 @@ async fn load(
         pinned.version = replacement.version.unwrap_or(pinned.version);
         annulled.extend(replacement.annulled.map(|version| (pinned.item, version)));
     }
-    let scoring = match replacements.scoring {
-        Some(version) => {
-            let scoring = StoredTest::read(transaction, (test, version)).await?;
-            Some(scoring.ok_or_else(missing)?)
-        }
-        None => None,
+    let mut replacing = async |version: Option<i32>| {
+        let Some(version) = version else {
+            return Ok(None);
+        };
+        let stored = StoredTest::read(transaction, (test, version)).await?;
+        Ok::<_, ApiError>(Some(Arc::new(stored.ok_or_else(missing)?)))
+    };
+    let scoring = replacing(replacements.scoring).await?;
+    let presenting = if presenting == replacements.scoring {
+        scoring.clone()
+    } else {
+        replacing(presenting).await?
     };
     let mut shared = BTreeMap::new();
     let mut unread = BTreeSet::new();
@@ -669,6 +714,7 @@ async fn load(
         delivered,
         annulled,
         scoring,
+        presenting,
         shared,
         read,
     };
@@ -679,7 +725,8 @@ async fn load(
         }
     }
     let items = loaded.items.values().map(|item| &**item);
-    loaded.stimuli = pinned_stimuli(transaction, (test, test_version), items).await?;
+    let presented = (test_version, &*replacements.presenting);
+    loaded.stimuli = presented_stimuli(transaction, test, presented, items).await?;
     Ok(loaded)
 }
 
@@ -693,8 +740,11 @@ struct ReadTest {
     /// The version whose points every answer to an item annulled has.
     annulled: BTreeMap<ItemId, i32>,
     /// The version that scores in the place of the delivered one, from which it
-    /// differs in its scoring alone.
-    scoring: Option<StoredTest>,
+    /// differs in its scoring and its files alone.
+    scoring: Option<Arc<StoredTest>>,
+    /// The version whose files stand in the place of those of the delivered
+    /// one, from which it differs as `scoring` does.
+    presenting: Option<Arc<StoredTest>>,
     shared: BTreeMap<(ItemId, i32), Arc<CachedItem>>,
     read: Vec<ReadItem>,
 }
@@ -711,17 +761,16 @@ impl ReadTest {
             delivered,
             annulled,
             scoring,
+            presenting,
             shared: mut items,
             read,
         } = self;
-        let scored = scoring.as_ref().unwrap_or(&delivered);
+        let scored = scoring.as_deref().unwrap_or(&delivered);
         let (document, by_reference) = (scored.document.clone(), scored.included_sections());
-        let StoredTest {
-            location,
-            document: _,
-            sections,
-            pins,
-        } = delivered;
+        let presented = presenting.as_deref().unwrap_or(&delivered);
+        let section_paths = presented.section_paths();
+        let (location, sections) = (presented.location.clone(), presented.sections.clone());
+        let pins = delivered.pins;
         let uses = vendor_extension_uses(&location.path, &document, &sections, &read);
         if !uses.is_empty() {
             let reason = "it uses elements whose behaviour a vendor defines, which errors lists";
@@ -787,6 +836,7 @@ impl ReadTest {
                 .collect(),
             location,
             sections,
+            section_paths,
             items,
             stimuli: BTreeMap::new(),
             weight,
@@ -814,11 +864,14 @@ fn not_run(test: (TestId, i32), unsupported: &TestSupportError) -> ApiError {
     }
 }
 
-/// The stimulus versions version `test_version` of `test` pins that `items`
-/// refer to, by where they are.
-async fn pinned_stimuli(
+/// The stimulus versions presented with `items`, by where the items find them:
+/// those that the version `delivered` of `test` pins, each in the version that
+/// the last of `later` that pins the stimulus has of it, and those that these
+/// bring.
+async fn presented_stimuli(
     transaction: &mut Transaction,
-    (test, test_version): (TestId, i32),
+    test: TestId,
+    (delivered, later): (i32, &[i32]),
     items: impl Iterator<Item = &CachedItem>,
 ) -> Result<BTreeMap<(RootId, String), (StimulusId, i32)>, ApiError> {
     let wanted: BTreeSet<(RootId, String)> = items
@@ -835,8 +888,9 @@ async fn pinned_stimuli(
         .iter()
         .map(|(root, path)| (*root, path.as_str()))
         .collect();
+    let versions = [&[delivered], later].concat();
     Ok(
-        pins::list_stimuli_at(transaction, test, test_version, &locations)
+        pins::list_stimuli_at(transaction, test, &versions, &locations)
             .await?
             .into_iter()
             .map(|(root, path, stimulus, version)| ((root, path), (stimulus, version)))
@@ -1094,11 +1148,11 @@ struct PinnedRow {
 /// identifier of the reference: of `sections`, by their paths, the one
 /// at the path the reference's `href` resolves to from the document that
 /// holds it. A reference that resolves to none of them is left out.
-fn included_sections(
+fn included_sections<'s>(
     test_path: &str,
-    test: &AssessmentTest,
-    sections: &BTreeMap<String, HeldSection>,
-) -> BTreeMap<Identifier, AssessmentSection> {
+    test: &'s AssessmentTest,
+    sections: &'s BTreeMap<String, HeldSection>,
+) -> BTreeMap<&'s Identifier, &'s HeldSection> {
     let mut included = BTreeMap::new();
     let mut pending: Vec<(&str, &AssessmentSectionRef)> = test
         .section_refs()
@@ -1106,21 +1160,14 @@ fn included_sections(
         .map(|section_ref| (test_path, section_ref))
         .collect();
     while let Some((referrer, section_ref)) = pending.pop() {
-        let Some((path, HeldSection { section, .. })) = resolve_href(referrer, &section_ref.href)
+        let Some((path, held)) = resolve_href(referrer, &section_ref.href)
             .and_then(|resolved| sections.get_key_value(resolved.as_str()))
         else {
             continue;
         };
-        if included
-            .insert(section_ref.identifier.clone(), section.clone())
-            .is_none()
-        {
-            pending.extend(
-                section
-                    .section_refs()
-                    .into_iter()
-                    .map(|inner| (path.as_str(), inner)),
-            );
+        if included.insert(&section_ref.identifier, held).is_none() {
+            let inner = held.section.section_refs().into_iter();
+            pending.extend(inner.map(|inner| (path.as_str(), inner)));
         }
     }
     included

@@ -27,8 +27,8 @@ export const INDONESIAN: FirstStrings = {
       "Ujian Anda dihentikan, dan jawaban Anda tersimpan. Anda tidak punya kesempatan lagi. Jika Anda tidak tahu alasannya, tanya pemberi kode Anda.",
     unavailable:
       "Kode ini belum bisa diperiksa. Coba lagi sebentar lagi. Jika tetap begitu, periksa jaringan Anda. Kode Anda masih ada di sini.",
-    expired:
-      "Sudah lebih dari 12 jam sejak kode Anda dimasukkan di sini. Masukkan lagi untuk melanjutkan.",
+    unknownToken:
+      "Kode yang dimasukkan di sini berlaku paling lama 12 jam. Masukkan lagi untuk melanjutkan. Jika kode Anda tidak dikenal lagi, tanya pemberi kode Anda.",
     safeExamBrowser:
       "Ujian ini dikerjakan di Safe Exam Browser. Buka dengan tautan di bawah, lalu masukkan kode Anda di sana.",
     openSafeExamBrowser: "Buka Safe Exam Browser",

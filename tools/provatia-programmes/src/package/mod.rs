@@ -88,7 +88,12 @@ pub(crate) fn files(name: &str, sheet: &FormatSheet) -> Result<BTreeMap<String, 
             let identifier = part_recording(part);
             files.insert(
                 stimulus_path(&identifier),
-                stimulus(&identifier, &part.title, shared_recording(recording)).into_bytes(),
+                stimulus(
+                    &declared(name, &identifier),
+                    &part.title,
+                    shared_recording(recording),
+                )
+                .into_bytes(),
             );
             stimuli.push(Stimulus {
                 identifier,
@@ -110,7 +115,7 @@ pub(crate) fn files(name: &str, sheet: &FormatSheet) -> Result<BTreeMap<String, 
                 };
                 files.insert(
                     stimulus_path(&identifier),
-                    stimulus(&identifier, &section.title, body).into_bytes(),
+                    stimulus(&declared(name, &identifier), &section.title, body).into_bytes(),
                 );
                 stimuli.push(Stimulus {
                     identifier,
@@ -129,7 +134,7 @@ pub(crate) fn files(name: &str, sheet: &FormatSheet) -> Result<BTreeMap<String, 
                     files.insert(
                         path.clone(),
                         item(
-                            &identifier,
+                            (name, &identifier),
                             start + placed.first,
                             &placed,
                             section,
@@ -159,6 +164,13 @@ pub(crate) fn files(name: &str, sheet: &FormatSheet) -> Result<BTreeMap<String, 
         manifest(name, &items, &stimuli, &media).into_bytes(),
     );
     Ok(files)
+}
+
+/// The QTI identifier that the item or stimulus `identifier` of the package
+/// `package` declares, which no other simulation has: an item bank holds the
+/// questions of several, each by its own.
+fn declared(package: &str, identifier: &str) -> String {
+    format!("{package}-{identifier}")
 }
 
 /// An item of the package, by its identifier and path.
@@ -275,6 +287,27 @@ mod tests {
         assert_eq!(names("package/items").len(), 100);
     }
 
+    /// programmes/coverage#Simulations of two programmes
+    #[test]
+    fn the_questions_of_two_simulations_have_identifiers_of_their_own() {
+        let mut format = programme().format;
+        format["parts"][0]["recording"] = estimated(json!({ "seconds": 1920 }));
+        let declared = |name: &str| -> BTreeSet<String> {
+            let files = files(name, &sheet(&format)).expect("the package is written");
+            let documents = files.iter().filter(|(path, _)| path.contains('/'));
+            documents
+                .filter_map(|(_, document)| {
+                    let (_, rest) = str::from_utf8(document).ok()?.split_once("identifier=\"")?;
+                    rest.split('"').next().map(str::to_owned)
+                })
+                .collect()
+        };
+        let (first, second) = (declared("toefl-itp"), declared("toeic"));
+        assert_eq!(first.len(), second.len());
+        assert!(first.len() > 100, "{first:?}");
+        assert!(first.is_disjoint(&second), "{first:?}");
+    }
+
     #[test]
     fn a_question_that_plays_a_recording_counts_its_plays_up_to_one_and_the_package_holds_the_recording()
      {
@@ -357,7 +390,7 @@ mod tests {
             String::from_utf8(files["stimuli/listening-recording.xml"].clone()).expect("text");
         assert!(
             stimulus.contains(
-                r#"    identifier="listening-recording" title="listening" xml:lang="id">
+                r#"    identifier="toefl-itp-listening-recording" title="listening" xml:lang="id">
   <qti-stimulus-body>
     <audio src="../media/recording-1920.wav" autoplay="autoplay"/>
   </qti-stimulus-body>"#

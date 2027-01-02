@@ -6,9 +6,11 @@ import type {
 import { expect, onTestFinished, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { ENGLISH as NEEDS_WORDS } from "../../../../src/locales/access-needs/english.ts";
 import { ENGLISH } from "../../../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
 import { CandidateOfExamination } from "../../../../src/screens/examinations/candidate.tsx";
+import { shownAt } from "../../../../src/time/shown.ts";
 import { Toasts } from "../../../../src/toast.tsx";
 import {
   answerRequests,
@@ -522,6 +524,73 @@ test("the time of one part is taken back with null, and that of another left out
     .toEqual([["/Ani", { additional_seconds: { P1: null } }]]);
 });
 
+/** platform/staff-interface/examinations#Time of their own beside access needs */
+test.for([{ P1: 600 }, {}])(
+  "the time that the access needs give is said beside a time of their own of %o",
+  async (additional_seconds) => {
+    const { host } = candidateShown(
+      { additional_seconds },
+      {
+        scopes: ["entries:write", "candidates:read"],
+        answer: (path) =>
+          path === "/v1/candidate-records/rec_1"
+            ? {
+                access_needs: {
+                  more_time: { kind: "multiplier", multiplier: 1.5 },
+                },
+              }
+            : undefined,
+      },
+    );
+    await expect
+      .poll(() => host.textContent)
+      .toContain(WORDS.timeOfNeeds(NEEDS_WORDS.phrases.half));
+  },
+);
+
+/** platform/staff-interface/examinations#Time of their own that the end cuts short */
+test("a time of their own that the end may cut short is said once it is saved, until the attempt starts", async () => {
+  const end = "2027-01-11T11:00:00Z";
+  const said = WORDS.endsBefore(shownAt(end, "en"));
+  let given = false;
+  const shown = (held: Partial<Entry>) =>
+    candidateShown(held, {
+      says: { state: "published", ends_at: end },
+      scopes: ["entries:write", "candidates:read"],
+      answer: (path, body) => {
+        given ||= body !== undefined;
+        return path.startsWith("/v1/candidate-records/rec_1/additional-times")
+          ? {
+              data: given
+                ? [
+                    { entry: "Budi", cut_short_at: "2027-01-12T11:00:00Z" },
+                    { entry: "Ani", cut_short_at: end },
+                  ]
+                : [],
+            }
+          : path === "/v1/candidate-records/rec_1"
+            ? { access_needs: {} }
+            : undefined;
+      },
+    }).host;
+  const host = shown({});
+  const save = await shownButton(host, ENGLISH.save);
+  expect(host.textContent).not.toContain(said);
+  await userEvent.click(host.querySelector("summary") ?? host);
+  await page.getByLabelText(WORDS.additionalTimeOf("Moons")).fill("30");
+  press(save);
+  await expect.poll(() => host.textContent).toContain(said);
+
+  const started = shown({
+    state: "admitted",
+    attempt_count: 1,
+    attempt_open: true,
+    additional_seconds: { P1: 1800 },
+  });
+  await expect.poll(() => started.textContent).toContain("Moons");
+  expect(started.textContent).not.toContain(said);
+});
+
 /** platform/staff-interface/examinations#One time limit for the whole test */
 test.for([
   [
@@ -645,6 +714,35 @@ test.for([
       .toContain(WORDS.enteredWithoutAll("Ani"));
   },
 );
+
+/** platform/staff-interface/actions#Candidate given a score before they are taken out */
+test("a candidate to whom a colleague gave a score since stays in the draft, and is shown with it", async () => {
+  const entry = { held: ANI, tag: '"1"' };
+  const { host } = candidateShown(
+    {},
+    {
+      answer: (path, _, headers) =>
+        path !== `${ENTRIES}/Ani`
+          ? undefined
+          : (headers.get("if-match") ?? entry.tag) === entry.tag
+            ? Response.json(entry.held, { headers: { ETag: entry.tag } })
+            : refused(412, "precondition_failed"),
+    },
+  );
+  const leave = await shownButton(host, WORDS.leave);
+  Object.assign(entry, {
+    held: { ...ANI, outcomes: { SKD: 412 } },
+    tag: '"2"',
+  });
+  press(leave);
+
+  await expect
+    .poll(() => host.textContent)
+    .toContain(WORDS.changedBeforeRemoval);
+  const values = [...host.querySelectorAll("input")].map(({ value }) => value);
+  expect(values).toContain("412");
+  expect(host.textContent).not.toContain(WORDS.reinstate);
+});
 
 test("a candidate taken off a draft whom a colleague has entered since is said to be entered, in the list", async () => {
   const { host } = candidateShown(

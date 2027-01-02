@@ -98,6 +98,11 @@ export interface RenderContext {
   /** The locale of the strings a component shows beside the content. */
   readonly locale: Locale;
   /**
+   * Whether media that would start by itself waits for the candidate to play
+   * it, as a support asks.
+   */
+  readonly holdsMedia: boolean;
+  /**
    * The rendering of the children of `element`, but for those of
    * `skipped`, such as the prompt of an interaction that shows it apart.
    */
@@ -151,12 +156,14 @@ export interface Rendering {
  * `media`, an audio or a video the player shows, followed by the control of
  * its volume in the words of `locale`, and, where it starts by itself
  * without the browser's controls, by the control that starts it where the
- * browser refuses to; and what loads the controls' modules, which the code
- * before the first item leaves out.
+ * browser refuses to, or where it is held; and what loads the controls'
+ * modules, which the code before the first item leaves out. Media that
+ * `isHeld` holds never starts by itself, with the browser's controls either.
  */
 export function withMediaControls(
   media: HTMLMediaElement,
   locale: Locale,
+  isHeld = false,
 ): readonly [DocumentFragment, () => Promise<unknown>] {
   const volume = document.createElement("provatia-volume-control");
   volume.media = media;
@@ -164,7 +171,13 @@ export function withMediaControls(
   const shown = document.createDocumentFragment();
   shown.append(media, volume);
   const loadVolume = () => import("./volume-control.js");
-  if (!media.autoplay || media.controls) {
+  volume.startsAlone = media.autoplay;
+  if (isHeld) {
+    // The browser would start it before the control's module has loaded, and
+    // the control knows by it that the media waits.
+    media.autoplay = false;
+  }
+  if (!volume.startsAlone || media.controls) {
     return [shown, loadVolume];
   }
   const start = document.createElement("provatia-media-start");
@@ -267,7 +280,8 @@ export class Registry {
    * The rendering of the item content `nodes`, with `base` for its URLs,
    * the response `declarations` of the item, and `locale` for the strings
    * its components show. `unloaded` hears of each thing the renderers wait
-   * for that fails to load, also for content a component renders later.
+   * for that fails to load, also for content a component renders later. With
+   * `holdsMedia`, media that would start by itself waits for the candidate.
    */
   render(
     nodes: Iterable<Node>,
@@ -275,12 +289,14 @@ export class Registry {
     declarations: ReadonlyMap<ResponseId, ResponseDeclaration>,
     locale: Locale,
     unloaded: (error: unknown) => void,
+    holdsMedia = false,
   ): Rendering {
     const loads = new Loads(unloaded);
     const context: RenderContext = {
       base,
       declarations,
       locale,
+      holdsMedia,
       renderChildren: (element, skipped = []) =>
         this.#renderNodes(
           [...element.childNodes].filter(
@@ -343,7 +359,11 @@ export class Registry {
       }
       return wide ?? rendered;
     }
-    const [shown, load] = withMediaControls(rendered, context.locale);
+    const [shown, load] = withMediaControls(
+      rendered,
+      context.locale,
+      context.holdsMedia,
+    );
     context.waitFor(load);
     return shown;
   }

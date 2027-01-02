@@ -6,8 +6,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use provatia_qti::{
-    AssessmentItem, AssessmentSection, AssessmentTest, ExternalScored, Identifier, ItemControl,
-    NavigationMode, OutcomeDeclaration, SubmissionMode, TestFeedbackAccess, TestPart,
+    AssessmentItem, AssessmentSection, AssessmentTest, BaseType, ExternalScored, Identifier,
+    ItemControl, NavigationMode, OutcomeDeclaration, SubmissionMode, TestFeedbackAccess, TestPart,
 };
 use thiserror::Error;
 
@@ -298,7 +298,8 @@ impl TestContent {
     /// the test gives a default, that `version` does not declare with the same
     /// cardinality and base type, or why the test does not run with `version`,
     /// as a rule of the test that reads what only the item in its place
-    /// declares.
+    /// declares. An outcome that holds an identifier, as the one that shows a
+    /// feedback does, may be gone with what it showed.
     pub fn with_item_version(
         &self,
         reference: &Identifier,
@@ -321,7 +322,12 @@ impl TestContent {
             declared(&before) != declared(&version)
         };
         let outcomes = before.item().outcome_declarations.iter();
-        let mut outcomes = outcomes.map(|declaration| &declaration.identifier);
+        let mut outcomes = outcomes
+            .filter(|outcome| {
+                outcome.base_type != Some(BaseType::Identifier)
+                    || version.declared(&outcome.identifier).is_some()
+            })
+            .map(|declaration| &declaration.identifier);
         if let Some(outcome) = outcomes.find(is_retyped) {
             return Err(ItemVersionError::Outcome {
                 reference: reference.clone(),

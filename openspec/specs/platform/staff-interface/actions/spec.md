@@ -186,7 +186,7 @@ A change SHALL send only what the staff member changed, on the resource as the s
 - **THEN** the page shows the examination as published, and says that the change could not be made since it is
 
 ### Requirement: An act is on what was shown
-An admission or a release of several entries SHALL be of those its control counted as it was shown, and of none that came to be of them since. Pausing everyone, resuming everyone, and giving everyone time SHALL reach every open attempt of the room in view, or of every room, as it is carried out, and the staff interface SHALL then say how many it reached. A confirmation SHALL stay as it was asked, and SHALL carry out that and nothing else, when what the screen shows has changed meanwhile.
+An admission or a release of several entries SHALL be of those its control counted as it was shown, and of none that came to be of them since. Pausing everyone, resuming everyone, and giving everyone time SHALL reach every open attempt of the room in view, or of every room, as it is carried out, and the staff interface SHALL then say how many it reached. Until it is pressed, a confirmation SHALL stay as it was asked, whatever the screen shows since, and SHALL carry out that alone.
 
 #### Scenario: Candidate who comes as everyone is admitted
 - **WHEN** a third candidate enters an access code while the screen shows 2 who wait, and the invigilator presses "Admit all 2"
@@ -211,6 +211,82 @@ An admission or a release of several entries SHALL be of those its control count
 #### Scenario: Change returned to after a colleague's
 - **WHEN** an author leaves the screen of version 1 of a test half changed, a colleague saves version 2, and the author returns and saves
 - **THEN** the screen says that the change began from version 1, and the page of the test then that the author's is version 3, and leads to version 2
+
+### Requirement: Publication and deletion of what was shown
+A publication SHALL be of the draft, a deletion of content of the versions, and that of an examination, or of an entry of a draft, of what the staff member was shown as they chose it, or of nothing. The page SHALL then say that a colleague changed it, and show it as it is.
+
+#### Scenario: Draft changed while its publication is asked about
+- **WHEN** the interface asks whether to publish a draft, a colleague gives it another test, and the administrator confirms
+- **THEN** nothing is published, and the page says that the examination was changed and asks about the draft as it is then
+
+#### Scenario: Version stored while a deletion is asked about
+- **WHEN** the interface asks whether to delete a question of 1 version, a colleague stores version 2, and the author confirms
+- **THEN** both versions are kept, and the page says so and asks about both when the deletion is chosen again
+
+#### Scenario: Draft published and closed while its deletion is asked about
+- **WHEN** the interface asks whether to delete a draft, a colleague publishes and closes it, and the administrator confirms
+- **THEN** nothing is deleted, and the page says that the examination was changed and shows it closed
+
+#### Scenario: Results released while a deletion is asked about
+- **WHEN** the interface asks whether to delete a closed examination of which no score report is issued, a colleague releases 2 results, for which score reports are, and the administrator confirms
+- **THEN** nothing is deleted, the page says that the examination was changed, and the deletion, chosen again, names the 2 score reports
+
+#### Scenario: Candidate given a score before they are taken out
+- **WHEN** an invigilator opens a candidate of a draft, a colleague gives them the score 412, and the invigilator takes them out of the examination
+- **THEN** they stay in it, and the page says so and shows 412
+
+### Requirement: What a confirmation told still holds
+As a release, points for everyone, a reinstatement, or the deletion of a draft is confirmed, the interface SHALL read again what it told. Where a colleague has changed that since, as by a correction or an entry added, it SHALL do nothing, say so, show all of it as it is now with what was entered kept, and act once confirmed again. How many people have begun and ended SHALL not hold it back. It SHALL send a form whose answer was lost, a rescoring's too, again unread: the change may be its own.
+
+#### Scenario: Question corrected while the release is asked about
+- **WHEN** an administrator is asked whether to release 30 results, a colleague corrects a question of the examination, and the administrator confirms
+- **THEN** nothing is released, and the dialog stays open, says that this has changed, and names the question; confirmed again, it releases the 30
+
+#### Scenario: Incident recorded while the release is asked about
+- **WHEN** an administrator is asked whether to release 30 results, an invigilator records an incident of one of the 30 candidates, and the administrator confirms
+- **THEN** nothing is released, and the dialog says that something was written down about 1 candidate; confirmed again, it releases the 30
+
+#### Scenario: Candidates entered while the deletion of a draft is asked about
+- **WHEN** an administrator is asked whether to delete a draft in which nobody is entered, a colleague enters 302 candidates in it, and the administrator confirms
+- **THEN** the draft is kept, and the dialog stays open, says that this has changed, and that 302 candidates are entered in it; confirmed again, it deletes the draft
+
+#### Scenario: Question rescored while points for everyone are asked about
+- **WHEN** an administrator is asked why everyone gets the 5 points of a question with a wrong key, a colleague rescores the examination with version 3, whose key is right and which gives 2 points, and the administrator confirms
+- **THEN** nobody is given points, each score of the rescoring stands, and the dialog says that version 3 scores the examination now, and asks, in its title and on its button too, whether to give 2 points to as many people as had the question by then
+
+#### Scenario: Points for everyone while people begin and end
+- **WHEN** an administrator is asked whether to give 5 points to 28 people, of whom 2 still write, and confirms once 2 more have begun and 3 have ended
+- **THEN** everyone who had the question is given the points, 30 people by then
+
+#### Scenario: Candidate withdrawn for another cause meanwhile
+- **WHEN** an administrator writes why a candidate who was withdrawn as registered twice is reinstated, a colleague reinstates them and withdraws them as another person sat the examination, and the administrator confirms
+- **THEN** they stay withdrawn, and the screen says so, shows the colleague's reason, and keeps what the administrator wrote
+
+#### Scenario: Rescoring whose answer was lost
+- **WHEN** the answer to a rescoring is lost, and the administrator presses the button of the dialog again
+- **THEN** the same request is sent again, and the results show, with no word of a colleague
+
+### Requirement: Confirmation that is slow to be read again
+While the interface reads again what a confirmation told, its dialog SHALL say so after a second, to a screen reader too. Where that cannot be read, the interface SHALL do nothing, and the dialog SHALL stay open, say why, and keep what was entered.
+
+#### Scenario: Release confirmed while the platform is slow
+- **WHEN** an administrator confirms a release, and the platform takes 3 seconds to say what it would release now
+- **THEN** the dialog says "Still loading." after a second, and the results are released once that is answered
+
+#### Scenario: Release confirmed while the platform is unavailable
+- **WHEN** an administrator releases one of two results, writes why the other is held back, and confirms while the platform answers with 503
+- **THEN** nothing is held back or released, and the dialog says that the platform is busy and keeps the reason; confirmed again, both are done with that reason
+
+### Requirement: List of candidates as it was shown
+A list of candidates SHALL be taken as the page said that it would be: whole or not at all up to 1,000 candidates, and a longer one so in parts of 1,000, up to the first that is refused. Where a colleague entered one of them meanwhile, or gave them another room, part, or score, the page SHALL stay, say so and how many it entered and changed before that, and show what the list would change then.
+
+#### Scenario: Score corrected while a list is looked at
+- **WHEN** the page of a list says that the score of P002 alone changes, a colleague corrects that of P001, whom the list gives the former one, from 350 to 450, and the administrator presses "Change 1 score"
+- **THEN** nothing is changed, and the page says "0 entered, 0 changed" and that something was changed meanwhile, and that the list would change P001 from 450 to 350 and P002
+
+#### Scenario: Long list refused at its second part
+- **WHEN** the page of a list of 1,001 candidates says that it enters them all, a colleague enters the last one with another score, and the administrator presses the button
+- **THEN** the page says "1,000 entered, 0 changed" and that something was changed meanwhile, and that the list would change the score of the last one alone
 
 ### Requirement: Refusals are shown where they apply
 When the API refuses a request, the staff interface SHALL keep what the staff member entered and SHALL show each reason beside the field it names, or at the head of the form when it names none. The long forms of a question, a passage, a question set, and a test SHALL show the latter beside the button that saves. A problem of one field alone, such as a number that another candidate has, SHALL stand beside that field, which takes the focus.
@@ -316,11 +392,44 @@ The staff interface SHALL know a column by its heading in either language or by 
 - **THEN** the interface refuses the list, and names the heading
 
 ### Requirement: Numbers of a workbook
-The staff interface SHALL read a number in a workbook as its digits, whatever its format, and, where the format is made of zeros alone, with as many digits as the spreadsheet shows.
+The staff interface SHALL read a number in a workbook as its digits, whatever its format, and, where the format is made of zeros alone, with as many digits as the spreadsheet shows. It SHALL refuse a candidate's number that a spreadsheet has shortened, which is one of more than 15 digits that a workbook holds as a number, or one written as `3.27301E+15`, and SHALL say to format the column as text and to enter the numbers again.
 
 #### Scenario: National number whose zeros Excel shows
 - **WHEN** an invigilator chooses a workbook in which Excel holds 51234567 and shows it as "0051234567"
 - **THEN** the candidate has the number `0051234567`
+
+#### Scenario: Long number in a workbook
+- **WHEN** an invigilator chooses a workbook whose rows 2, 3, and 4 have the numbers 327301010101000 and 3273010101010000, which Excel holds as numbers, and `3273010101010001`, which it holds as text
+- **THEN** the interface refuses the list, and says of row 3 alone to format the column as text and to enter the numbers again
+
+#### Scenario: Long number in separated values
+- **WHEN** an invigilator chooses a CSV that Excel saved, in which a number of 16 digits stands as `3.27301E+15`
+- **THEN** the interface refuses the list, and says of its row to format the column as text and to enter the numbers again
+
+### Requirement: Errors of a formula in a list
+The staff interface SHALL refuse a list in which a column that it reads holds the error of a formula, as a workbook marks it or as a cell shows it, and SHALL say so of its row.
+
+#### Scenario: Error of a formula in a workbook
+- **WHEN** an invigilator chooses a workbook in which a formula gives the number of row 2 as `#N/A`, and another the groups of row 3 as `#REF!`
+- **THEN** the interface refuses the list, and says of both that the formula of the cell gives an error
+
+#### Scenario: Error of a formula in separated values
+- **WHEN** an invigilator chooses a CSV in which `#REF!` stands as the name in row 2, and `#N/A` as the group in row 3
+- **THEN** the interface refuses the list, and says of both that the formula of the cell gives an error
+
+### Requirement: Dates in a list
+The staff interface SHALL refuse a list in which a column that it reads holds a date or a time of a workbook, and SHALL say of its row to format the column as text and to type it again.
+
+#### Scenario: Class that a spreadsheet took for a date
+- **WHEN** an invigilator types the class "7-1" into a new workbook, of which Excel makes the date "7-Jan", and chooses it
+- **THEN** the interface refuses the list, and says of the row that the spreadsheet took what stands there for a date
+
+### Requirement: Lines within a cell of a list
+The staff interface SHALL read a line break or a tab within a cell as a space. Among groups, where it may part two of them, it SHALL refuse the list unless a semicolon stands beside it, and SHALL say of its row that it leaves open where a group ends.
+
+#### Scenario: Lines within a cell
+- **WHEN** an invigilator chooses a list in which a line breaks within the name "Siti Aminah" in row 2, and between "XII IPA 1" and "Pagi" under "Kelas" in row 3
+- **THEN** the interface refuses the list, and says of row 3 alone to write groups on one line, with a semicolon between two
 
 ### Requirement: What is entered of a list
 The screen of what a list would do SHALL say that nothing of it is entered yet, and SHALL not say so once a press of the button that enters it was refused or got no answer, since some of it may be.
@@ -330,7 +439,7 @@ The screen of what a list would do SHALL say that nothing of it is entered yet, 
 - **THEN** the screen says that there is no connection, and does not say that nothing of the list is entered
 
 ### Requirement: Faults of a list
-The staff interface SHALL refuse a list with a fault whole, and SHALL show each fault, whether it or the assessment platform found it, by the number the spreadsheet gives the row, the heading of the column, what stands there, and what may stand there, in the language of the interface, beside the control that takes the corrected file.
+The staff interface SHALL refuse a list with a fault whole, and SHALL show each fault, whether it or the assessment platform found it, by the number the spreadsheet gives the row, the heading of the column, what stands there, and what may stand there, in the language of the interface, beside the control that takes the corrected file. It SHALL compare the numbers of two rows as the assessment platform does (`specs/platform/api-conventions` "References and email addresses of what is seen").
 
 #### Scenario: Faults of three rows
 - **WHEN** an invigilator enters a list of 200 candidates, of which row 15 has a number that starts with `=`, row 88 no name, and row 204 the number of row 187
@@ -344,6 +453,10 @@ The staff interface SHALL refuse a list with a fault whole, and SHALL show each 
 - **WHEN** an invigilator chooses a list in which nothing stands under "Number" in the rows 15 and 16
 - **THEN** the interface says of both what may stand there, and of neither that its number stands in another row
 
+#### Scenario: Two numbers that look the same
+- **WHEN** an invigilator chooses a list in which row 2 has the number 8002, and row 3 the same with a U+200B between its zeros, as the web page it was copied from has it
+- **THEN** the interface says of row 3 that its number stands in row 2 too
+
 ### Requirement: Refusal in a list
 When a press in a row of a list is refused, the staff interface SHALL say why where the staff member sees it without scrolling, however long the list is, and SHALL leave the list where it was scrolled to.
 
@@ -356,7 +469,7 @@ Before it terminates an attempt, closes an examination, releases results, erases
 
 #### Scenario: Releasing results
 - **WHEN** an administrator chooses to release the results of an examination with 29 final results and 1 awaiting marking
-- **THEN** the interface states that 29 results will be released, that 1 will not, and that they cannot be taken back, and releases only when the administrator confirms
+- **THEN** the interface states that 29 results will be released, that 1 will not, and that a release cannot be taken back, and releases only when the administrator confirms
 
 #### Scenario: Erasing a candidate
 - **WHEN** an administrator chooses to erase everything about a candidate who has a photo, two score reports, and a test open
@@ -365,6 +478,10 @@ Before it terminates an attempt, closes an examination, releases results, erases
 #### Scenario: Closing while candidates write
 - **WHEN** an administrator chooses to close an examination in which 36 candidates write, 1 is on a break, 1 is paused, 1 waits for a CAT engine that fails, 1, whose attempt is open, waits to be admitted at another computer, 2 wait to begin, and the 3 of "Lab 3" may start from 13:00, and again once nobody has the test open, 4 are still to come, and 2 may take it again
 - **THEN** the interface says first that 40 are taking it, and that it ends for them at once with their saved answers, and that 5 may still start it, who cannot once it is closed, and then that nobody is taking it, and that 9 may still start it
+
+#### Scenario: Closing before every result is chosen
+- **WHEN** an administrator chooses to close an examination that 2 candidates have ended without keeping or cancelling their result
+- **THEN** the interface says that 2 may still keep or cancel their result, and that their results are kept once it is closed
 
 #### Scenario: Deleting an examination with score reports
 - **WHEN** an administrator chooses to delete a closed examination of whose results 28 are issued as score reports
@@ -379,7 +496,7 @@ The staff interface SHALL carry out an action that another operation of the API 
 
 #### Scenario: One suspended before everyone
 - **WHEN** an invigilator suspends every attempt of an examination of which one was suspended before
-- **THEN** the interface offers no control that takes it back, since resuming every attempt would resume that one too
+- **THEN** the interface offers to take it back, which resumes each but that one, and says that one stays paused
 
 #### Scenario: Everyone suspended by mistake
 - **WHEN** an invigilator suspends every attempt of an examination, and then takes it back with the control the interface offers

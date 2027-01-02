@@ -14,6 +14,7 @@ import { localeOf } from "./languages.js";
 /** A component whose content the candidate may have read aloud. */
 interface ReadAloudHost extends ReactiveControllerHost, HTMLElement {
   readonly supports: ActiveSupports;
+  readonly suspended: boolean;
   readonly locale: Locale;
 }
 
@@ -37,10 +38,11 @@ function askForVoices(): void {
 /**
  * The control of a component that reads its content aloud, and stops it,
  * while the supports turn read-aloud on. Reading ends as another control
- * starts to, as the supports turn it off, and as the component leaves the
- * page. The code that reads loads once the candidate asks for it; a failure
- * to load it is reported with a `RenderingFailedEvent` of the component. For
- * which languages the device has no voice stands beneath the control.
+ * starts to, as the supports turn it off, as a client suspends the attempt, and
+ * as the component leaves the page. The code that reads loads once the candidate
+ * asks for it; a failure to load it is reported with a `RenderingFailedEvent` of
+ * the component. For which languages the device has no voice stands beneath the
+ * control.
  */
 export class ReadAloudControl implements ReactiveController {
   readonly #host: ReadAloudHost;
@@ -49,6 +51,7 @@ export class ReadAloudControl implements ReactiveController {
   #reading: AbortController | undefined;
   /** The names of the languages that the last reading found no voice for. */
   #voiceless: readonly (string | undefined)[] = [];
+  #wasSuspended = false;
 
   /** The control of `host`, which reads the content of `roots` in turn. */
   constructor(
@@ -61,11 +64,16 @@ export class ReadAloudControl implements ReactiveController {
   }
 
   hostUpdate(): void {
-    if (readAloudElement(this.#host.supports) === undefined) {
+    const { supports, suspended } = this.#host;
+    if (readAloudElement(supports) === undefined) {
       this.stop();
     } else {
       askForVoices();
+      if (suspended && !this.#wasSuspended) {
+        this.stop();
+      }
     }
+    this.#wasSuspended = suspended;
   }
 
   hostDisconnected(): void {

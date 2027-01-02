@@ -105,6 +105,8 @@ test=$(jq --raw-output '.content[] | select(.kind == "test") | .id' <<<"$importe
 test_version=$(jq '.content[] | select(.kind == "test") | .version' <<<"$imported")
 ```
 
+A package with a question that differs from the one here of the same QTI identifier is refused with 409 and `qti_identifier_in_use`, until the request says that it holds new versions, with `new_versions=true`, or keeps its content apart, with `identifier_prefix`, [as the kernel takes them](../kernel-api/README.md#import-a-content-package).
+
 The candidate is registered, and the examination created as a draft, open from now for two hours, its candidates reading their score once it is released, and the candidate entered:
 
 ```sh

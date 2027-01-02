@@ -69,6 +69,35 @@ async fn an_addition_says_whose_entry_stays_withdrawn() {
     assert_eq!(answer["withdrawn"], 1, "{answer}");
 }
 
+/// platform/entries#Withdrawn twice for different reasons
+#[tokio::test]
+async fn an_entry_withdrawn_again_for_another_reason_is_refused_and_keeps_the_first() {
+    let (instance, organization, examination, entries) = published_entries(KERNEL, 1).await;
+    let session = instance
+        .staff_session(organization, "ani@example.org", &[Role::Invigilator])
+        .await;
+    let path = format!(
+        "/v1/examinations/{examination}/entries/{}/withdrawal",
+        entries[0].0
+    );
+    let withdraw = async |body: Value| instance.post(&path, &session, &body).await;
+    let first = json!({ "reason": "Telephone found" });
+
+    for body in [first.clone(), first, json!({})] {
+        let withdrawn = withdraw(body).await;
+        assert_eq!(withdrawn.status(), StatusCode::OK, "{}", withdrawn.text());
+    }
+    let refused = withdraw(json!({ "reason": "Another person sat it" })).await;
+
+    assert_eq!(refused.status(), StatusCode::CONFLICT);
+    assert_eq!(refused.json::<Value>()["code"], "entry_withdrawn");
+    let kept: Vec<Option<String>> = sqlx::query_scalar("SELECT reason FROM entry_withdrawals")
+        .fetch_all(&instance.database.pool)
+        .await
+        .expect("the withdrawals");
+    assert_eq!(kept, [Some("Telephone found".to_owned())]);
+}
+
 /// platform/entries#Wrong candidate entered
 #[tokio::test]
 async fn an_entry_deleted_from_a_draft_leaves_the_candidate_to_be_entered_again() {
@@ -201,6 +230,41 @@ async fn a_list_that_changes_nothing_writes_no_entry() {
 
     assert_eq!(writes().await, 1);
     assert_eq!(writes().await, 0);
+}
+
+/// platform/api-conventions#Number copied from a web page
+#[tokio::test]
+async fn a_number_with_a_character_that_is_not_seen_is_that_of_the_candidate_it_looks_like() {
+    let (instance, session) = signed_in(&[Role::Invigilator]).await;
+    let examination = draft(&instance, &session).await;
+    let import = format!("/v1/examinations/{examination}/entries/import");
+    let taken = async |reference: &str| {
+        let list = json!({ "candidates": [{ "reference": reference, "name": "Budi Santoso" }] });
+        let taken = instance.post(&import, &session, &list).await;
+        let taken = taken.json_with(StatusCode::OK);
+        ["entered", "registered", "unchanged"].map(|count| taken[count].as_i64())
+    };
+
+    assert_eq!(taken("8002").await, [Some(1), Some(1), Some(0)]);
+    for copied in ["80\u{200B}02", "\u{202A}8\u{200D}002\u{202C}"] {
+        assert_eq!(
+            taken(copied).await,
+            [Some(0), Some(0), Some(1)],
+            "{copied:?}"
+        );
+    }
+
+    // U+200B in its middle, and U+200E.
+    for copied in ["80%E2%80%8B02", "80%E2%80%8E02"] {
+        for path in [
+            format!("/v1/candidate-records?reference={copied}"),
+            format!("/v1/candidate-records?starts_with={copied}"),
+            format!("/v1/examinations/{examination}/entries?reference={copied}"),
+        ] {
+            let found = instance.read(&path, &session).await;
+            assert_eq!(found["data"][0]["reference"], "8002", "{path}: {found}");
+        }
+    }
 }
 
 /// Each list has looked for the candidate record before either creates it.

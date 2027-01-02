@@ -17,7 +17,7 @@ pub use builder::PackageBuilder;
 pub use file_rules::{check_file, check_styles};
 pub use memory::reading_bytes;
 pub use modules::{ModuleLocation, ModuleLocations, ModuleResolution, module_file};
-pub use moving::{name_moved_documents, names_other_files};
+pub use moving::{identify_document, name_moved_documents, names_other_files};
 pub use stylesheet::{MAX_STYLESHEET_BYTES, stylesheet_files};
 pub use template_rules::write_template_rules;
 pub use xml_base::resolve_bases;
@@ -61,6 +61,8 @@ pub struct Package {
     outcome_declarations: Vec<PackagedOutcomeDeclaration>,
     external_metadata: Vec<PackagedMetadata>,
     stylesheets: BTreeMap<PackagePath, BTreeSet<PackagePath>>,
+    /// What stands before the identifier of each document but not in its file.
+    identifier_prefix: Option<Identifier>,
 }
 
 impl Package {
@@ -106,10 +108,30 @@ impl Package {
     /// `limits` allow, a file beyond `limits`, and a document that would take
     /// more memory than they allow stop reading at once.
     pub fn read(archive: &Bytes, limits: Limits) -> Result<Self, PackageError> {
+        Self::read_apart(archive, limits, None)
+    }
+
+    /// Reads a package as [`Package::read`] does, each of its tests, section
+    /// documents, items, and stimuli as if its root element declared its
+    /// identifier with `prefix` before it, which keeps them apart from those
+    /// of a package with the same identifiers. Its files stay as they are;
+    /// [`identify_document`] writes such an identifier into the text of one.
+    ///
+    /// # Errors
+    ///
+    /// Returns what [`Package::read`] does, and for an identifier that is too
+    /// long with the prefix, or a test that names a section document by the
+    /// identifier the document declares, and not by that of its reference,
+    /// what it does for such a document.
+    pub fn read_apart(
+        archive: &Bytes,
+        limits: Limits,
+        prefix: Option<Identifier>,
+    ) -> Result<Self, PackageError> {
         let files = archive::unpack(archive, limits)?;
         let mut memory = Memory::new(limits.document_memory_bytes);
         let manifest = reading::manifest(&files, &mut memory)?;
-        Self::from_parts(manifest, files, limits, memory)
+        Self::from_parts(manifest, files, limits, memory, prefix)
     }
 
     /// The manifest the package was read with, its resources in the order

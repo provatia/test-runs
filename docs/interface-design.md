@@ -41,7 +41,7 @@ flowchart LR
 
 | Role | Arrives at | Sees |
 |---|---|---|
-| Marker alone | The examinations with a response to mark | The marking of each |
+| Marker alone | The examinations with a response to mark, and below them those with only marks of their own to change | The marking of each |
 | Invigilator | The examinations | Their candidates, codes, and invigilation, with the start code to announce where the examination asks for one; in an examination with rooms, those of the rooms they are assigned to |
 | Coordinator | The examinations | What the invigilator sees, and on the invigilation screen the control that releases the start code |
 | Author | The questions | The questions |

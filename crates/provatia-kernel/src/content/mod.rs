@@ -13,13 +13,19 @@ macro_rules! topic_of_object {
 
 /// The number of the version that the path `p`, a row of `root_paths` that
 /// holds a content object, holds: the one placed there, or the latest stored
-/// there, or else the one that an import found its document to be already.
+/// there, or else the latest stored where the version lies that an import found
+/// its document to be already.
 macro_rules! held_version {
     () => {
         "coalesce(p.placed_version, (
              SELECT max(stored.version) FROM content_versions stored
              WHERE stored.tenant_id = p.tenant_id AND stored.content_id = p.content_id
-               AND stored.root_id = p.root_id AND stored.path = p.path), p.unchanged_version)"
+               AND stored.root_id = p.root_id AND stored.path = p.path), (
+             SELECT max(stored.version)
+             FROM content_versions found
+             JOIN content_versions stored USING (tenant_id, content_id, root_id, path)
+             WHERE found.tenant_id = p.tenant_id AND found.content_id = p.content_id
+               AND found.version = p.unchanged_version))"
     };
 }
 
@@ -50,6 +56,7 @@ macro_rules! select_objects {
 pub(crate) mod assets;
 pub(crate) mod cache;
 pub(crate) mod cached_test;
+pub(crate) mod changed_documents;
 pub(crate) mod creation;
 pub(crate) mod deletion;
 pub(crate) mod deliveries;
@@ -63,10 +70,12 @@ pub(crate) mod modules;
 pub(crate) mod objects;
 pub(crate) mod packages;
 pub(crate) mod pins;
+pub(crate) mod presented;
 mod references;
 pub(crate) mod referrers;
 pub(crate) mod roots;
 pub(crate) mod section_files;
+pub(crate) mod superseded;
 pub(crate) mod test_content;
 pub(crate) mod tests_at_hand;
 pub(crate) mod topics;

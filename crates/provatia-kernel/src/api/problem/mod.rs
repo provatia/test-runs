@@ -83,6 +83,7 @@ impl ApiError {
                 seconds_until_allowed: None,
                 position: None,
                 referenced_by: None,
+                identifiers_in_use: None,
             }),
             header: None,
             service_failed: false,
@@ -178,6 +179,19 @@ impl ApiError {
         self
     }
 
+    /// The refusal of a package of which `count` documents differ from the
+    /// content that has their QTI identifiers, `documents` being the first
+    /// [`MAX_ERRORS_LISTED`](provatia_api::MAX_ERRORS_LISTED) of them.
+    #[must_use]
+    pub(crate) fn identifiers_in_use(documents: Vec<IdentifierInUse>, count: usize) -> Self {
+        let mut refusal = Self::new(
+            Code::QtiIdentifierInUse,
+            "content here has the QTI identifiers of documents of the package that differ from it, as identifiers_in_use lists; import the package with new_versions where they are new versions of this content, and with an identifier_prefix where they are others",
+        );
+        refusal.problem.identifiers_in_use = Some(IdentifiersInUse { count, documents });
+        refusal
+    }
+
     /// The problem with one entry per invalid field, diagnostic, or refused
     /// response, the first
     /// [`MAX_ERRORS_LISTED`](provatia_api::MAX_ERRORS_LISTED) of `errors`
@@ -234,13 +248,13 @@ impl ApiError {
         )
     }
 
-    /// The `service`, the database or the object store, did not answer in
-    /// time, as when its server is gone.
+    /// The `service`, the database or the object store, gave no answer in
+    /// time, or refused what was asked of it, as on a full disk.
     #[must_use]
     pub(crate) fn unavailable(service: &str) -> Self {
         Self::new(
             Code::TemporarilyUnavailable,
-            format!("the {service} did not answer in time; the request may be repeated"),
+            format!("the {service} was unavailable; the request may be repeated"),
         )
     }
 
@@ -419,7 +433,8 @@ provatia_api::named_values! {
         /// The path of the root already holds another content object or an
         /// asset, or lies in the directory of an item or a section placed there.
         PathInUse = "path_in_use",
-        /// Content of the same kind already has the QTI identifier.
+        /// Content of the same kind already has the QTI identifier; of a
+        /// package, `identifiers_in_use` lists what has those of its documents.
         QtiIdentifierInUse = "qti_identifier_in_use",
         /// A delivery, a test version, or the latest version of other content
         /// references the content object, which therefore stays; `referenced_by`
@@ -442,8 +457,9 @@ provatia_api::named_values! {
         /// current item.
         AttemptNotInProgress = "attempt_not_in_progress",
         /// The attempt is suspended, so it accepts no change but its
-        /// resumption, its termination, time granted, or its candidate's return
-        /// from a break.
+        /// resumption, its termination, time granted, its candidate's return
+        /// from a break, or, for 90 seconds after a client suspended it without
+        /// a reason, what its candidate did at an item before.
         AttemptSuspended = "attempt_suspended",
         /// The attempt is not suspended, so it cannot be resumed.
         AttemptNotSuspended = "attempt_not_suspended",
@@ -531,8 +547,8 @@ provatia_api::named_values! {
         /// accept a call; the request may be repeated.
         CatEngineFailed = "cat_engine_failed",
         /// The instance is at work on what other requests sent, did not record in
-        /// time what the request stored, had no answer in time from the database or
-        /// the object store, or has yet to record the outage after which it serves
+        /// time what the request stored, found the database or the object store
+        /// unavailable, or has yet to record the outage after which it serves
         /// again; the request may be repeated, to this instance or to another,
         /// after the seconds of its `Retry-After`.
         TemporarilyUnavailable = "temporarily_unavailable",
@@ -830,6 +846,41 @@ pub(crate) struct Problem {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     referenced_by: Option<ReferencedBy>,
+    /// With `qti_identifier_in_use` of a package: its documents that differ
+    /// from the content that has their QTI identifiers.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    identifiers_in_use: Option<IdentifiersInUse>,
+}
+
+/// The documents of a package that differ from the content that has their QTI
+/// identifiers.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct IdentifiersInUse {
+    /// How many there are.
+    #[schema(minimum = 1)]
+    count: usize,
+    /// The first 100 of them: tests, sections, items, and stimuli, each kind
+    /// by path.
+    documents: Vec<IdentifierInUse>,
+}
+
+/// A document of a package, and the content that has its QTI identifier.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct IdentifierInUse {
+    /// The path of the document in the package.
+    pub(crate) file: String,
+    /// Its QTI identifier, with the prefix that the import gives it.
+    pub(crate) qti_identifier: String,
+    /// Its title.
+    pub(crate) title: String,
+    /// The content of its kind that has the identifier.
+    pub(crate) content: ContentId,
+    /// The title of the latest version of that content.
+    pub(crate) content_title: String,
+    /// The number of that version.
+    #[schema(minimum = 1)]
+    pub(crate) version: i32,
 }
 
 /// The resources that reference content a request would delete, each list

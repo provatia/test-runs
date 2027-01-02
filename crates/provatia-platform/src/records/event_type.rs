@@ -53,6 +53,8 @@ provatia_api::named_values! {
         AttemptTimeGranted = "attempt.time_granted",
         /// An attempt was terminated.
         AttemptTerminated = "attempt.terminated",
+        /// The termination of an attempt was lifted.
+        AttemptTerminationLifted = "attempt.termination_lifted",
         /// An incident was recorded.
         IncidentRecorded = "incident.recorded",
         /// A completed attempt left a response to mark.

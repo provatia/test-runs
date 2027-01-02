@@ -1,13 +1,19 @@
 {
-  "title": "Of several pre-conditions one false one skips the item wherever it stands, and one that is NULL skips nothing",
+  "title": "Of several pre-conditions one that is false skips the item wherever it stands, and so does one that is NULL",
   "sources": [
     {
       "document": "QTI 3.0.1 information model",
       "section": "5.6.8 \"qti-pre-condition\" Attribute Description",
       "quote": "An optional set of conditions evaluated during the test, that determine if the item or section is to be skipped"
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "4.5 Item Sequencing",
+      "quote": "the item is skipped if the preconditions are not met"
     }
   ],
   "interpretations": ["INT-117"],
+  "scenarios": ["qti/test-processing#Pre-condition without a value"],
   "steps": [
     {
       "at": "2026-01-05T09:00:05Z",
@@ -25,7 +31,7 @@
         "test": {
           "position": {
             "testPart": "P1",
-            "item": "I4"
+            "item": "I5"
           }
         }
       }

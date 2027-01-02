@@ -239,7 +239,7 @@ impl PackageBuilder {
         // Reading the archive refuses what passes the limit, but only once all
         // of it was held.
         count_manifest(&manifest.to_xml(), &mut memory)?;
-        let mut package = Package::from_parts(manifest, self.files.clone(), limits, memory)?;
+        let mut package = Package::from_parts(manifest, self.files.clone(), limits, memory, None)?;
         package.depend();
         package.complete_metadata();
         let archive = package.write();

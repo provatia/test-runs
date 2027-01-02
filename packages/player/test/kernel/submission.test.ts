@@ -3,11 +3,20 @@ import {
   focusedElement,
   whenShown,
 } from "@provatia/browser-testing/shadow-roots";
+import {
+  resumeAttempt,
+  suspendAttempt,
+} from "@provatia/kernel-testing/management";
 import { jsonResponse } from "@provatia/kernel-testing/responses";
 import { PLANETS } from "@provatia/kernel-testing/test-packages";
+import {
+  LIMIT_TEST_MILLISECONDS,
+  LIMIT_WAIT_MILLISECONDS,
+} from "@provatia/kernel-testing/waits";
+import { ProvatiaItem } from "@provatia/player-components";
 import { ENGLISH, ENGLISH_LATER } from "@provatia/player-components/locales";
 import { DOUBLE_CLICK_MILLISECONDS } from "@provatia/tokens/presses";
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { commands, userEvent } from "vitest/browser";
 
 import { type ProvatiaPlayer, ResponseDelayedEvent } from "../../src/index.ts";
@@ -26,19 +35,25 @@ const CHECK = '[part="check-answer"]';
 
 /**
  * A player of the practice test navigated in `mode`, at its first question,
- * whose explanation comes after the last try too where `explainsLast` holds.
+ * whose explanation comes after the last try too where `explainsLast` holds,
+ * and its attempt.
  */
-async function openPractice(
+async function openedPractice(
   mode: "linear" | "nonlinear",
   explainsLast = true,
-): Promise<ProvatiaPlayer> {
-  const { candidateSessionToken } = await commands.startPracticeAttempt(
-    mode,
-    explainsLast,
-  );
+) {
+  const { attempt, candidateSessionToken } =
+    await commands.startPracticeAttempt(mode, explainsLast);
   const player = placePlayer(candidateSessionToken);
   await whenShown(player, CHECK);
-  return player;
+  return { attempt, player };
+}
+
+/** The player of {@link openedPractice}. */
+async function openPractice(
+  ...given: Parameters<typeof openedPractice>
+): Promise<ProvatiaPlayer> {
+  return (await openedPractice(...given)).player;
 }
 
 /** Chooses `choice` in `player`. */
@@ -69,6 +84,17 @@ function said(player: ProvatiaPlayer): string | undefined {
 async function askForHint(player: ProvatiaPlayer): Promise<void> {
   const hint = await whenShown(player, '[data-response-identifier="HINT"]');
   await pressAt(hint, "button");
+}
+
+/** Sees `player` show the pause of `attempt`, and ends that. */
+async function endPause(
+  player: ProvatiaPlayer,
+  attempt: string,
+): Promise<void> {
+  const { suspended, resumed } = ENGLISH.strings.notices;
+  await expect.poll(() => noticesOf(player)).toEqual([suspended]);
+  await resumeAttempt(attempt);
+  await expect.poll(() => noticesOf(player)).toEqual([resumed]);
 }
 
 /**
@@ -111,6 +137,47 @@ test("an answer checked by the keyboard brings its explanation, told with the tr
     .poll(() => textOf(player, "#item-label"))
     .toBe("Question 2 of 3");
 });
+
+/** player/rendering#Time up while the recording of the last try ends */
+test(
+  "a last try whose question the time takes away while its recording is saved uses no try of the next question",
+  { timeout: LIMIT_TEST_MILLISECONDS },
+  async () => {
+    const requests = recordRequests();
+    const { candidateSessionToken } = await commands.startPracticeAttempt(
+      "linear",
+      true,
+      10,
+    );
+    const player = placePlayer(candidateSessionToken);
+    await choose(player, "ChoiceB");
+    await pressAt(player, CHECK);
+    await expect.poll(() => left(player)).toBe(WORDS.lastAgain);
+    await choose(player, "ChoiceA");
+    // Sooner, it would pass for the second of a double press.
+    await new Promise((passed) => {
+      setTimeout(passed, DOUBLE_CLICK_MILLISECONDS);
+    });
+    const saved = Promise.withResolvers<undefined>();
+    const ending = vi
+      .spyOn(ProvatiaItem.prototype, "endRecording")
+      .mockReturnValueOnce(saved.promise);
+    onTestFinished(() => ending.mockRestore());
+    await pressAt(player, CHECK);
+    await expect.poll(() => ending.mock.calls.length).toBe(1);
+    await expect
+      .poll(() => textOf(player, "#item-label"), {
+        timeout: LIMIT_WAIT_MILLISECONDS,
+      })
+      .toBe("Question 2 of 3");
+    saved.resolve(undefined);
+    const next = await whenShown(player, '[part="next"]');
+    await expect.poll(() => next.hasAttribute("aria-disabled")).toBe(false);
+    expect(
+      requests().filter(({ url }) => url.endsWith("/submission")),
+    ).toHaveLength(1);
+  },
+);
 
 /** player/shell#Same answer checked again */
 test("an answer just checked is not checked again, and one being typed over it is", async () => {
@@ -164,6 +231,70 @@ test("an answer changed while the check is on its way stays, and the page says t
       "choiceIdentifier"
     ],
   ).toBe("ChoiceA");
+});
+
+/**
+ * player/shell#Check that a pause came before
+ * player/shell#Hint that a pause came before
+ */
+test("a check and a hint that a pause reaches the kernel before are told as not done, use up no try, and are done once asked for again", async () => {
+  const { attempt, player } = await openedPractice("nonlinear");
+  let isFirst = true;
+  interceptRequests(
+    ({ url }) => url.endsWith("/submission"),
+    async (send) => {
+      if (isFirst) {
+        isFirst = false;
+        await suspendAttempt(attempt);
+      }
+      return send();
+    },
+  );
+  await choose(player, "ChoiceB");
+  await pressAt(player, CHECK);
+  await expect.poll(() => said(player)).toBe(WORDS.notChecked);
+  await endPause(player, attempt);
+  expect(said(player)).toBe(WORDS.notChecked);
+  expect(left(player)).toBe(WORDS.left(2));
+
+  isFirst = true;
+  await askForHint(player);
+  await expect.poll(() => said(player)).toBe(WORDS.notDone);
+  await endPause(player, attempt);
+  // Sooner, it would pass for the second of a double press.
+  await new Promise((passed) => {
+    setTimeout(passed, DOUBLE_CLICK_MILLISECONDS);
+  });
+  await askForHint(player);
+  await expect.poll(() => said(player)).toBe("It is the brightest of them.");
+  await pressAt(player, CHECK);
+  await expect.poll(() => said(player)).toContain(WORDS.checked);
+  expect(left(player)).toBe(WORDS.lastAgain);
+});
+
+/** player/shell#Feedback that a pause holds back */
+test("a check that the kernel made just before a pause brings its explanation once the test goes on", async () => {
+  const { attempt, player } = await openedPractice("nonlinear");
+  interceptRequests(
+    ({ url }) => url.endsWith("/submission"),
+    async (send) => {
+      const response = await send();
+      await suspendAttempt(attempt);
+      return response;
+    },
+  );
+  await choose(player, "ChoiceB");
+  await pressAt(player, CHECK);
+  await expect
+    .poll(() => noticesOf(player))
+    .toEqual([ENGLISH.strings.notices.suspended]);
+  expect(said(player)).toBe("");
+  await endPause(player, attempt);
+  await expect
+    .poll(() => said(player))
+    .toBe(
+      `${WORDS.checked} Venus follows the Sun as it sets. ${WORDS.lastAgain}`,
+    );
 });
 
 /** player/shell#Check that would show nothing more */

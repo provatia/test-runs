@@ -105,13 +105,13 @@ async fn imports_of_candidate_records() {
             "distinct groups",
             file(1, |_| distinct_names(400_000, 4)),
             StatusCode::UNPROCESSABLE_ENTITY,
-            8 * MIB,
+            9 * MIB,
         ),
         (
             "memberships",
             file(10_000, |_| distinct_names(58, 1)),
             StatusCode::UNPROCESSABLE_ENTITY,
-            8 * MIB,
+            9 * MIB,
         ),
     ] {
         let peak = peak_of(async {

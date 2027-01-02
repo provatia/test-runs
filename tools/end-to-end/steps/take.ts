@@ -8,7 +8,7 @@ import { readdirSync, readFileSync } from "node:fs";
 
 import { expect, type Locator, type Page } from "@playwright/test";
 
-import { checkDevice } from "./candidate.ts";
+import { checkDevice, untilPressesCount } from "./candidate.ts";
 import type { Hand } from "./hands.ts";
 import { writeSimulation } from "./written-simulations.ts";
 
@@ -121,9 +121,11 @@ async function move(page: Page, hand: Hand, control: Locator): Promise<void> {
   const before = await fingerprint(page);
   const moved = async () => (await fingerprint(page)) !== before;
   const held = page.locator('[data-notice="minimum-time"]');
+  let pressedAt = -Infinity;
   const press = async () => {
     try {
       await hand.press(control);
+      pressedAt = Date.now();
     } catch (error) {
       // A question whose time is up takes its control with it before the
       // press.
@@ -148,6 +150,7 @@ async function move(page: Page, hand: Hand, control: Locator): Promise<void> {
     }
   }
   await expect.poll(moved).toBe(true);
+  await untilPressesCount(page, pressedAt);
   await hand.expectFocusShown();
 }
 

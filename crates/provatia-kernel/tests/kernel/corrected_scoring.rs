@@ -1,10 +1,13 @@
 //! Rescoring a delivery with the scoring of another version of its test, and
 //! the list of what was corrected since the delivery was created.
 
+use std::collections::BTreeSet;
+
+use provatia_service_testing::content::revised;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 
-use crate::rescoring::essay_worth;
+use crate::rescoring::{branching, essay_worth};
 use crate::results::supply;
 use crate::support::documents::{ITEM_TYPE, TEST_TYPE, item, package};
 use crate::support::{CandidateAttempt, Checked, TenantClient, float};
@@ -224,7 +227,8 @@ async fn a_corrected_table_scores_each_result_which_names_it() {
     let after = result(&reader, &attempt).await;
     assert_eq!(scored(&after), json!([float(57.0), boolean(true), 2, 3]));
     assert_eq!(after["reason"], "rescored");
-    let change = json!({ "kind": "rescoring", "replacements": [], "test_version": 3 });
+    let taken_in = json!([{ "number": 1, "replacements": [], "test_version": 3 }]);
+    let change = json!({ "kind": "rescoring", "rescorings": taken_in });
     assert_eq!(after["change"], change);
     assert_eq!(
         after["items"], before["items"],
@@ -275,13 +279,17 @@ async fn a_corrected_test_scores_with_the_corrected_items_it_pins() {
     let brought = json!([{ "item": item, "version": 2 }]);
     let listed = read(&reader, &path).await;
     let listed = listed["data"].as_array().expect("the page's data");
-    assert!(listed.iter().any(|corrected| corrected["items"] == brought));
+    let named = json!([{
+        "item": item, "version": 2, "title": "one", "changes": ["key"],
+    }]);
+    assert!(listed.iter().any(|corrected| corrected["items"] == named));
 
     rescored(&attempt, &reader, &json!({ "test_version": 2 }), 1).await;
     let after = result(&reader, &attempt).await;
     // One point reaches the entry of none.
     assert_eq!(scored(&after), json!([float(31.0), boolean(false), 2, 2]));
-    let change = json!({ "kind": "rescoring", "replacements": brought, "test_version": 2 });
+    let taken_in = json!([{ "number": 1, "replacements": brought, "test_version": 2 }]);
+    let change = json!({ "kind": "rescoring", "rescorings": taken_in });
     assert_eq!(after["change"], change);
     let delivered = delivery(&reader, &attempt).await;
     assert_eq!(delivered["replacements"], brought);
@@ -317,11 +325,65 @@ async fn a_corrected_test_and_then_a_corrected_item_score_an_attempt_together() 
     let by_both = result(&reader, &attempt).await;
     // One point reaches the entry of none.
     assert_eq!(scored(&by_both), json!([float(31.0), boolean(false), 3, 2]));
-    let change = json!({ "kind": "rescoring", "replacements": [replacement] });
+    let taken_in = json!([{ "number": 2, "replacements": [replacement] }]);
+    let change = json!({ "kind": "rescoring", "rescorings": taken_in });
     assert_eq!(by_both["change"], change);
     let accepted = &delivery(&reader, &attempt).await["accepted_rescorings"];
     assert_eq!(accepted, &json!([{ "test_version": 2 }, replacement]));
     assert_eq!(corrected(&reader, &attempt).await, Vec::<Value>::new());
+}
+
+/// kernel/results#Correction that another took back
+#[tokio::test]
+async fn each_revision_names_the_rescoring_whose_version_of_a_question_it_holds() {
+    let attempt = answered().await;
+    let reader = reader(&attempt).await;
+    let item = result(&reader, &attempt).await["items"][0]["item"].clone();
+    assert_eq!(import(&attempt, &CORRECTED, "ChoiceA").await, 2);
+    assert_eq!(import(&attempt, &CORRECTED, "ChoiceB").await, 3);
+    let question = |version| json!({ "item": item, "version": version });
+
+    let steps = [json!({ "test_version": 2 }), question(3), question(2)];
+    for (step, ended) in steps.iter().zip(1..) {
+        rescored(&attempt, &reader, step, ended).await;
+    }
+
+    let taken_in = [
+        json!([{ "number": 1, "replacements": [question(2)], "test_version": 2 }]),
+        json!([{ "number": 2, "replacements": [question(3)] }]),
+        json!([{ "number": 3, "replacements": [question(2)] }]),
+    ];
+    for (revision, taken_in) in (2..).zip(taken_in) {
+        let path = format!("/v1/attempts/{}/result/revisions/{revision}", attempt.id);
+        let revised = read(&reader, &path).await;
+        assert_eq!(revised["change"]["rescorings"], taken_in, "{revision}");
+    }
+}
+
+/// The candidate answers `I1` right, and so passes over `I2`.
+///
+/// kernel/results#Corrected test of which a candidate passed over a question
+#[tokio::test]
+async fn a_revision_names_no_version_of_a_question_that_the_candidate_was_not_given() {
+    let attempt = CandidateAttempt::start_of_package(&branching()).await;
+    let reader = reader(&attempt).await;
+    submit(&attempt, "I1", "ChoiceB").await;
+    assert_eq!(attempt.end().await.status, StatusCode::OK);
+    let import = attempt.tenant.client.import(&revised(branching())).await;
+    assert_eq!(import.status, StatusCode::CREATED, "{}", import.text());
+
+    rescored(&attempt, &reader, &json!({ "test_version": 2 }), 1).await;
+
+    let revised = result(&reader, &attempt).await;
+    let taken_in = &revised["change"]["rescorings"];
+    assert_eq!(taken_in[0]["test_version"], 2, "{taken_in}");
+    let items = |of: &Value| -> BTreeSet<String> {
+        let items = of.as_array().expect("items").iter();
+        items.map(|of| of["item"].to_string()).collect()
+    };
+    let named = items(&taken_in[0]["replacements"]);
+    assert_eq!(named.len(), 2, "{taken_in}");
+    assert_eq!(named, items(&revised["items"]));
 }
 
 /// A choice, `ChoiceB` right for `points`, the most it gives.
@@ -347,7 +409,8 @@ fn worth(name: &str, points: &str) -> String {
 }
 
 /// The first question was answered wrong and annulled. The corrected test pins
-/// a version of it that is worth 2 points, which the candidate has.
+/// a version of it that is worth 2 points, which the candidate has, and also
+/// one who ends only then.
 ///
 /// kernel/results#Annulled item that a corrected test pins
 #[tokio::test]
@@ -355,6 +418,7 @@ async fn a_corrected_test_leaves_an_annulled_question_annulled() {
     let files = package_of(TEST.to_owned(), worth("one", "1"));
     let attempt = CandidateAttempt::start_of_package(&files).await;
     let reader = reader(&attempt).await;
+    let open = attempt.start_for("open").await;
     answer(&attempt, ["ChoiceA", "ChoiceB", "ChoiceA"]).await;
     let item = result(&reader, &attempt).await["items"][0]["item"].clone();
     let annulment = json!({ "item": item, "annulled": true });
@@ -380,9 +444,14 @@ async fn a_corrected_test_leaves_an_annulled_question_annulled() {
          the item does not say how many points the outcome SCORE gives at most"
     );
     rescored(&attempt, &reader, &json!({ "test_version": 2 }), 2).await;
-    let by_test = result(&reader, &attempt).await;
-    assert_eq!(scored(&by_test), json!([float(70.0), boolean(true), 3, 2]));
-    assert_eq!(by_test["annulled_items"], json!([item]));
+    answer(&open, ["ChoiceA", "ChoiceB", "ChoiceA"]).await;
+    let by_the_first = json!([{ "item": item, "rescoring": 1 }]);
+    for (attempt, revision) in [(&attempt, 3), (&open, 1)] {
+        let by_test = result(&reader, attempt).await;
+        let expected = json!([float(70.0), boolean(true), revision, 2]);
+        assert_eq!(scored(&by_test), expected);
+        assert_eq!(by_test["annulled_items"], by_the_first);
+    }
     let version_2 = json!({ "item": item, "version": 2 });
     rescored(&attempt, &reader, &version_2, 3).await;
     let by_item = result(&reader, &attempt).await;
@@ -851,6 +920,87 @@ async fn a_corrected_weight_changes_the_score_and_not_the_route_taken() {
     let after = result(&reader, &attempt).await;
     assert_eq!(after["test_outcomes"]["LISTENING"], float(2.0));
     assert_eq!(route(&after), route(&before));
+}
+
+/// kernel/results#Weight taken out, and given again with another outcome
+#[tokio::test]
+async fn a_weight_and_an_outcome_are_taken_out_and_added_by_a_corrected_scoring() {
+    let weight = r#"<qti-weight identifier="W" value="1"/>"#;
+    let twice = (weight, r#"<qti-weight identifier="W" value="2"/>"#);
+    let files = package_of(edited(TEST, &[twice]), one("ChoiceB"));
+    let attempt = CandidateAttempt::start_of_package(&files).await;
+    answer(&attempt, ["ChoiceB", "ChoiceB", "ChoiceA"]).await;
+    let reader = reader(&attempt).await;
+    let outcomes = async || {
+        let result = result(&reader, &attempt).await;
+        ["LISTENING", "LEVEL"].map(|outcome| result["test_outcomes"][outcome].clone())
+    };
+    assert_eq!(outcomes().await, [float(2.0), json!(null)]);
+
+    let passed = r#"<qti-outcome-declaration identifier="PASSED""#;
+    let level = format!(
+        r#"<qti-outcome-declaration identifier="LEVEL" cardinality="single" base-type="float"><qti-default-value><qti-value>3</qti-value></qti-default-value></qti-outcome-declaration>{passed}"#
+    );
+    let with_level = (passed, level.as_str());
+    let versions = [
+        (vec![(weight, "")], [float(1.0), json!(null)]),
+        (vec![twice, with_level], [float(2.0), float(3.0)]),
+        (vec![(weight, ""), with_level], [float(1.0), float(3.0)]),
+        (vec![twice], [float(2.0), json!(null)]),
+    ];
+    for (rescorings, (edits, expected)) in versions.into_iter().enumerate() {
+        let version = import(&attempt, &edits, "ChoiceB").await;
+        let listed = corrected(&reader, &attempt).await;
+        let row = json!(["test", "Planets", version, ["weight"], []]);
+        assert_eq!(listed, [row], "{edits:?}");
+        let body = json!({ "test_version": version });
+        rescored(&attempt, &reader, &body, rescorings + 1).await;
+        assert_eq!(outcomes().await, expected, "{edits:?}");
+    }
+}
+
+/// kernel/results#Category or mapping of a question taken out, given again, and changed
+#[tokio::test]
+async fn a_category_and_a_mapping_are_taken_out_given_again_and_changed_by_a_corrected_scoring() {
+    let counted = r#"variable-identifier="SCORE" section-identifier="L" weight-identifier="W""#;
+    let plain = r#"identifier="I1" href="items/one.xml">"#;
+    let cases = [
+        (
+            r#"variable-identifier="SCORE" include-category="ears""#,
+            r#"identifier="I1" category="ears" href="items/one.xml">"#,
+            r#"identifier="I1" category="eyes" href="items/one.xml">"#,
+        ),
+        (
+            r#"variable-identifier="POINTS""#,
+            r#"identifier="I1" href="items/one.xml"><qti-variable-mapping source-identifier="SCORE" target-identifier="POINTS"/>"#,
+            r#"identifier="I1" href="items/one.xml"><qti-variable-mapping source-identifier="SCORE" target-identifier="MARKS"/>"#,
+        ),
+    ];
+    for (counts, named, other) in cases {
+        let edits = |reference| [(counted, counts), (plain, reference)];
+        let files = package_of(edited(TEST, &edits(named)), one("ChoiceB"));
+        let attempt = CandidateAttempt::start_of_package(&files).await;
+        answer(&attempt, ["ChoiceB", "ChoiceB", "ChoiceA"]).await;
+        let reader = reader(&attempt).await;
+        let counted =
+            async || result(&reader, &attempt).await["test_outcomes"]["LISTENING"].clone();
+        assert_eq!(counted().await, float(1.0), "{counts}");
+        let nothing = json!({ "base": null });
+        let later = [
+            (1, plain, &nothing),
+            (2, other, &nothing),
+            (3, named, &float(1.0)),
+            (4, other, &nothing),
+        ];
+        for (ended, reference, expected) in later {
+            let version = import(&attempt, &edits(reference), "ChoiceB").await;
+            let listed = corrected(&reader, &attempt).await;
+            assert_eq!(listed, [json!(["test", "Planets", version, [], []])]);
+            let body = json!({ "test_version": version });
+            rescored(&attempt, &reader, &body, ended).await;
+            assert_eq!(counted().await, *expected, "{reference}");
+        }
+    }
 }
 
 /// A score an external scorer gave the test stays when its scoring is

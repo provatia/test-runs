@@ -1,14 +1,19 @@
+import type { CandidateEntry } from "@provatia/platform-client";
 import { timeZoneName } from "@provatia/player-components/time-zone";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import {
   aboutTime,
   allowed,
+  awaitedBy,
   mayLeave,
+  toldOffline,
   whatFollows,
 } from "../../../src/entry/accepted-code/told.ts";
 import { platformNow } from "../../../src/entry/platform-clock.ts";
 import { ATTEMPT_STRINGS } from "../../../src/locales/attempt.ts";
+import { ENGLISH } from "../../../src/locales/english.ts";
+import { INDONESIAN } from "../../../src/locales/indonesian.ts";
 import { WAITING } from "../../entry.ts";
 
 vi.mock("../../../src/entry/platform-clock.ts", { spy: true });
@@ -78,13 +83,23 @@ test("before the start a candidate reads what each score asks for", () => {
   ]);
 });
 
-/** platform/candidate-interface#Wrong answers that cost points in one part */
-test("before the start a candidate reads where a wrong answer can cost points, and that no answer costs none", () => {
-  const told = (sections: readonly string[], spares: boolean) => {
-    const entry = { ...ENTRY, penalty: { sections, spares_blanks: spares } };
+/**
+ * platform/candidate-interface#Wrong answers that cost points in one part
+ * platform/candidate-interface#Unanswered questions that cost points
+ * platform/candidate-interface#Unanswered questions that may cost points
+ */
+test("before the start a candidate reads where a wrong answer can cost points, and whether no answer can", () => {
+  type Penalty = NonNullable<CandidateEntry["penalty"]>;
+  const told = (
+    sections: readonly string[],
+    noAnswer: Penalty["no_answer"],
+    wrongAnswer: Penalty["wrong_answer"] = "points",
+  ) => {
+    const costs = { wrong_answer: wrongAnswer, no_answer: noAnswer };
+    const entry = { ...ENTRY, penalty: { ...costs, sections } };
     return [allowed(entry, "en")[0], allowed(entry, "id")[0]];
   };
-  expect(told(["Verbal"], true)).toEqual([
+  expect(told(["Verbal"], "nothing")).toEqual([
     [
       "Wrong answers",
       "Can take points away in Verbal. A question left unanswered takes none.",
@@ -94,16 +109,41 @@ test("before the start a candidate reads where a wrong answer can cost points, a
       "Bisa mengurangi poin di Verbal. Soal yang tidak dijawab tidak mengurangi poin.",
     ],
   ]);
-  expect(told([], false)).toEqual([
+  expect(told([], "not_shown", "not_shown")).toEqual([
     ["Wrong answers", "Can take points away."],
     ["Jawaban salah", "Bisa mengurangi poin."],
   ]);
+  expect(told([], "points")).toEqual([
+    [
+      "Wrong answers",
+      "Can take points away. A question left unanswered can take points away too.",
+    ],
+    [
+      "Jawaban salah",
+      "Bisa mengurangi poin. Soal yang tidak dijawab juga bisa mengurangi poin.",
+    ],
+  ]);
+  for (const noAnswer of ["points", "not_shown"] as const) {
+    expect(told([], noAnswer, "nothing")).toEqual([
+      ["Unanswered questions", "Can take points away."],
+      ["Soal tidak dijawab", "Bisa mengurangi poin."],
+    ]);
+  }
 });
 
 test("what the kernel did not tell in time is left out, and a start on another day has its date", () => {
   const tomorrow = new Date(2027, 0, 17, 8, 30).toISOString();
   expect(allowed({ ...ENTRY, closes_at: tomorrow }, "en")).toEqual([
     [WORDS.startBy, `Jan 17, 2027, 08:30 ${ZONE}`],
+  ]);
+});
+
+/** platform/candidate-interface#Paused before the start */
+test("until when a candidate may start is told once the examination is not paused", () => {
+  const entry = { ...ENTRY, closes_at: at(10) };
+  expect(allowed({ ...entry, examination_suspended: true }, "en")).toEqual([]);
+  expect(allowed({ ...entry, closes_at: at(10, 20) }, "en")).toEqual([
+    [WORDS.startBy, `10:20 ${ZONE}`],
   ]);
 });
 
@@ -121,6 +161,21 @@ test("a candidate who starts late reads when everyone stops, and of a time of th
     WORDS.begins,
     WORDS.everyoneStops(`12:30 ${ZONE}`),
   ]);
+});
+
+/** platform/candidate-interface#Time limit of some parts alone */
+test("where some parts have no time limit, a candidate reads how long the others are, and not that their time begins at Start", () => {
+  const entry = { ...ENTRY, limited_parts_seconds: 8_280 };
+  const time = (language: "en" | "id") => allowed(entry, language)[0];
+  expect(time("en")).toEqual([
+    "Time",
+    "138 minutes, and parts without a time limit",
+  ]);
+  expect(time("id")).toEqual([
+    "Waktu",
+    "138 menit, ditambah bagian tanpa batas waktu",
+  ]);
+  expect(aboutTime(entry, "en")).toEqual([WORDS.begins]);
 });
 
 /**
@@ -170,11 +225,11 @@ function ended(entry: typeof ENTRY & object) {
  * platform/candidate-interface#Attempt ended by the candidate
  * platform/candidate-interface#Result told by the institution
  */
-test("after the end a candidate reads from when, at the earliest, the result is there", () => {
+test("after the end a candidate reads that the result comes after the close, and when that is due", () => {
   const words = ATTEMPT_STRINGS.id;
   const closes = `Sabtu, 16 Januari 2027 pukul 17.00 ${ZONA}`;
   expect(whatFollows(ended(ENTRY), "id")).toEqual([
-    words.readLater(false, closes),
+    `Hasil Anda ada di sini setelah dirilis, sesudah ujian ditutup. Penutupannya dijadwalkan ${closes}. Masukkan kode yang sama.`,
     words.mayClose,
   ]);
   const read = "score_responses_and_solutions" as const;
@@ -203,7 +258,7 @@ test("beside a result released at once stands when the solutions are, until they
   const view = { ...ended(entry), result: "awaited" } as const;
   const closes = `Saturday, January 16, 2027 at 17:00 ${ZONE}`;
   expect(whatFollows(view, "en")).toEqual([
-    ATTEMPT_STRINGS.en.solutionsLater(closes),
+    `The solutions are here once the examination has closed, which is due on ${closes}. Enter the same code.`,
   ]);
   const atOnce = { ...entry, solutions_shown: "at_completion" } as const;
   expect(whatFollows({ ...view, entry: atOnce }, "en")).toEqual([]);
@@ -243,6 +298,41 @@ test("the end page offers to leave Safe Exam Browser however the attempt ended, 
     const offered = { ...cancelling, entry: reopened, choice: outcomes };
     expect(mayLeave(offered)).toBe(true);
   }
+});
+
+/** platform/candidate-interface#Waiting to go on */
+test("whoever waits to go on reads first that their time goes on, where a limit has it do so and nobody paused everyone", () => {
+  const { waiting } = ENGLISH;
+  const open = { ...ENTRY, attempt_open: true };
+  const part = { test_part: "p1", opens_at: at(8), closes_at: at(9) };
+  for (const limit of [
+    { maximum_seconds: 6_750 },
+    { limited_parts_seconds: 1_800 },
+    { ends_at: at(10) },
+    { part_schedule: [part] },
+  ]) {
+    expect(awaitedBy({ ...open, ...limit }, ENGLISH)).toBe(
+      `${waiting.timeGoesOn} ${waiting.resumes}`,
+    );
+    const paused = { ...open, ...limit, examination_suspended: true };
+    expect(awaitedBy(paused, ENGLISH)).toBe(waiting.resumes);
+    expect(awaitedBy({ ...ENTRY, ...limit }, ENGLISH)).toBe(
+      waiting.explanation,
+    );
+  }
+  expect(awaitedBy(open, ENGLISH)).toBe(waiting.resumes);
+});
+
+/** platform/candidate-interface#Last start that passes without a connection */
+test("a page without an answer says that the place is kept until the last start, and nothing of it after that, but to whoever has started", () => {
+  const { waiting } = INDONESIAN;
+  const locale = { language: "id", strings: INDONESIAN } as const;
+  const open = { ...ENTRY, attempt_open: true };
+  expect(toldOffline(ENTRY, locale)).toBe(waiting.offline(`08.30 ${ZONA}`));
+  expect(toldOffline(open, locale)).toBe(waiting.offline());
+  vi.setSystemTime(new Date(2027, 0, 16, 8, 30));
+  expect(toldOffline(ENTRY, locale)).toBe(waiting.offlineLate);
+  expect(toldOffline(open, locale)).toBe(waiting.offline());
 });
 
 /** platform/candidate-interface#Attempts left */

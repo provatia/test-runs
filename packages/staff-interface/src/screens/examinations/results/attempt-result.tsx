@@ -13,6 +13,7 @@ import { Fragment, type ReactNode } from "react";
 
 import { useActorNames } from "../../../api/actor-names.tsx";
 import { useLoaded } from "../../../api/loading.ts";
+import { Notice } from "../../../components/index.ts";
 import { FileButton } from "../../../forms/file-button.tsx";
 import { useLanguage } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
@@ -20,10 +21,11 @@ import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink, Link } from "../../../navigation/routing.tsx";
 import { shownMoment } from "../../../time/shown.ts";
 import { localTimeZone } from "@provatia/player-components/time-zone";
-import { offeredPath } from "../offered.ts";
+import { offeredPath, readsOffered } from "../offered.ts";
 import { CutShort } from "./cut-short.tsx";
 import { AwaitedScores } from "./engine-outcomes.tsx";
 import { History } from "./history.tsx";
+import { HeldBack } from "./hold.tsx";
 import { Questions } from "./questions.tsx";
 import { Scores } from "./scores.tsx";
 import { ScoresAtWork } from "./scores-at-work.tsx";
@@ -68,6 +70,14 @@ function Whose({
   );
 }
 
+/** Where each verdict on a result is given, below the page of the result. */
+const VERDICT_PATHS = {
+  hold: "hold",
+  reinstatement: "withdrawal",
+  "termination-lifting": "termination",
+  withdrawal: "withdrawal",
+};
+
 /** The screen of the result of the attempt `id` of `examination`. */
 export function AttemptResult({
   examination,
@@ -98,9 +108,7 @@ export function AttemptResult({
     { isAside: true },
   );
   const { value: held } = reading;
-  const readsTest =
-    scopes.includes("examinations:read") &&
-    (scopes.includes("content:read") || scopes.includes("examinations:write"));
+  const readsTest = readsOffered(scopes);
   const { value: test, refusal: unread = reading.refusal } = useLoaded<Test>(
     readsTest && held !== undefined && result !== undefined
       ? offeredPath(held.test, result.test_version)
@@ -123,6 +131,21 @@ export function AttemptResult({
     scopes,
     onChanged: reload,
   };
+  const back = result.withdrawn ? "reinstatement" : "withdrawal";
+  const isMoved = result.withdrawn && standingWithdrawal(result) === undefined;
+  const isUnreleased = result.released_at === undefined;
+  const verdicts = scopes.includes("results:release")
+    ? [
+        ...(isUnreleased &&
+        result.hold === undefined &&
+        !result.withdrawn &&
+        result.status !== "cancelled"
+          ? (["hold"] as const)
+          : []),
+        ...(result.terminated ? (["termination-lifting"] as const) : []),
+        ...(held?.state !== "closed" || isMoved ? [] : ([back] as const)),
+      ]
+    : [];
   return (
     <Page
       title={result.name}
@@ -135,10 +158,11 @@ export function AttemptResult({
               ...(result.status === "final"
                 ? []
                 : [`${words.statuses[result.status]}.`]),
+              ...(result.terminated ? [words.wasTerminated] : []),
               words.completed(shownMoment(result.completed_at, language)),
               result.status === "cancelled"
                 ? words.neverReleased
-                : result.released_at === undefined
+                : isUnreleased
                   ? words.notReleased
                   : words.releasedAt(shownMoment(result.released_at, language)),
               ...(result.cancellable ? [words.cancellable] : []),
@@ -163,6 +187,11 @@ export function AttemptResult({
       }
     >
       <WithdrawnNotice result={result} names={names} />
+      {isUnreleased && result.hold !== undefined ? (
+        <Notice>
+          <HeldBack hold={result.hold} />
+        </Notice>
+      ) : null}
       <AwaitedScores
         result={result}
         read={read}
@@ -170,22 +199,36 @@ export function AttemptResult({
         scopes={scopes}
         onGiven={reload}
       />
-      <ScoresAtWork examination={reading} onEnded={reload} />
+      <ScoresAtWork examination={reading} onChanged={reload} />
+      {result.withdrawn ? (
+        <section className="staff-section">
+          <h2>{words.candidateReads}</h2>
+          <p>
+            {standingWithdrawal(result) === undefined
+              ? words.readsMove
+              : words.readsWithdrawal}
+          </p>
+        </section>
+      ) : null}
       <Scores areRead {...scores} />
-      <History result={result} scopes={scopes} names={names} />
+      <History
+        result={result}
+        examination={held}
+        scopes={scopes}
+        names={names}
+      />
       <Questions result={result} scopes={scopes} names={names} />
       <Scores areRead={false} {...scores} />
-      {held?.state !== "closed" ||
-      !scopes.includes("results:release") ||
-      (result.withdrawn && standingWithdrawal(result) === undefined) ? null : (
+      {verdicts.length === 0 ? null : (
         <div className="staff-actions">
-          <ActionLink
-            to={`/examinations/${examination}/results/${id}/withdrawal`}
-          >
-            {areaStrings.withdrawals[
-              result.withdrawn ? "reinstatement" : "withdrawal"
-            ].heading(result.name)}
-          </ActionLink>
+          {verdicts.map((verdict) => (
+            <ActionLink
+              key={verdict}
+              to={`/examinations/${examination}/results/${id}/${VERDICT_PATHS[verdict]}`}
+            >
+              {areaStrings.withdrawals[verdict].heading(result.name)}
+            </ActionLink>
+          ))}
         </div>
       )}
     </Page>

@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::slice;
 
 use provatia_qti::{
-    AssessmentItem, BaseType, Cardinality, Identifier, Penalty, ResponseDeclaration, Single,
+    AssessmentItem, BaseType, Cardinality, Cost, Identifier, Penalty, ResponseDeclaration, Single,
     VariableValue,
 };
 use provatia_qti_runtime::{ItemContent, ItemInputError, ItemSession, Timestamp};
@@ -68,20 +68,24 @@ pub fn assert_scores_are_read_as_run(document: &str) {
         score(&content, responses.collect()).ok()
     };
     assert_eq!(run(&[]), Some(0.0), "no answer scores nothing: {document}");
-    let takes_points = read.iter().any(|scores| scores.minimum < 0.0);
-    assert_eq!(
-        item.penalty(),
-        takes_points.then_some(Penalty {
-            is_shown: true,
-            spares_blanks: true
-        }),
-        "{read:?}: {document}"
-    );
-
     let responses = item.response_declarations.iter();
     let whole: Vec<_> = responses
         .filter_map(|declaration| Some((declaration, right(declaration)?)))
         .collect();
+    // A wrong value may take what right ones gave, and leave no answer below 0.
+    let takes_points = whole.iter().any(|(declaration, right)| {
+        let offered = offered(document, declaration, right);
+        let mut alone = offered.iter().map(slice::from_ref);
+        alone.any(|value| run(&[(declaration, value)]).is_some_and(|score| score < 0.0))
+    });
+    assert_eq!(
+        item.penalty(),
+        takes_points.then_some(Penalty {
+            wrong_answer: Cost::Points,
+            no_answer: Cost::Nothing,
+        }),
+        "{read:?}: {document}"
+    );
     let mut found = Vec::new();
     let mut apart = 0.0;
     for (declaration, right) in &whole {

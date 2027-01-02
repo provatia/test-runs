@@ -5,7 +5,7 @@
 use std::fmt::Write as _;
 use std::time::Duration;
 
-use provatia_kernel_client::ItemId;
+use provatia_kernel_client::{ImportQuery, ItemId};
 use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
 use provatia_platform::content::deletion::lock_test;
@@ -24,8 +24,8 @@ use crate::questions::created;
 use crate::support::questions_of_each_kind::marked_kinds;
 use crate::support::{
     Published, Unserved, examination_members, import_package, kernel, numbered_package,
-    open_window, package_of, refuse_the_overtaken, signed_in, signed_in_to, with_test_parts,
-    within, work_due,
+    open_window, package_of, refuse_the_overtaken, signed_in, signed_in_to, timed_package,
+    with_test_parts, within, work_due,
 };
 
 /// The answer to an import of the planets package with `session`.
@@ -134,7 +134,7 @@ async fn import_once(
     files: &[(String, Vec<u8>)],
 ) -> Answer {
     instance
-        .with_session(Method::POST, "/v1/packages", session)
+        .with_session(Method::POST, "/v1/packages?new_versions=true", session)
         .header(CONTENT_TYPE, "application/zip")
         .header("Idempotency-Key", key)
         .body(provatia_service_testing::content::archive(files))
@@ -321,6 +321,59 @@ async fn a_package_is_refused_for_each_rule_that_never_sets_the_score() {
     assert_eq!(content["data"], json!([]), "the item bank is unchanged");
 }
 
+/// platform/item-bank#Questions of two sellers
+/// platform/item-bank#Prefix that no identifier begins with
+#[tokio::test]
+async fn questions_of_another_seller_are_stored_beside_those_with_their_identifiers() {
+    let (instance, session, _) = signed_in(&[Role::Author]).await;
+    let holding = |title: &str| {
+        let item = format!(
+            r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="q1" title="{title}" time-dependent="false"><qti-item-body><p>{title}</p></qti-item-body></qti-assessment-item>"#
+        );
+        package_of("trial", &[("q1.xml".to_owned(), item)])
+    };
+    let import = async |query: &str, title: &str| {
+        let path = format!("/v1/packages{query}");
+        let request = instance.with_session(Method::POST, &path, &session);
+        let request = request.header(CONTENT_TYPE, "application/zip");
+        let package = provatia_service_testing::content::archive(&holding(title));
+        request.body(package).send_checked().await
+    };
+    assert_eq!(import("", "Red planet").await.status(), StatusCode::CREATED);
+    let held = instance.read("/v1/content", &session).await;
+
+    let refused = import("", "First king").await;
+    assert_eq!(refused.status(), StatusCode::CONFLICT, "{}", refused.text());
+    let refused: Value = refused.json();
+    assert_eq!(refused["code"], "qti_identifier_in_use");
+    let named = &refused["identifiers_in_use"]["documents"];
+    assert_eq!(
+        named[0]["file"], "test.xml",
+        "the test, and then its question"
+    );
+    let titles = [&named[1]["title"], &named[1]["content_title"]];
+    assert_eq!(titles, ["First king", "Red planet"]);
+    assert_eq!(named[1]["version"], 1);
+    let refused = import("?identifier_prefix=2nd-", "First king").await;
+    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let refused: Value = refused.json();
+    assert_eq!(refused["errors"][0]["field"], "identifier_prefix");
+    assert_eq!(instance.read("/v1/content", &session).await, held);
+
+    let apart = import("?identifier_prefix=kings-", "First king").await;
+    assert_eq!(apart.status(), StatusCode::CREATED, "{}", apart.text());
+    let items = instance.read("/v1/content?kind=item", &session).await;
+    let items = items["data"].as_array().expect("a page of questions");
+    let items: Vec<_> = (items.iter())
+        .map(|item| json!([item["qti_identifier"], item["title"], item["version"]]))
+        .collect();
+    let expected = [
+        json!(["kings-q1", "First king", 1]),
+        json!(["q1", "Red planet", 1]),
+    ];
+    assert_eq!(items, expected);
+}
+
 /// platform/item-bank#Tests only
 #[tokio::test]
 async fn content_of_the_kind_test_lists_the_tests_with_their_versions() {
@@ -418,7 +471,7 @@ async fn an_essay_items_description_lists_its_score_as_scored_by_a_person() {
         imported.text()
     );
     let items = instance
-        .read("/v1/content?kind=item&title=essay", &session)
+        .read("/v1/content?kind=item&title=es%C2%ADsay", &session)
         .await;
     let essay = items["data"][0]["id"].as_str().expect("the essay");
 
@@ -453,6 +506,7 @@ async fn an_essay_items_description_lists_its_score_as_scored_by_a_person() {
 /// platform/item-bank#Package with a key that names no option
 /// platform/item-bank#Question with a calculator
 /// platform/item-bank#Grades of an imported question from the lowest bound up
+/// platform/item-bank#Imported question with an exact spelling after any
 #[tokio::test]
 async fn an_import_and_a_description_say_what_will_not_work_in_a_question() {
     let (instance, session, _) = signed_in(&[Role::Author]).await;
@@ -467,13 +521,18 @@ async fn an_import_and_a_description_say_what_will_not_work_in_a_question() {
         )
     };
     let grades = r#"<qti-outcome-declaration identifier="GRADE" cardinality="single" base-type="identifier"><qti-interpolation-table><qti-interpolation-table-entry source-value="0" target-value="C"/><qti-interpolation-table-entry source-value="50" target-value="A"/></qti-interpolation-table></qti-outcome-declaration>"#;
+    let typed = r#"<qti-response-declaration identifier="TYPED" cardinality="single" base-type="string"><qti-mapping><qti-map-entry map-key="York" mapped-value="0.5"/><qti-map-entry map-key="York" mapped-value="1" case-sensitive="true"/></qti-mapping></qti-response-declaration>"#;
     let calculator = "<qti-companion-materials-info><qti-calculator><qti-calculator-type>scientific</qti-calculator-type><qti-description>A scientific calculator</qti-description></qti-calculator></qti-companion-materials-info>";
     let files = package_of(
         "faults",
         &[
             (
                 "q1.xml".to_owned(),
-                item("q1", "A", &[grades, calculator].concat()),
+                item("q1", "A", &[grades, calculator].concat()).replacen(
+                    "  <qti-outcome-declaration",
+                    &format!("  {typed}\n  <qti-outcome-declaration"),
+                    1,
+                ),
             ),
             ("q2.xml".to_owned(), item("q2", "C", "")),
             (
@@ -524,6 +583,10 @@ async fn an_import_and_a_description_say_what_will_not_work_in_a_question() {
     assert_eq!(
         calculating["outcomes"],
         json!([{ "identifier": "SCORE" }, { "identifier": "GRADE", "unreached_entries": ["50"] }])
+    );
+    assert_eq!(
+        calculating["hidden_entries"],
+        json!([{ "variable": "TYPED", "keys": ["York"] }])
     );
     assert_eq!(
         (
@@ -717,6 +780,7 @@ async fn content_another_client_of_the_tenant_imported_is_in_the_item_bank() {
     kernel(&credential)
         .import_package(
             provatia_service_testing::content::archive(&provatia_service_testing::content::files()),
+            &ImportQuery::default(),
             "another-client-1",
         )
         .await
@@ -1051,8 +1115,10 @@ async fn an_examination_is_not_given_a_test_whose_deletion_is_asked_for() {
         .await
         .json_with(StatusCode::CREATED);
     sqlx::query(
-        "INSERT INTO content_deletions (organization_id, content_id, actor, actor_id, asked_at)
-         SELECT organization_id, $1, 'staff_member', staff_member_id, now() FROM staff_members",
+        "INSERT INTO content_deletions
+           (organization_id, content_id, qti_identifier, actor, actor_id, asked_at)
+         SELECT organization_id, $1, 'planets', 'staff_member', staff_member_id, now()
+         FROM staff_members",
     )
     .bind(planets["id"].as_str().expect("the test"))
     .execute(&instance.database.pool)
@@ -1152,6 +1218,61 @@ async fn an_item_no_test_references_is_deleted_and_no_longer_listed() {
     );
 }
 
+/// What the audit record and the event of the deletion of `content` hold.
+async fn named(instance: &Instance, content: &str) -> (Value, Value) {
+    sqlx::query_as(
+        "SELECT (SELECT changes FROM audit_records
+                 WHERE action = 'content.delete' AND resource = $1),
+                (SELECT state FROM events
+                 WHERE type = 'content.deleted' AND resource = $1)",
+    )
+    .bind(content)
+    .fetch_one(&instance.database.pool)
+    .await
+    .expect("the record and the event")
+}
+
+/// platform/item-bank#Version stored since the content was read
+/// platform/audit#Question deleted
+#[tokio::test]
+async fn content_is_deleted_with_the_versions_its_author_read_and_its_record_names_it() {
+    let (instance, session, _) = signed_in(&[Role::Author]).await;
+    let imported = import_package(&instance, &session, &timed_package(1..=1, 60)).await;
+    assert_eq!(imported.status(), StatusCode::CREATED);
+    let test = listed(&instance, &session, "test").await.remove(0);
+    let path = format!("/v1/content/{test}");
+    let deleted = async |tag: Option<String>| {
+        instance
+            .replace(
+                (Method::DELETE, &path),
+                &session,
+                tag.as_deref(),
+                &json!({}),
+            )
+            .await
+    };
+    let read = instance.tag_of(&path, &session).await;
+
+    let stored = import_package(&instance, &session, &timed_package(1..=1, 90)).await;
+    assert_eq!(stored.status(), StatusCode::CREATED);
+    let refused = deleted(read).await;
+
+    assert_eq!(refused.status(), StatusCode::PRECONDITION_FAILED);
+    assert_eq!(refused.json::<Value>()["code"], "precondition_failed");
+    let held: Value = instance.read(&path, &session).await;
+    assert_eq!(held["version"], 2, "{held}");
+
+    let tag = instance.tag_of(&path, &session).await;
+    assert_eq!(deleted(tag).await.status(), StatusCode::NO_CONTENT);
+    let (record, event) = named(&instance, &test).await;
+    let identifier = &held["qti_identifier"];
+    assert_eq!(
+        record,
+        json!([{ "field": "/qti_identifier", "before": identifier }])
+    );
+    assert_eq!(&event["qti_identifier"], identifier, "{event}");
+}
+
 /// The queue records a deletion whose answer was lost with who asked for it,
 /// and drops one the kernel did not carry out, whose request was answered
 /// with a failure: the content stays.
@@ -1179,8 +1300,9 @@ async fn a_deletion_the_kernel_did_not_answer_is_recorded_when_it_took_effect_an
         // A deletion asked for 2 minutes ago whose answer was lost, which
         // neither a request nor a test's time can bring.
         sqlx::query(
-            "INSERT INTO content_deletions (organization_id, content_id, actor, actor_id, asked_at)
-             SELECT organization_id, $1, 'staff_member', $2, now() - interval '2 minutes'
+            "INSERT INTO content_deletions
+               (organization_id, content_id, qti_identifier, actor, actor_id, asked_at)
+             SELECT organization_id, $1, 'gone', 'staff_member', $2, now() - interval '2 minutes'
              FROM organizations",
         )
         .bind(item)
@@ -1218,6 +1340,9 @@ async fn a_deletion_the_kernel_did_not_answer_is_recorded_when_it_took_effect_an
     let mut deleted = [tests[0].clone(), items[0].clone()];
     deleted.sort();
     assert_eq!(recorded, deleted.map(|content| (content, Some(author))));
+    let (record, event) = named(&instance, &items[0]).await;
+    assert_eq!(record[0]["before"], "gone", "{record}");
+    assert_eq!(event["qti_identifier"], "gone", "{event}");
 }
 
 #[tokio::test]

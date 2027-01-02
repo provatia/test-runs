@@ -4,6 +4,7 @@
  */
 import { expect, type Locator, type Page } from "@playwright/test";
 import { endTest } from "@provatia/player-testing/end-test";
+import { DOUBLE_CLICK_MILLISECONDS } from "@provatia/tokens/presses";
 
 /** Enters `accessCode` on the entry page. */
 export async function enterCode(page: Page, accessCode: string): Promise<void> {
@@ -105,4 +106,18 @@ export async function expectPassed(
   const values = page.locator(".values");
   await expect(values).toHaveText(new RegExp(`Passed\\s*${passed}`));
   await expect(values).toHaveText(new RegExp(`Other\\s*${score}\\b`));
+}
+
+/**
+ * Waits until the player takes a press on the question that `page` has just
+ * come to, by a press made by `pressedAt`: for a while it takes none on one
+ * that comes later than a double click, or by itself (`docs/player.md`).
+ */
+export async function untilPressesCount(
+  page: Page,
+  pressedAt: number,
+): Promise<void> {
+  if (Date.now() - pressedAt > DOUBLE_CLICK_MILLISECONDS / 2) {
+    await page.waitForTimeout(DOUBLE_CLICK_MILLISECONDS);
+  }
 }

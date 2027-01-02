@@ -1,17 +1,27 @@
 //! The audit records of an examination's life hold identifiers alone: no
 //! candidate's name or reference, no access code, no mark, and no content.
-//! They say who was answered with which version of a question.
+//! They say who was answered with which version of a question, and when each
+//! change was asked for.
 
 use std::time::Duration;
 
+use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
+use provatia_platform::{content, examinations};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
+use sqlx::PgPool;
+use time::OffsetDateTime;
 
-use crate::instance::Instance;
+use crate::instance::{Answer, Instance};
+use crate::interventions::lose_what;
 use crate::questions::{created, red_planet, test_of};
-use crate::rescoring::Rescored;
-use crate::support::{PreviewAttempt, attempts, marked_by_one, signed_in, within};
+use crate::rescoring::{Rescored, rescore_with};
+use crate::support::{
+    MISCONDUCT, PreviewAttempt, Published, Unserved, attempts, essay_package, from_now,
+    marked_by_one, open_window, run_queue, signed_in, taken_attempt, timed_package, with_document,
+    within,
+};
 
 /// Who was answered with a question or a passage, by their email address,
 /// and with which version, in the order recorded.
@@ -149,6 +159,46 @@ async fn a_marker_of_three_responses_to_a_question_has_read_it_once() {
     );
 }
 
+/// platform/audit#Guide of another version read
+/// platform/marking#Guide corrected before a response is taken
+#[tokio::test]
+async fn a_marker_reads_the_guide_of_the_version_that_scores_and_has_read_both() {
+    let (published, marker) = marked_by_one(1).await;
+    let administrator = published
+        .staff_session("budi@example.org", &[Role::Administrator])
+        .await;
+    let corrected = with_document(&essay_package(), "items/essay.xml", |essay| {
+        essay
+            .replace("Why is Mars red?", "What makes Mars red?")
+            .replace("Give 5 for rust", "Give 5 for dust")
+    });
+    rescore_with(&published, &administrator, &corrected, "examination-essay").await;
+
+    let taken = published.take(&marker).await;
+
+    assert_eq!(taken.status(), StatusCode::CREATED, "{}", taken.text());
+    let taken: Value = taken.json();
+    let markup = taken["markup"].as_str().expect("the markup");
+    let words = ["Why is", "What makes", "for rust", "for dust"];
+    assert_eq!(
+        words.map(|words| markup.contains(words)),
+        [true, false, false, true],
+        "{markup}"
+    );
+    let read = readings(&published.instance).await;
+    let versions: Vec<_> = read
+        .iter()
+        .map(|(reader, version)| (reader.as_str(), version.rsplit('/').next()))
+        .collect();
+    assert_eq!(
+        versions,
+        [
+            ("ani@example.org", Some("1")),
+            ("ani@example.org", Some("2"))
+        ]
+    );
+}
+
 /// platform/audit#Preview started
 #[tokio::test]
 async fn a_preview_of_a_stored_version_is_recorded_and_one_of_a_question_in_hand_is_not() {
@@ -164,4 +214,136 @@ async fn a_preview_of_a_stored_version_is_recorded_and_one_of_a_question_in_hand
         readings(&instance).await,
         [("rina@example.org".to_owned(), previewed)]
     );
+}
+
+/// The time of the database's clock, as an audit record holds it.
+async fn now(pool: &PgPool) -> OffsetDateTime {
+    sqlx::query_scalar("SELECT date_trunc('milliseconds', clock_timestamp())")
+        .fetch_one(pool)
+        .await
+        .expect("the time")
+}
+
+/// Settles what was asked of the kernel for `published` with its answer lost,
+/// as the queue does once it was asked for 5 minutes ago, which no test may
+/// wait for: each is made one asked for that much earlier.
+async fn settle_earlier(published: &Published) {
+    for asked in [
+        "UPDATE interventions SET asked_at = asked_at - interval '5 minutes'
+         WHERE recorded_at IS NULL",
+        "UPDATE kernel_requests SET asked_at = asked_at - interval '5 minutes',
+                                    due_at = due_at - interval '5 minutes'",
+        "UPDATE content_deletions SET asked_at = asked_at - interval '5 minutes'",
+    ] {
+        sqlx::query(asked)
+            .execute(&published.instance.database.pool)
+            .await
+            .expect("what was asked for earlier");
+    }
+    run_queue(published).await;
+    let tenant = published.tenant().await;
+    let deleted = examinations::deletion::delete_due(&tenant).await;
+    deleted.expect("the deletions of examinations are settled");
+    let deleted = content::deletion::settle_each(&tenant).await;
+    deleted.expect("the deletions of content are settled");
+}
+
+/// The answer to asking for `action` with the session of `published`, at
+/// `path` with `body`, if it takes one.
+async fn ask(published: &Published, action: &str, path: &str, body: Option<&Value>) -> Answer {
+    let (instance, session) = (&published.instance, &published.session);
+    match body {
+        Some(change) if action == "examination.update" => {
+            instance.patch(path, session, change).await
+        }
+        _ if action.ends_with(".delete") => instance.delete(path, session).await,
+        _ => instance.post(path, session, body).await,
+    }
+}
+
+/// platform/audit#Close whose answer is lost
+#[tokio::test]
+async fn a_change_whose_answer_from_the_kernel_is_lost_is_recorded_as_of_when_it_was_asked_for() {
+    let proxy = RecordingProxy::start().await;
+    let instance = Unserved::new(proxy.url().as_str()).await;
+    let files = timed_package(1..=1, 3_000);
+    let staff = &[Role::Administrator];
+    let published = Published::as_staff(instance, (&files, 1), &open_window(), staff).await;
+    let question = created(&published.instance, &published.session, &red_planet()).await;
+    let question = question["id"].as_str().expect("an item");
+    let question_path = format!("/v1/content/{question}");
+    let entry_token = published.started(published.entry()).await;
+    taken_attempt(&published, &entry_token).await;
+    let examination = format!("/v1/examinations/{}", published.examination);
+    let of_attempt = |act: &str| format!("{examination}/entries/{}/{act}", published.entry());
+    let delivery = published.delivery.as_str();
+    let grant = json!({ "seconds": 600 });
+    let reason = json!({ "reason": MISCONDUCT });
+    let later = json!({ "ends_at": from_now(time::Duration::hours(5)) });
+
+    // The end of the path at which the kernel is asked for each stands last.
+    let acts = [
+        (
+            "attempt.suspend",
+            of_attempt("suspension"),
+            None,
+            "/suspension",
+        ),
+        (
+            "attempt.resume",
+            of_attempt("resumption"),
+            None,
+            "/resumption",
+        ),
+        (
+            "attempt.grant_time",
+            of_attempt("time"),
+            Some(&grant),
+            "/time",
+        ),
+        (
+            "attempt.terminate",
+            of_attempt("termination"),
+            Some(&reason),
+            "/termination",
+        ),
+        (
+            "examination.update",
+            examination.clone(),
+            Some(&later),
+            delivery,
+        ),
+        (
+            "examination.close",
+            format!("{examination}/close"),
+            None,
+            "/close",
+        ),
+        ("examination.delete", examination.clone(), None, delivery),
+        ("content.delete", question_path, None, question),
+    ];
+    let pool = &published.instance.database.pool;
+    for (action, path, body, kernel_path) in acts {
+        let answer = proxy.hold_answer(kernel_path);
+        let before = now(pool).await;
+        lose_what(ask(&published, action, &path, body), &answer).await;
+        let after = now(pool).await;
+
+        settle_earlier(&published).await;
+
+        let recorded: Vec<OffsetDateTime> = sqlx::query_scalar(
+            "SELECT recorded_at + interval '5 minutes' FROM audit_records WHERE action = $1",
+        )
+        .bind(action)
+        .fetch_all(pool)
+        .await
+        .expect("the audit trail");
+        let [recorded] = recorded[..] else {
+            panic!("{action} is recorded once, not as {recorded:?}");
+        };
+        assert!(
+            (before..=after).contains(&recorded),
+            "{action}: {recorded}, not {before} to {after}"
+        );
+    }
 }

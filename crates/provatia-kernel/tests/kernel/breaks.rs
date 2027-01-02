@@ -139,11 +139,12 @@ async fn a_break_stops_the_time_and_leaves_every_response_attempt_and_the_place(
     .expect("an RFC 3339 time");
     let database = tenant.database();
     assert!((database_now(&database).await - started) < time::Duration::minutes(1));
-    assert_refused(
-        &attempt.item().await,
-        StatusCode::CONFLICT,
-        "attempt_suspended",
-    );
+    for refused in [
+        attempt.item().await,
+        attempt.save("I1", "late", 0, "ChoiceB").await,
+    ] {
+        assert_refused(&refused, StatusCode::CONFLICT, "attempt_suspended");
+    }
 
     pass_time(&database, Duration::from_hours(1)).await;
     let later = attempt.follow(None, 0).await;
@@ -375,6 +376,156 @@ async fn a_client_that_suspends_an_attempt_on_a_break_takes_the_suspension_over(
             json!(["resumed", "credential", null, null]),
         ]
     );
+}
+
+/// Resumes `attempt` as a client that keeps its candidate's break, with the
+/// idempotency key `key` when given.
+async fn resume_keeping_break(client: &TenantClient, attempt: &str, key: Option<&str>) -> Checked {
+    let path = format!("/v1/attempts/{attempt}/resumption");
+    let body = json!({ "keeps_break": true });
+    client.post_json(&path, &body, key).await
+}
+
+/// kernel/breaks#Break given back after a suspension
+#[tokio::test]
+async fn a_client_gives_back_the_break_that_its_suspension_took_over() {
+    let tenant = Tenant::with_clock_off(&EVERY_SCOPE, "0 s").await;
+    let client = &tenant.client;
+    let attempt = granted_by(client, &json!({ "break_seconds": 600 })).await;
+    attempt.view().await;
+    let on_break = accepted(&attempt.take_break("break-1").await);
+    pass_time(&tenant.database(), Duration::from_mins(2)).await;
+    let suspended = accepted(&intervene(client, &attempt.id, "suspension", None).await);
+    assert_eq!(suspended["break_held"], true);
+    let again = intervene(client, &attempt.id, "suspension", None).await;
+    assert_refused(&again, StatusCode::CONFLICT, "attempt_suspended");
+    accepted(&attempt.save("I1", "save-0", 0, "ChoiceA").await);
+    pass_time(&tenant.database(), Duration::from_mins(10)).await;
+
+    let held = attempt.follow(None, 0).await;
+    let (waited, given_back) = tokio::join!(
+        attempt.follow(held["version"].as_i64(), WAIT_SECONDS),
+        resume_keeping_break(client, &attempt.id, Some("resume-1"))
+    );
+    let given_back = accepted(&given_back);
+    assert_eq!(
+        ["state", "suspension_reason", "break_held"].map(|name| given_back[name].clone()),
+        [json!("suspended"), json!("break"), json!(false)]
+    );
+    assert_eq!(
+        (&waited["state"], &waited["breaks"]["current"]),
+        (&json!("suspended"), &json!("break-1")),
+        "the waiting candidate learns that they are on their break again"
+    );
+    let left = breaks_left(&waited);
+    assert!((450.0..=480.0).contains(&left), "{waited}");
+    assert_eq!(
+        seconds_left(&waited, "planets"),
+        seconds_left(&on_break, "planets"),
+        "no time of the test passed"
+    );
+    accepted(&resume_keeping_break(client, &attempt.id, Some("resume-1")).await);
+    let other = resume_keeping_break(client, &attempt.id, None).await;
+    assert_refused(&other, StatusCode::CONFLICT, "attempt_not_suspended");
+    assert_eq!(
+        attempt.follow(None, 0).await["version"],
+        waited["version"],
+        "neither the repeat nor another such resumption ends the break"
+    );
+    // As in any break, and unlike in the pause before it.
+    let saved = attempt.save("I1", "save-1", 1, "ChoiceB").await;
+    assert_refused(&saved, StatusCode::CONFLICT, "attempt_suspended");
+
+    pass_time(&tenant.database(), Duration::from_mins(3)).await;
+    accepted(&intervene(client, &attempt.id, "suspension", None).await);
+    pass_time(&tenant.database(), Duration::from_mins(10)).await;
+    accepted(&resume_keeping_break(client, &attempt.id, None).await);
+    let left = breaks_left(&attempt.follow(None, 0).await);
+    assert!(
+        (270.0..=300.0).contains(&left),
+        "{left} s are left once it is given back a second time"
+    );
+
+    let returned = accepted(&attempt.return_from("break-1").await);
+    assert_eq!(returned["state"], "in_progress");
+    assert_eq!(
+        interruptions(client, &attempt.id).await,
+        [
+            json!(["suspended", "candidate", "I1", "break"]),
+            json!(["suspended", "credential", null, null]),
+            json!(["suspended", "credential", "I1", "break"]),
+            json!(["suspended", "credential", null, null]),
+            json!(["suspended", "credential", "I1", "break"]),
+            json!(["resumed", "candidate", null, "break"]),
+        ]
+    );
+}
+
+/// kernel/breaks#Break given back that reaches its limit
+#[tokio::test]
+async fn a_break_given_back_ends_once_the_time_of_breaks_is_used_up() {
+    let tenant = Tenant::with_clock_off(&EVERY_SCOPE, "0 s").await;
+    let client = &tenant.client;
+    let attempt = granted_by(client, &json!({ "break_seconds": 600 })).await;
+    let on_break = accepted(&attempt.take_break("break-1").await);
+    pass_time(&tenant.database(), Duration::from_mins(2)).await;
+    accepted(&intervene(client, &attempt.id, "suspension", None).await);
+    pass_time(&tenant.database(), Duration::from_mins(30)).await;
+    accepted(&resume_keeping_break(client, &attempt.id, None).await);
+    pass_time(&tenant.database(), Duration::from_mins(9)).await;
+
+    let resumed = attempt.follow(None, 0).await;
+    assert_eq!(resumed["state"], "in_progress");
+    assert_eq!(breaks_left(&resumed), 0.0);
+    let passed = seconds_left(&on_break, "planets") - seconds_left(&resumed, "planets");
+    assert!(
+        (30.0..=90.0).contains(&passed),
+        "{passed} s of the test passed: those since the limit"
+    );
+}
+
+/// An attempt that no break was taken over in goes on, and so does one that a
+/// client resumes without keeping its break.
+#[tokio::test]
+async fn a_resumption_has_an_attempt_go_on_unless_it_keeps_a_break() {
+    let tenant = Tenant::new(&EVERY_SCOPE).await;
+    let client = &tenant.client;
+    let attempt = granted_by(client, &json!({})).await;
+    let suspend = async || accepted(&intervene(client, &attempt.id, "suspension", None).await);
+    assert_eq!(suspend().await["break_held"], false);
+    let resumed = accepted(&resume_keeping_break(client, &attempt.id, None).await);
+    assert_eq!(resumed["state"], "in_progress");
+
+    accepted(&attempt.take_break("break-1").await);
+    suspend().await;
+    let resumed = accepted(&intervene(client, &attempt.id, "resumption", None).await);
+    assert_eq!(
+        (&resumed["state"], &resumed["break_held"]),
+        (&json!("in_progress"), &json!(false))
+    );
+    // The break that ended is none to give back.
+    suspend().await;
+    let resumed = accepted(&resume_keeping_break(client, &attempt.id, None).await);
+    assert_eq!(resumed["state"], "in_progress");
+}
+
+/// kernel/breaks#End of the delivery while a client holds a break
+#[tokio::test]
+async fn an_attempt_whose_break_a_client_holds_is_completed_at_the_end_of_its_delivery() {
+    let tenant = Tenant::new(&EVERY_SCOPE).await;
+    let client = &tenant.client;
+    let database = tenant.database();
+    let ends_at = database_now(&database).await + Duration::from_mins(30);
+    let written = ends_at
+        .format(&time::format_description::well_known::Rfc3339)
+        .expect("a time is written as RFC 3339");
+    let attempt = granted_by(client, &json!({ "ends_at": written })).await;
+    accepted(&attempt.take_break("break-1").await);
+    accepted(&intervene(client, &attempt.id, "suspension", None).await);
+    end_now(&database, &attempt.delivery).await;
+    let refused = resume_keeping_break(client, &attempt.id, None).await;
+    assert_refused(&refused, StatusCode::CONFLICT, "attempt_not_in_progress");
+    assert_eq!(attempt.follow(None, 0).await["state"], "completed");
 }
 
 /// kernel/breaks#Break ended by a client

@@ -8,7 +8,7 @@ import type {
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
 import { snapshotAt } from "../samples/attempts.ts";
-import type { MinimumTimeHold } from "../src/index.ts";
+import type { Held } from "../src/index.ts";
 import { onceUpdated } from "./support.ts";
 
 /** What a story of the notices shows. */
@@ -19,10 +19,8 @@ interface Arguments {
   readonly before: Partial<Snapshot> | undefined;
   /** Whether the candidate is told that they cannot come back. */
   readonly oneWay: boolean;
-  /** Whether the move asked for is held back until the question is answered. */
-  readonly held: boolean;
-  /** The end the kernel refused because a minimum time has not passed. */
-  readonly minimumTimeHold: MinimumTimeHold | undefined;
+  /** What keeps the candidate from what they asked for, if anything. */
+  readonly held: Held | undefined;
   /** The direction of the page. */
   readonly direction: "ltr" | "rtl";
 }
@@ -50,7 +48,6 @@ function render(story: Arguments): HTMLElement {
   }
   notices.oneWay = story.oneWay;
   notices.held = story.held;
-  notices.minimumTimeHold = story.minimumTimeHold;
   notices.dir = story.direction;
   return notices;
 }
@@ -80,8 +77,7 @@ const META: Meta<Arguments> = {
     snapshot: { timers: [LEFT] },
     before: undefined,
     oneWay: false,
-    held: false,
-    minimumTimeHold: undefined,
+    held: undefined,
     direction: "ltr",
   },
 };
@@ -104,7 +100,7 @@ export const Invalid: Story = {
 };
 
 /** The move asked for waits until the question on screen is answered. */
-export const HeldMove: Story = { args: { snapshot: {}, held: true } };
+export const HeldMove: Story = { args: { snapshot: {}, held: "answer" } };
 
 /** A proxy refused an answer, which the candidate is to give again. */
 export const Unsent: Story = {
@@ -137,7 +133,7 @@ export const Refused: Story = {
 export const MinimumTime: Story = {
   args: {
     snapshot: {},
-    minimumTimeHold: { holds: "test_end", seconds: 1_200 },
+    held: { holds: "test_end", seconds: 1_200 },
   },
 };
 

@@ -16,8 +16,10 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
 use crate::instance::{PlatformDatabase, Served};
+use crate::moves::{make_up, move_entry};
 use crate::support::{
-    EXECUTABLE, Published, end, from_now, pass, run_queue, the_attempt, timed_package, within,
+    EXECUTABLE, Published, access_codes, end, examination_with_entries, from_now, open_window,
+    pass, publish, run_queue, the_attempt, timed_package, within,
 };
 
 /// How soon after it is due an examination is closed, and its waiting
@@ -791,4 +793,103 @@ async fn the_open_attempts_are_terminated_several_at_once() {
 
     assert_eq!(closed.status(), StatusCode::OK);
     assert_eq!(published.attempts(None).await, [AttemptState::Completed; 3]);
+}
+
+/// platform/entries#Moved into an examination being closed
+#[tokio::test]
+async fn a_candidate_who_writes_is_not_moved_into_an_examination_whose_close_failed_half_way() {
+    let proxy = RecordingProxy::start().await;
+    let files = timed_package(1..=1, 3_000);
+    let mut published = Published::through(proxy.url().as_str(), &files, 1).await;
+    published.started(published.entry()).await;
+    let (instance, session) = (&published.instance, &published.session);
+    let other = examination_with_entries(instance, session, (&files, 1), &open_window()).await;
+    publish(instance, session, &other)
+        .await
+        .json_with(StatusCode::OK);
+    published.codes = access_codes(instance, session, &other).await;
+    let closing = std::mem::replace(&mut published.examination, other);
+    published.started(published.entry()).await;
+    let entry = published.entry().to_string();
+    let (instance, session) = (&published.instance, &published.session);
+    let path = format!("/v1/examinations/{closing}");
+    proxy.stop_after("/close", 1);
+    let failed = instance.post(&format!("{path}/close"), session, None).await;
+    assert_eq!(failed.status(), StatusCode::SERVICE_UNAVAILABLE);
+    proxy.restart();
+
+    let refused = move_entry(&published, session, (&entry, &closing), "Ill").await;
+
+    let refused = refused.json_with(StatusCode::CONFLICT);
+    assert_eq!(refused["code"], "examination_closed");
+    settle_now(&published).await;
+    let kept = published.entries().await;
+    assert_eq!(kept[0]["attempt_open"], true, "{kept:?}");
+    let closed = instance.read(&path, session).await;
+    assert_eq!(
+        (&closed["state"], &closed["entries"]),
+        (&json!("closed"), &json!(1))
+    );
+}
+
+/// platform/entries#List given to an examination being closed
+/// platform/entries#Closed as the rooms change
+/// platform/entries#Moved out of an examination being closed
+#[tokio::test]
+async fn an_examination_being_closed_takes_no_list_and_no_room_and_lets_its_candidate_go() {
+    let proxy = RecordingProxy::start().await;
+    let files = timed_package(1..=1, 3_000);
+    let published = Published::through(proxy.url().as_str(), &files, 2).await;
+    let (entry, apart) = (published.codes[0].0, published.codes[1].0);
+    published.started(entry).await;
+    let make_up = make_up(&published).await;
+    let (instance, session) = (&published.instance, &published.session);
+    let kartini = json!({ "name": "Kartini", "reference": "P009" });
+    let wati = json!({ "name": "Wati", "reference": "P010" });
+    let wati = instance.post("/v1/candidate-records", session, &wati).await;
+    let wati = wati.json_with(StatusCode::CREATED)["id"].clone();
+    let path = format!("/v1/examinations/{}", published.examination);
+    let of_apart = format!("{path}/entries/{apart}");
+    let terminated = proxy.hold_change("/termination");
+
+    let (closed, (refused, moved)) = tokio::join!(published.close(), async {
+        terminated.arrived().await;
+        let list = json!({ "candidates": [kartini] });
+        let added = json!({ "candidate_records": [wati] });
+        let rooms = json!({ "from": null, "to": [{ "room": "Lab 3", "entries": 1 }] });
+        let refused = [
+            instance
+                .post(&format!("{path}/entries/import"), session, &list)
+                .await,
+            instance
+                .post(&format!("{path}/entries"), session, &added)
+                .await,
+            instance.change_rooms(&path, session, &rooms).await,
+            instance
+                .patch(&of_apart, session, &json!({ "room": "Lab 3" }))
+                .await,
+        ];
+        let entry = entry.to_string();
+        let moved = move_entry(&published, session, (&entry, &make_up), "Ill").await;
+        terminated.release();
+        (refused, moved)
+    });
+
+    assert_eq!(closed.json_with(StatusCode::OK)["state"], "closed");
+    let refused = refused.map(|refused| refused.json_with(StatusCode::CONFLICT)["code"].clone());
+    assert_eq!(refused, ["examination_closed"; 4]);
+    assert_eq!(moved.json_with(StatusCode::OK)["added"]["state"], "absent");
+    let held = published.entries().await;
+    let held: Vec<_> = (held.iter())
+        .map(|entry| (&entry["state"], &entry["room"]))
+        .collect();
+    let none = &Value::Null;
+    assert_eq!(
+        held,
+        [(&json!("withdrawn"), none), (&json!("absent"), none)]
+    );
+    let found = instance
+        .read("/v1/candidate-records?reference=P009", session)
+        .await;
+    assert_eq!(found["data"], json!([]), "the list registers nobody");
 }

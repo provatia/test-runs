@@ -20,24 +20,26 @@ pub mod keys;
 use std::collections::{HashMap, HashSet, hash_map};
 use std::time::Duration;
 
-use provatia_kernel_client::{AttemptId, Client};
+use provatia_kernel_client::AttemptId;
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
 use sqlx::types::Json;
 use time::OffsetDateTime;
+use utoipa::ToSchema;
 use uuid::Uuid;
 
 use self::keys::ReportKey;
+use crate::cohort_scoring::{self, Compared};
 use crate::database::read_time;
 use crate::examinations::access_codes;
 use crate::examinations::entries::{self, AdmittedAttempt};
 use crate::examinations::{self, Examination, HeldBack};
-use crate::id::{CandidateRecordId, EntryId, ExaminationId};
+use crate::id::{CandidateRecordId, EntryId, ExaminationId, OrganizationId};
 use crate::kernel::{Tenant, TenantError};
 use crate::organizations;
 use crate::queue::{self, Kind};
 use crate::results::candidate::{CandidateOutcome, outcomes_read};
-use crate::results::{self, Standing};
+use crate::results::{self, Rules, Standing};
 
 /// The symbols of a report number: 80 bits.
 pub(crate) const NUMBER_SYMBOLS: usize = 16;
@@ -62,24 +64,64 @@ pub(crate) struct Held {
 }
 
 impl Held {
-    /// Whether it holds what `now` does, but for the organisation's name: a
-    /// report keeps the one it was issued under, and renaming the
-    /// organisation withdraws none.
+    /// Whether it holds what `now` does, but for the organisation's name and
+    /// how many candidates a score compares: a report keeps those it was issued
+    /// with, and another of either withdraws none.
     fn stands(&self, now: &Self) -> bool {
-        let organization_name = self.organization_name.clone();
-        *self
-            == Self {
-                organization_name,
-                ..now.clone()
-            }
+        let mut now = now.clone();
+        now.organization_name.clone_from(&self.organization_name);
+        for (outcome, held) in now.outcomes.iter_mut().zip(&self.outcomes) {
+            outcome.compared_with = held.compared_with;
+        }
+        *self == now
     }
 }
 
+/// The report that an issued one took the place of: the last that was withdrawn
+/// of the same attempt.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+#[schema(as = ReplacedReport)]
+pub(crate) struct Replaced {
+    /// Its number.
+    pub(crate) number: String,
+    /// When it was withdrawn.
+    #[serde(with = "time::serde::rfc3339")]
+    pub(crate) withdrawn_at: OffsetDateTime,
+}
+
+impl Replaced {
+    /// It of `number` and `withdrawn_at`, columns that [`replaced`] names,
+    /// NULL where a report replaces none.
+    fn of(number: Option<String>, withdrawn_at: Option<OffsetDateTime>) -> Option<Self> {
+        (number.zip(withdrawn_at)).map(|(number, withdrawn_at)| Self {
+            number,
+            withdrawn_at,
+        })
+    }
+}
+
+/// Joins to `report`, a row of `score_reports`, the one it took the place of
+/// ([`Replaced`]), as `replaced.number` and `replaced.withdrawn_at`.
+macro_rules! replaced {
+    () => {
+        " LEFT JOIN LATERAL (
+              SELECT earlier.report_number AS number, earlier.withdrawn_at
+              FROM score_reports AS earlier
+              WHERE earlier.entry_id = report.entry_id AND earlier.attempt_id = report.attempt_id
+                AND earlier.withdrawn_at <= report.issued_at
+              ORDER BY earlier.withdrawn_at DESC, earlier.issued_at DESC LIMIT 1
+          ) AS replaced ON true "
+    };
+}
+use replaced;
+
 /// The payload of a report's signed statement (`specs/platform/score-reports`
-/// "Signed statement of a report"): what it holds but the organisation's
-/// name and the candidate's reference.
+/// "Signed statement of a report"): what it holds but the candidate's
+/// reference, and the organisation by its identifier, under which its keys and
+/// its name are published.
 #[derive(Debug, Serialize)]
 struct Statement<'a> {
+    organization: OrganizationId,
     number: &'a str,
     examination: ExaminationId,
     examination_title: &'a str,
@@ -218,6 +260,58 @@ pub(crate) async fn count_issued(
     .await
 }
 
+/// The numbers of the reports of each attempt that has any.
+pub(crate) type NumbersByAttempt = HashMap<AttemptId, ReportNumbers>;
+
+/// The numbers of the reports of an attempt.
+#[derive(Debug, Default)]
+pub(crate) struct ReportNumbers {
+    /// That of the one issued, empty where none is.
+    pub(crate) issued: String,
+    /// Those withdrawn, in the order they were issued.
+    pub(crate) withdrawn: Vec<String>,
+}
+
+/// Whether a report of `examination`, of the organisation `transaction` acts
+/// for, was ever issued.
+pub(crate) async fn has_any(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT FROM entries JOIN score_reports USING (organization_id, entry_id)
+                        WHERE examination_id = $1)",
+    )
+    .bind(examination)
+    .fetch_one(transaction)
+    .await
+}
+
+/// The numbers of the reports of each attempt of `entries`, of the
+/// organisation `transaction` acts for, that has any.
+pub(crate) async fn list_numbers(
+    transaction: &mut PgConnection,
+    entries: &[EntryId],
+) -> Result<NumbersByAttempt, sqlx::Error> {
+    let rows: Vec<(String, String, bool)> = sqlx::query_as(
+        "SELECT attempt_id, report_number, withdrawn_at IS NOT NULL FROM score_reports
+         WHERE entry_id = ANY($1) ORDER BY issued_at, report_number",
+    )
+    .bind(entries)
+    .fetch_all(transaction)
+    .await?;
+    let mut listed = NumbersByAttempt::new();
+    for (attempt, number, is_withdrawn) in rows {
+        let of_it = listed.entry(AttemptId::from(attempt)).or_default();
+        if is_withdrawn {
+            of_it.withdrawn.push(number);
+        } else {
+            of_it.issued = number;
+        }
+    }
+    Ok(listed)
+}
+
 /// When the first check of reports left to the organisation `transaction`
 /// acts for is due: now, while an entry is queued.
 pub(crate) async fn load_due(
@@ -260,7 +354,7 @@ async fn settle(tenant: &Tenant, examination: &ExaminationId) -> Result<(), Tena
             .await
     };
     while let Some(due) = load().await? {
-        let current = due.current(tenant.client().await?).await?;
+        let current = due.current(tenant.rules().await?).await?;
         let mut transaction = tenant.begin().await?;
         let unchanged = take(&mut transaction, &due.entries).await?;
         let now = examinations::load(&mut transaction, *examination).await?;
@@ -308,6 +402,8 @@ async fn take(
 /// what the database holds of them, read before the kernel is asked.
 struct Due {
     examination: Examination,
+    /// With how many candidates its standardised scores compare.
+    compared: Vec<Compared>,
     organization_name: String,
     entries: Vec<Queued>,
     attempts: HashMap<EntryId, Vec<AdmittedAttempt>>,
@@ -376,6 +472,7 @@ impl Due {
         .fetch_all(&mut *transaction)
         .await?;
         Ok(Some(Self {
+            compared: cohort_scoring::list_compared(transaction, &examination).await?,
             examination,
             organization_name: organizations::load_name(transaction).await?,
             entries: queued,
@@ -390,11 +487,11 @@ impl Due {
     }
 
     /// What the report of each attempt that should have one holds now, from
-    /// its result in the kernel, which `client` asks (`specs/platform/score-reports`
+    /// its result in the kernel, read by `rules` (`specs/platform/score-reports`
     /// "Issuing a report"): of each completed attempt of a released entry,
     /// which no request terminated, whose result is final, has a score its
     /// candidate reads, and is neither cancelled nor open to their choice.
-    async fn current(&self, client: &Client) -> Result<Vec<Current>, TenantError> {
+    async fn current(&self, rules: Rules<'_>) -> Result<Vec<Current>, TenantError> {
         let choosing = self.examination.choosing();
         let mut reported: Vec<(&Queued, i32, &AdmittedAttempt)> = Vec::new();
         for queued in &self.entries {
@@ -413,7 +510,7 @@ impl Due {
         let of_each: Vec<&AdmittedAttempt> =
             reported.iter().map(|(_, _, attempt)| *attempt).collect();
         let mut results =
-            results::read(client, &self.examination, &of_each, |outcomes| outcomes).await?;
+            results::read(rules, &self.examination, &of_each, |outcomes| outcomes).await?;
         let (test, _) = self.examination.settings.tested();
         let mut described = HashMap::new();
         let mut current = Vec::with_capacity(reported.len());
@@ -428,9 +525,15 @@ impl Due {
             // a rescoring has revised every result.
             let version = result.scored_test_version;
             if let hash_map::Entry::Vacant(vacant) = described.entry(version) {
-                vacant.insert(client.describe_content_version(&test, version).await?);
+                let described = rules.client.describe_content_version(&test, version);
+                vacant.insert(described.await?);
             }
-            let outcomes = outcomes_read(&described[&version], &result.outcomes, &result.unsettled);
+            let outcomes = outcomes_read(
+                &described[&version],
+                &result.outcomes,
+                &result.unsettled,
+                &self.compared,
+            );
             if !outcomes.iter().any(CandidateOutcome::has_value) {
                 continue;
             }
@@ -510,17 +613,17 @@ async fn update(
     .execute(&mut *transaction)
     .await?;
     if let Some(signing) = signing {
-        insert(transaction, &signing, &issuing, now).await?;
+        insert(transaction, (tenant.organization, &signing), &issuing, now).await?;
     }
     Ok(())
 }
 
-/// Issues a report of each of `issuing` at `now`, signed by `signing`, under a
-/// number drawn for it: one drawn before, of 2^80, fails the check, which the
-/// queue repeats.
+/// Issues a report of each of `issuing` at `now`, signed by the key of the
+/// organisation, under a number drawn for it: one drawn before, of 2^80, fails
+/// the check, which the queue repeats.
 async fn insert(
     transaction: &mut PgConnection,
-    signing: &ReportKey,
+    (organization, signing): (OrganizationId, &ReportKey),
     issuing: &[Current],
     now: OffsetDateTime,
 ) -> Result<(), sqlx::Error> {
@@ -532,6 +635,7 @@ async fn insert(
     for (attempt, entry, held) in issuing {
         let number = access_codes::draw(NUMBER_SYMBOLS);
         let statement = Statement {
+            organization,
             number: &number,
             examination: held.examination,
             examination_title: &held.examination_title,

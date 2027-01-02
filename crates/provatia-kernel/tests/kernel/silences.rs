@@ -141,7 +141,7 @@ async fn the_suspension_and_the_end_of_an_attempt_that_is_cut_off_tell_since_whe
     act("suspension").await;
 
     attempt.pass(10 * MINUTE).await;
-    assert_eq!(last_heard_at(&attempt).await, None, "its time stands still");
+    assert_eq!(last_heard_at(&attempt).await, Some(json!(written(started))));
     act("resumption").await;
     assert_eq!(last_heard_at(&attempt).await, None);
     let resumed = heard_at(&attempt, &database).await.expect("it goes on");
@@ -207,6 +207,9 @@ async fn a_break_is_no_silence_when_a_client_ends_it() {
     let taken = attempt.take_break("break-1").await;
     assert_eq!(taken.status, StatusCode::OK, "{}", taken.text());
     pass_time(&tenant.database(), 10 * MINUTE).await;
+    let path = format!("/v1/attempts/{}", attempt.id);
+    let read = tenant.client.get(&path).await.json();
+    assert_eq!(read.get("last_heard_at"), None);
 
     for action in ["suspension", "termination"] {
         let done = intervene(&tenant.client, &attempt.id, action, None).await;

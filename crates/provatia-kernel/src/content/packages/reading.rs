@@ -9,13 +9,13 @@ use provatia_api::{MAX_DOCUMENT_BYTES, fingerprint};
 use provatia_qti::{AssessmentItem, Identifier, ResponseProcessing, excerpt, xml};
 use provatia_qti_package::{
     Limits, MANIFEST, Package, PackageError, PackageFailure, PackagePath, PackagedFile,
-    ResourceType, check_file, check_styles, resolve_href, write_template_rules,
+    ResourceType, check_file, check_styles, identify_document, resolve_href, write_template_rules,
 };
 use provatia_qti_runtime::{IMAGE_HEADER_BYTES, ImageFile, ItemImages, image_files};
 use provatia_service::log;
 use serde_json::json;
 
-use super::{CHUNK_BYTES, MAX_HELD_PACKAGE_BYTES};
+use super::{CHUNK_BYTES, MAX_HELD_PACKAGE_BYTES, Relation};
 use crate::api::problem::{ApiError, Code, Invalid};
 use crate::content::assets::Passing;
 use crate::content::documents::{self, Measure, Unreadable};
@@ -108,6 +108,9 @@ pub(super) struct ReadPackage {
     pub(super) documents: Vec<PackagedDocument>,
     /// The assets.
     pub(super) assets: Vec<PackagedAsset>,
+    /// Whether the documents are new versions of the content that has their
+    /// QTI identifiers.
+    pub(super) new_versions: bool,
     /// The fingerprint of the request, for its idempotency key.
     pub(super) fingerprint: Vec<u8>,
 }
@@ -136,11 +139,13 @@ pub(super) struct PackagedDocument {
 
 /// The text of a document of a package as the kernel stores it: that of its
 /// file, in which the rules of the template of the package that an item names
-/// stand in the place of its reference to it.
+/// stand in the place of its reference to it, and its identifier with the
+/// prefix that the client gives in the place of its own.
 #[derive(Clone)]
 pub(super) struct StoredText {
     file: PackagedFile,
     rules: Option<Arc<ResponseProcessing>>,
+    identifier: Option<Identifier>,
 }
 
 impl StoredText {
@@ -153,55 +158,79 @@ impl StoredText {
     ) -> Result<Self, ApiError> {
         let file = package.file(path).cloned();
         let file = file.ok_or_else(|| not_read_again(path))?;
-        Ok(Self { file, rules })
+        Ok(Self {
+            file,
+            rules,
+            identifier: None,
+        })
     }
 
-    /// The bytes of the text at most: those of the file, and of the rules
-    /// written into it.
+    /// The bytes of the text at most: those of the file, and of the rules and
+    /// the identifier written into it.
     pub(super) fn length(&self) -> usize {
         let file = usize::try_from(self.file.size()).unwrap_or(usize::MAX);
         let rules = self.rules.as_ref();
+        let identifier = self.identifier.as_ref();
         file.saturating_add(rules.map_or(0, |rules| rules.to_element().len()))
+            .saturating_add(identifier.map_or(0, |identifier| identifier.as_str().len()))
     }
 
     /// The text, expanded from the package.
     pub(super) fn read(&self) -> Result<String, ApiError> {
-        let text = String::from_utf8(self.file.bytes().into())
+        let mut text = String::from_utf8(self.file.bytes().into())
             .map_err(|_| ApiError::internal("a file a package read as text is not text", []))?;
-        let Some(rules) = &self.rules else {
-            return Ok(text);
-        };
-        write_template_rules(&text, rules).map_err(|error| {
+        let not_read = |error| {
             ApiError::internal(
-                "an item of a package is not read again",
+                "a document of a package is not read again",
                 [("error", json!(log::chain(&error)))],
             )
-        })
+        };
+        if let Some(rules) = &self.rules {
+            text = write_template_rules(&text, rules).map_err(not_read)?;
+        }
+        if let Some(identifier) = &self.identifier {
+            text = identify_document(&text, identifier).map_err(not_read)?;
+        }
+        Ok(text)
     }
 }
 
-/// Reads the package `body`, refusing one that does not parse, holds two
+/// Reads the package `body`, each identifier with the prefix that `relation`
+/// gives, refusing one that does not parse, holds two
 /// documents of one kind with one QTI identifier, an item that is invalid
 /// scored by the template of the package it names, items that hold too much
 /// once the rules of their templates are written into them, a document longer
 /// than one sent alone may be, or a test that takes more memory than one may,
 /// and hashes its assets.
-pub(super) fn read_package(body: &Bytes) -> Result<ReadPackage, ApiError> {
-    let package = Package::read(body, limits(body.len())).map_err(|error| {
-        file_problems(
-            "the package cannot be read; errors lists each problem by file",
-            error,
-        )
-    })?;
-    let documents = package_documents(&package)?;
+pub(super) fn read_package(body: &Bytes, relation: Relation) -> Result<ReadPackage, ApiError> {
+    let Relation {
+        new_versions,
+        identifier_prefix: prefix,
+    } = relation;
+    let package =
+        Package::read_apart(body, limits(body.len()), prefix.clone()).map_err(|error| {
+            file_problems(
+                "the package cannot be read; errors lists each problem by file",
+                error,
+            )
+        })?;
+    let mut documents = package_documents(&package)?;
+    if prefix.is_some() {
+        for document in &mut documents {
+            document.text.identifier = Some(document.qti_identifier.clone());
+        }
+    }
     refuse_repeated_identifiers(&documents)?;
     refuse_long_documents(&documents)?;
     refuse_large_tests(&package, &documents)?;
     let assets = package_assets(&package, &documents)?;
+    let prefix = prefix.as_ref().map_or("", Identifier::as_str);
+    let relation = [prefix.as_bytes(), &[u8::from(new_versions)]];
     Ok(ReadPackage {
-        fingerprint: fingerprint("import package", &[body]),
+        fingerprint: fingerprint("import package", &[body, relation[0], relation[1]]),
         documents,
         assets,
+        new_versions,
         package,
     })
 }

@@ -55,6 +55,8 @@ pub(crate) struct KernelRequest {
     /// credential's, or the assessment platform's own.
     #[sqlx(flatten)]
     pub(crate) actor: Actor,
+    /// When.
+    pub(crate) asked_at: OffsetDateTime,
 }
 
 /// Records that `actor` asks the kernel for `asked` of `examination`, of
@@ -119,7 +121,8 @@ pub(crate) async fn list_due(
     asked: &[Asked],
 ) -> Result<Vec<KernelRequest>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT kernel_request_id, examination_id, asked, actor, actor_id FROM kernel_requests
+        "SELECT kernel_request_id, examination_id, asked, actor, actor_id, asked_at
+         FROM kernel_requests
          WHERE asked = ANY($1) AND due_at <= clock_timestamp()
          ORDER BY actor <> 'assessment_platform', kernel_request_id",
     )

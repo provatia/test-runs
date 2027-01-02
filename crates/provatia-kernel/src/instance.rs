@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::extract::FromRef;
+use provatia_service::outages::Noting;
 use provatia_service::{Background, Service, log};
 use serde_json::json;
 use sqlx::PgPool;
@@ -60,11 +61,12 @@ pub struct Instance {
     heard: Heard,
     /// What goes on beside the requests until the instance's last copy is
     /// dropped: listening on the database for the changes that requests wait
-    /// for, noting that the instance serves it, writing which candidates it
-    /// heard, and, while the instance holds the lease on each, reading the
-    /// counts of the gauges, collecting the object store, and deleting what
-    /// has expired.
+    /// for, writing which candidates it heard, and, while the instance holds
+    /// the lease on each, reading the counts of the gauges, collecting the
+    /// object store, and deleting what has expired.
     _background: Arc<[Background]>,
+    /// The notes that it serves.
+    noting: Arc<Noting>,
     /// The workers that process the deadlines that have passed, the ends of
     /// deliveries, the bulk jobs, and the calls to CAT engines, which stop as
     /// [`Service::stop_working`] says, or with the instance's last copy.
@@ -145,7 +147,6 @@ impl Instance {
         let heard = Heard::default();
         let mut background = vec![
             listening,
-            noting,
             Background::start(collection::keep_collecting(apart.clone(), storage.clone())),
             Background::start(expiry::keep_expiring(apart.clone())),
             Background::start(silences::keep_writing(apart.clone(), heard.clone())),
@@ -155,6 +156,7 @@ impl Instance {
         }
         Ok(Self {
             _background: background.into(),
+            noting: Arc::new(noting),
             database,
             storage,
             asset_urls: AssetUrls::default(),
@@ -202,6 +204,10 @@ impl Service for Instance {
 
     fn pool(&self) -> PgPool {
         self.database.pool().clone()
+    }
+
+    fn ready(&self) -> impl Future<Output = bool> {
+        std::future::ready(self.noting.holds())
     }
 
     /// Has the workers claim no more rows, and finish the ones they hold.

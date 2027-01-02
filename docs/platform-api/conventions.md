@@ -96,7 +96,7 @@ A request whose staff session's roles, or whose platform credential's scopes, la
 
 ## Identifiers
 
-An identifier is a UUIDv7 written as a type prefix, `_`, and 26 characters of Crockford's base32 alphabet in lower case, as the kernel's are:
+An identifier is a UUIDv7, or for a response to mark a random UUIDv4, which tells a marker nothing of when the candidate answered, written as a type prefix, `_`, and 26 characters of Crockford's base32 alphabet in lower case, as the kernel's are:
 
 | Prefix | Identifies |
 |---|---|
@@ -146,11 +146,11 @@ A candidate's name or reference, a group's name, a room, and a cell of an import
 
 U+FFFE and U+FFFF, which no XML document holds, are refused alike in each of these but an email address, a comment included.
 
-A candidate's name and reference, a group's name, a room, and a staff member's display name and email address are held in Unicode Normalization Form C, in which `é` is one code point, and are answered so, whichever way they were sent. White space at either end of these, and of any other name or title, is taken off, as are characters without a width, such as U+200B, so a cell of a spreadsheet with a blank names nobody new; a name of nothing else is refused as an empty one is. A `starts_with`, a `reference`, or a `room` that limits a list is read in the same form (`specs/platform/api-conventions` "One spelling of names").
+A candidate's name and reference, a group's name, a room, and a staff member's display name and email address are held in Unicode Normalization Form C, in which `é` is one code point, and are answered so, whichever way they were sent. These, and any other name or title, are held as a reader sees them: without white space at either end, with one plain space between two words, and without characters that have no width, such as U+200B or U+00AD, which a text copied from a page brings, so a cell of a spreadsheet with a blank names nobody new. A joiner in a script such as Persian stays, as does a mark of direction inside a name, and a name of nothing else is refused as an empty one is. A reference and an email address hold no such character at all. A `starts_with`, a `reference`, a `room`, a `title`, or a `topic` that limits a list is read in the same form (`specs/platform/api-conventions` "Names as a reader sees them").
 
 ## Changes
 
-A change is made on the resource as it was read, with `ETag` and `If-Match`, as one of the kernel's is ([Changes](../kernel-api/conventions.md#changes)): when a colleague saved first, the change is refused with 412 and `precondition_failed`, and one without `If-Match` with 428 and `precondition_required`. What the platform derives from other resources, such as an entry's `state` or an examination's number of `entries`, changes no tag. Of two changes made on one reading, the second is refused:
+A change is made on the resource as it was read, with `ETag` and `If-Match`, as one of the kernel's is ([Changes](../kernel-api/conventions.md#changes)): when a colleague saved first, the change is refused with 412 and `precondition_failed`, and one without `If-Match` with 428 and `precondition_required`. What the platform derives from other resources, such as an entry's `state` or an examination's number of `entries`, changes no tag. An examination's changes once it is published or closed. Of two changes made on one reading, the second is refused:
 
 ```sh
 me=$PROVATIA_PLATFORM_URL/v1/me
@@ -181,6 +181,18 @@ A `PUT` of what is held already, and the choice made already, are answered as ca
 
 - A list, of the candidates of an examination or of candidate records, since it comes from a register that is right whatever is stored. Its answer gives what it changed as it was before.
 - A candidate's photo: the last one stored stands.
+
+These may carry an `If-Match`, and are then refused with 412 once a colleague has changed what it names; without it, they take what is there:
+
+| Request | Its `If-Match` holds the `ETag` of | Refused once a colleague has |
+|---|---|---|
+| Publishing or deleting an examination | `GET /v1/examinations/{examination}` | Changed it, or, before its deletion, published or closed it, or released a result of it |
+| Deleting content | `GET /v1/content/{content}` | Stored another version of it |
+| Deleting an entry of a draft | `GET /v1/examinations/{examination}/entries/{entry}` | Changed it, or given it a score |
+| Giving an examination a list of candidates | The answer to the list with `preview` | Changed the room, the values, or a score of one |
+| Importing candidate records | The answer to the file with `preview` | Created one, or changed the name or the groups of one |
+
+A list longer than 1,000 candidates is sent in several requests, each looked at and taken by itself, so those before a refused one are taken.
 
 ## Idempotency
 

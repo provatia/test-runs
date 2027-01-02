@@ -259,6 +259,17 @@ test("modal feedback the candidate closed stays closed as its item is given agai
   expect(dialog.hasAttribute("open")).toBe(false);
 });
 
+/** player/shell#Hint in a dialog */
+test("the focus has left the feedback as it tells that it is closed", async () => {
+  const feedback = await placeModalFeedback(withFeedback("Look closer"));
+  const focused = new Promise((told) => {
+    feedback.addEventListener("close", () => told(document.activeElement));
+  });
+  partOf(feedback, '[part="feedback-close"]', "control that closes it").focus();
+  await userEvent.keyboard("{Enter}");
+  expect(await focused).toBe(document.body);
+});
+
 /** player/rendering#The same feedback again */
 test("the same modal feedback opens again once the candidate has submitted again, and is not opened by anything else", async () => {
   const feedback = await placeModalFeedback(withFeedback("Look closer"));

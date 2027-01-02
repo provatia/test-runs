@@ -1,8 +1,8 @@
 /**
  * Giving more time to a candidate, or to everyone who writes: the minutes,
  * in one press, and what they are added to where the time of several units of
- * the test runs. Time given is not taken back, so each choice names how much
- * it is.
+ * the test runs. Time given is not taken back, which it says, so each choice
+ * names how much it is.
  */
 import { type ReactNode, useId, useState } from "react";
 
@@ -53,6 +53,7 @@ export function TimeChoice({
   };
   return (
     <>
+      <p>{words.timeStays}</p>
       <ul className="staff-options" aria-label={label}>
         {MINUTES.map((minutes) => (
           <li key={minutes}>

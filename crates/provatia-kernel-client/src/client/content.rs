@@ -5,16 +5,16 @@ use bytes::Bytes;
 use reqwest::RequestBuilder;
 use reqwest::header::{CONTENT_TYPE, IF_MATCH};
 use serde::Serialize;
-use serde::de::IgnoredAny;
+use serde::de::{Error as _, IgnoredAny};
 
-use super::{Client, Download, MERGE_PATCH_MEDIA_TYPE, Tagged, joined};
+use super::{Client, Download, HttpClient, MERGE_PATCH_MEDIA_TYPE, Tagged, joined};
 use crate::error::RequestError;
 use crate::identifiers::{ContentIdentifier, Cursor};
 use crate::lists::{ListOrder, ListQuery, Page};
 use crate::messages::{
     ContentDescription, ContentId, ContentKind, ContentObject, ContentSummary, CreateRoot,
-    DeliveryOfItem, ExportContent, Import, ItemId, ItemToPlace, OutcomeDescription,
-    ReferringContent, Root, RootId, SectionToPlace, TestId, Topic, UpdateContent,
+    DeliveryOfContent, ExportContent, Import, ItemToPlace, OutcomeDescription, ReferringContent,
+    Root, RootId, SectionToPlace, SupersededContent, TestId, Topic, UpdateContent,
 };
 
 /// The media type of a content package's archive.
@@ -33,6 +33,11 @@ const MAX_DOCUMENT_BYTES: usize = 2 * 1024 * 1024;
 /// limits"), each named by a path of up to 1,024 bytes, which JSON writes
 /// in at most 2,048, and 256 bytes beside.
 const MAX_IMPORT_BYTES: usize = 65_535 * 2_304;
+
+/// Maximum root the client reads, in bytes: 4.6 MB, for the 1,000 items and
+/// the 1,000 sections the kernel places in one, each at a path as long as one
+/// of [`MAX_IMPORT_BYTES`], and 256 bytes beside.
+const MAX_ROOT_BYTES: usize = 2 * 1_000 * 2_304;
 
 /// Maximum description of a content version the client reads, in bytes:
 /// chosen, more than twice the memory of 128 MiB that a test may take with
@@ -54,6 +59,18 @@ impl ContentDescription {
     pub fn shows_solutions(&self) -> bool {
         (self.structure.as_ref()).is_some_and(|test| test.shows_solutions)
     }
+}
+
+/// What a package is to the content that has the QTI identifiers of its
+/// documents.
+#[derive(Debug, Default, Serialize)]
+pub struct ImportQuery<'a> {
+    /// Whether its documents are new versions of that content. The kernel
+    /// refuses a package with one that differs from it otherwise.
+    pub new_versions: bool,
+    /// What goes before each of its identifiers, which keeps its documents
+    /// apart from that content, or `None` for nothing.
+    pub identifier_prefix: Option<&'a str>,
 }
 
 /// What a list of the tenant's content asks for.
@@ -182,14 +199,34 @@ impl Client {
         self.send(request.query(query)).await
     }
 
-    /// A page of the deliveries whose test version pins a version of `item`,
-    /// the latest first. Needs the scope `deliveries:read`.
-    pub async fn list_item_deliveries(
+    /// A page of what version `version` of `test` pins in an earlier version
+    /// than its latest, oldest first. Needs the scope `content:read`.
+    pub async fn list_superseded_content(
         &self,
-        item: &ItemId,
+        test: &TestId,
+        version: u32,
         query: &ListQuery<'_>,
-    ) -> Result<Page<DeliveryOfItem>, RequestError> {
-        let request = self.get(&["content", item.as_str(), "deliveries"]);
+    ) -> Result<Page<SupersededContent>, RequestError> {
+        let version = version.to_string();
+        let request = self.get(&[
+            "content",
+            test.as_str(),
+            "versions",
+            &version,
+            "superseded-content",
+        ]);
+        self.send(request.query(query)).await
+    }
+
+    /// A page of the deliveries whose test version pins a version of `content`,
+    /// an item or a stimulus, the latest first. Needs the scope
+    /// `deliveries:read`.
+    pub async fn list_content_deliveries<I: ContentIdentifier>(
+        &self,
+        content: &I,
+        query: &ListQuery<'_>,
+    ) -> Result<Page<DeliveryOfContent>, RequestError> {
+        let request = self.get(&["content", content.borrow(), "deliveries"]);
         self.send(request.query(query)).await
     }
 
@@ -249,27 +286,26 @@ impl Client {
         self.download(self.http.downloads.get(url)).await
     }
 
-    /// The document of version `version` of `content`, or `None` when it is
-    /// longer than 2 MiB, the longest the kernel takes. Needs the scope
-    /// `content:read`.
+    /// The document of version `version` of `content`, read whole: the kernel
+    /// stores none of more than 2 MiB. Needs the scope `content:read`.
     pub async fn read_content_version<I: ContentIdentifier>(
         &self,
         content: &I,
         version: u32,
-    ) -> Result<Option<Vec<u8>>, RequestError> {
+    ) -> Result<String, RequestError> {
         let version = version.to_string();
         let request = self.get(&["content", content.borrow(), "versions", &version]);
-        match self.exchange(request, MAX_DOCUMENT_BYTES, false).await {
-            Ok(answer) => Ok(Some(answer.body)),
-            Err(RequestError::OversizedBody { .. }) => Ok(None),
-            Err(error) => Err(error),
-        }
+        let answer = self.exchange(request, MAX_DOCUMENT_BYTES, false).await?;
+        String::from_utf8(answer.body).map_err(|error| RequestError::MalformedBody {
+            status: answer.status,
+            error: serde_json::Error::custom(error),
+        })
     }
 
-    /// Imports the content package `archive`, a ZIP archive, into a root of
-    /// its own. A request repeated with the same `idempotency_key` within
-    /// 24 hours imports nothing and returns what the first imported. Needs
-    /// the scope `content:write`.
+    /// Imports the content package `archive`, a ZIP archive that is to the
+    /// content held what `query` says, into a root of its own. A request repeated with the same `idempotency_key` within
+    /// 24 hours imports nothing and returns what the first imported. Each has
+    /// [`HttpClient::UPLOAD_TIMEOUT`]. Needs the scope `content:write`.
     ///
     /// # Errors
     ///
@@ -278,12 +314,15 @@ impl Client {
     pub async fn import_package(
         &self,
         archive: impl Into<Bytes>,
+        query: &ImportQuery<'_>,
         idempotency_key: &str,
     ) -> Result<Import, RequestError> {
         let request = self
             .post_once(&["packages"], idempotency_key)
+            .query(query)
             .header(CONTENT_TYPE, ZIP_MEDIA_TYPE)
-            .body(archive.into());
+            .body(archive.into())
+            .timeout(HttpClient::UPLOAD_TIMEOUT);
         // Each item and each asset takes some 250 bytes of the answer, which
         // for a package of 2,000 of both passes a mebibyte.
         self.send_passing_over_within(request, MAX_IMPORT_BYTES)
@@ -335,7 +374,7 @@ impl Client {
                 items: Some(items.to_vec()),
                 sections: Some(sections.to_vec()),
             });
-        self.send(request).await
+        self.send_within(request, MAX_ROOT_BYTES).await
     }
 
     /// Creates the content object, of an identifier of the type `I`, that the
@@ -383,8 +422,8 @@ impl Client {
 
     /// Stores `file`, of `media_type`, as an asset at `path` of `root`, which
     /// the root's documents then refer to. A request repeated with the same
-    /// `idempotency_key` within 24 hours stores nothing. Needs the scope
-    /// `content:write`.
+    /// `idempotency_key` within 24 hours stores nothing. Each has
+    /// [`HttpClient::UPLOAD_TIMEOUT`]. Needs the scope `content:write`.
     ///
     /// # Errors
     ///
@@ -402,7 +441,8 @@ impl Client {
             .post_once(&["assets"], idempotency_key)
             .query(&[("root", root.as_str()), ("path", path)])
             .header(CONTENT_TYPE, media_type)
-            .body(file.into());
+            .body(file.into())
+            .timeout(HttpClient::UPLOAD_TIMEOUT);
         self.send::<IgnoredAny>(request).await.map(drop)
     }
 

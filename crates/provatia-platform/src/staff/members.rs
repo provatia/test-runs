@@ -12,6 +12,7 @@ use provatia_api::{
     EntityTag, IfMatch, Members, MergePatch, Page, PageQuery, Tagged, fingerprint, member,
 };
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use sqlx::{PgConnection, PgPool};
 use utoipa::ToSchema;
 
@@ -31,8 +32,9 @@ use crate::api::{Created, created, filter_text};
 use crate::database::Database;
 use crate::id::{ExaminationId, OrganizationId, StaffMemberId};
 use crate::records::AuditRecord;
+use crate::records::field_change::{self, FieldChange};
 use crate::state::PublicUrl;
-use crate::text::deserialize_composed;
+use crate::text::deserialize_name;
 
 /// A staff member just created, with their invitation link.
 #[derive(Serialize, ToSchema)]
@@ -233,7 +235,7 @@ pub(crate) async fn create(
 pub(crate) struct StaffMemberFilter {
     /// Only the staff members whose display name or email address starts
     /// with this text, compared without regard to case.
-    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[serde(default, deserialize_with = "deserialize_name")]
     #[param(nullable = false)]
     starts_with: Option<String>,
 }
@@ -304,6 +306,19 @@ pub(crate) async fn get(
         .ok_or_else(|| ApiError::not_found(format!("no staff member is {staff_member}")))
 }
 
+/// What a change of a staff member gave other values, of which the record
+/// tells the roles alone, before and after.
+fn changes_between(before: &StaffMember, after: &StaffMember) -> Vec<FieldChange> {
+    let [before, after] = [before, after].map(|member| {
+        json!({
+            "display_name": member.display_name,
+            "roles": member.roles,
+            "assignments": member.assignments,
+        })
+    });
+    field_change::between(&before, &after, &|name| name == "roles")
+}
+
 #[utoipa::path(
     patch,
     path = "/staff-members/{staff_member}",
@@ -372,14 +387,17 @@ pub(crate) async fn update(
             .await
             .map_err(refusal)?
             .ok_or_else(unknown)?;
-            let records = [
-                (addressed, "staff.change_email_address"),
-                (changed, "staff.update"),
-            ]
-            .into_iter()
-            .filter(|(made, _)| *made)
-            .map(|(_, action)| AuditRecord::new(action, &staff_member))
-            .collect();
+            let mut records = Vec::new();
+            if addressed {
+                records.push(AuditRecord::new(
+                    "staff.change_email_address",
+                    &staff_member,
+                ));
+            }
+            if changed {
+                let update = AuditRecord::new("staff.update", &staff_member);
+                records.push(update.naming(changes_between(&current, &member)));
+            }
             Ok(Changed::of_each(
                 Tagged::of::<UpdateStaffMember>(member),
                 records,

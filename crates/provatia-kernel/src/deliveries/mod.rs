@@ -141,7 +141,7 @@ pub(crate) struct Delivery {
     #[schema(minimum = 1)]
     pub(crate) test_version: i32,
     /// Whether it starts new attempts.
-    state: DeliveryState,
+    pub(crate) state: DeliveryState,
     /// What a candidate may see of a completed attempt.
     pub(crate) review_policy: ReviewPolicy,
     /// When the kernel closes it and completes every attempt of it then
@@ -218,6 +218,19 @@ pub(crate) struct Delivery {
     /// How often those credentials were given anew.
     #[serde(skip)]
     engine_credential_changes: i32,
+}
+
+impl Delivery {
+    /// The versions of its test that rescorings put in place, in their order.
+    pub(crate) fn corrected_tests(&self) -> Vec<i32> {
+        self.accepted_rescorings
+            .iter()
+            .filter_map(|accepted| match &accepted.rescoring {
+                Rescoring::Test(scoring) => Some(scoring.test_version),
+                Rescoring::Item(_) | Rescoring::Annulment(_) => None,
+            })
+            .collect()
+    }
 }
 
 /// The keys of Safe Exam Browser of a delivery, each 64 hexadecimal digits,

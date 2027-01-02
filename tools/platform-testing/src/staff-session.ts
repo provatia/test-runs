@@ -215,11 +215,14 @@ export function asCredential<Value>(
   );
 }
 
-/** What the import of the content package `archive` stored. */
+/**
+ * What the import of the content package `archive` stored, its content new
+ * versions of what has the same names.
+ */
 export function importPackage(
   archive: Uint8Array<ArrayBuffer>,
 ): Promise<ImportedPackage> {
-  return send(staffSession(), "POST", "/v1/packages", {
+  return send(staffSession(), "POST", "/v1/packages?new_versions=true", {
     contentType: "application/zip",
     content: archive,
   });

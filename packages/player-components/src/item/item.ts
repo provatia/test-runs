@@ -13,6 +13,7 @@ import { css, html, nothing, type PropertyValues } from "lit";
 
 import {
   type ActiveSupports,
+  holdsRecordings,
   NO_SUPPORTS,
   readAloudElement,
 } from "../accessibility/active-supports.js";
@@ -130,6 +131,7 @@ export class ProvatiaItem extends LocalizedElement {
     status: { attribute: false },
     secondsLeft: { attribute: false },
     readOnly: { attribute: false },
+    suspended: { attribute: false },
     highlights: { attribute: false },
     supports: { attribute: false },
     showsModalFeedback: { attribute: false },
@@ -279,6 +281,21 @@ export class ProvatiaItem extends LocalizedElement {
 
   /** Whether the item takes no response, as in a review. */
   declare readOnly: boolean;
+
+  /**
+   * Whether the attempt stands still, as while a client has it suspended,
+   * false unless the host gives another: what sounds in the item stops, no
+   * control plays it, and it goes on from where it stood afterwards. A host
+   * makes the item `readOnly` too.
+   */
+  declare suspended: boolean;
+
+  /**
+   * Takes over into the body of the question drawn anew what sounds in the one
+   * shown, given by the code that a question's media loads.
+   */
+  declare keepMedia: ((drawn: ShadowRoot | undefined) => void) | undefined;
+
   /**
    * The candidate's highlights, each shown where its region is, the item's
    * body or a shared stimulus shown, with its note where the supports turn
@@ -426,6 +443,7 @@ export class ProvatiaItem extends LocalizedElement {
     this.status = "interacting";
     this.secondsLeft = () => Infinity;
     this.readOnly = false;
+    this.suspended = false;
     this.highlights = [];
     this.supports = NO_SUPPORTS;
     this.showsModalFeedback = true;
@@ -925,6 +943,7 @@ export class ProvatiaItem extends LocalizedElement {
             registry: this.registry,
             base: new URL(this.base),
             locale: this.locale,
+            holdsMedia: holdsRecordings(this.supports),
             unloaded: (error, host) => {
               if (partsOf(this.#rendering).some((part) => part.host === host)) {
                 this.#tellUnloaded(error);
@@ -932,6 +951,7 @@ export class ProvatiaItem extends LocalizedElement {
             },
           },
           this.#shared,
+          this.keepMedia,
         );
       } catch (error) {
         rendering = { ...NOTHING_SHOWN, refusal: asError(error) };

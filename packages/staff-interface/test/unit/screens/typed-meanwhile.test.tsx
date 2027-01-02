@@ -89,6 +89,10 @@ const RECORD = {
   created_at: "2027-01-11T08:00:00Z",
 };
 
+/** What is read of that candidate, whom no examination gives a time. */
+const readRecord = (path: string): unknown =>
+  path.endsWith("/additional-times") ? { data: [] } : RECORD;
+
 const RECORD_SCREEN = (
   <CandidateRecordScreen
     id="cnd_budi"
@@ -98,7 +102,7 @@ const RECORD_SCREEN = (
 );
 
 test("a need entered while others are saved stays entered", async () => {
-  const { host, sent } = sending(RECORD_SCREEN, () => RECORD);
+  const { host, sent } = sending(RECORD_SCREEN, readRecord);
   const breaks = await fieldOf(host, NEEDS.breaks);
   breaks.closest("details")?.setAttribute("open", "");
   const time = (await fieldOf(
@@ -287,7 +291,7 @@ test.for<[string, ReactNode, string, string, unknown]>([
 ])(
   "%s chosen while another is sent stays chosen",
   async ([, screen, path, submit, answer]) => {
-    const { host, sent } = sending(screen, () => RECORD, path);
+    const { host, sent } = sending(screen, readRecord, path);
     const button = await shownButton(host, submit);
     await chooseFile(button, "first.png");
     press(button);

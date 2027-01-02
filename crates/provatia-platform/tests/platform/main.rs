@@ -1,6 +1,7 @@
 //! The assessment platform on a database of its own.
 
 mod access_codes;
+mod additional_times;
 mod api;
 mod assembled_tests;
 mod assignments;

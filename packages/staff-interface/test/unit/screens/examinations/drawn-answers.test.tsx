@@ -41,6 +41,7 @@ const RESULT = {
   attempts: [{ attempt: "att_1", number: 1, ranked: false }],
   cancellable: false,
   completed_at: "2027-02-01T09:00:00Z",
+  terminated: false,
   withdrawn: false,
   withdrawals: [],
   engine_outcomes: [],

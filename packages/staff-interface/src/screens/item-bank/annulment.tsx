@@ -6,13 +6,15 @@
  */
 import type {
   AnnulmentOfQuestion,
-  ExaminationOfQuestion,
+  ExaminationOfContent,
   RescoredExamination,
 } from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
 import { flushSync } from "react-dom";
 
-import { type Operation, useOperation } from "../../api/operation.ts";
+import { request } from "../../api/api.ts";
+import { readEvery } from "../../api/lists.ts";
+import { isStill, type Operation, useOperation } from "../../api/operation.ts";
 import { detailsAt, errorAt } from "../../api/refusal.tsx";
 import { Button, Modal, TextField } from "../../components/index.ts";
 import { Form } from "../../forms/form.tsx";
@@ -21,20 +23,26 @@ import { useStrings } from "../../locales/localization.tsx";
 import { itemBankStrings } from "../../locales/part-strings.ts";
 import { ActionLink } from "../../navigation/routing.tsx";
 import { useToast } from "../../toast.tsx";
+import { LackingResult } from "../lacking-result.tsx";
 
 /** The lines the reason starts with. */
 const REASON_LINES = 2;
 
+/** Whom giving everyone in the examination `id` the points of `question` reaches. */
+function reachPath(id: string, question: string): string {
+  return `/v1/examinations/${id}/annulments/${question}`;
+}
+
 /** The examination, and what the dialog of its annulment is closed with. */
 interface Asked {
-  readonly examination: ExaminationOfQuestion;
+  readonly examination: ExaminationOfContent;
   readonly onClose: () => void;
 }
 
 /** Asks whether everyone `reached` gets the points of `question`, and why. */
 function Asking({
   question,
-  examination: { id, title, released },
+  examination: { id, title, released, versions },
   reached: {
     candidates,
     still_writing: writing,
@@ -45,20 +53,55 @@ function Asking({
   onClose,
   onAnnulled,
   onOvertaken,
+  renew,
 }: Asked & {
   readonly question: string;
   readonly reached: AnnulmentOfQuestion;
   readonly isLatest: boolean;
   readonly onAnnulled: () => void;
-  /** Reads anew whom it reaches, which has changed since. */
+  /** Reads again whom it reaches, and with how many points. */
   readonly onOvertaken: () => Promise<void>;
+  /** Reads the examinations of the question again. */
+  readonly renew: () => Promise<void>;
 }): ReactNode {
   const { cancel } = useStrings();
   const words = itemBankStrings.useStrings().used.annulment;
   const say = useToast();
   const annulling = useOperation();
   const [reason, setReason] = useState("");
+  /** The versions of the question that score it. */
+  const scoredBy = versions.join(", ");
+  const [scoredAtFirst] = useState(scoredBy);
+  /**
+   * Whether a colleague has changed nothing of it: a right key may be in force
+   * since, which gives other points. How many people there are and how many
+   * write changes by itself, and would hold this back for as long as it does.
+   */
+  const isAsTold = async () => {
+    const isReached = await isStill(
+      request<AnnulmentOfQuestion>("GET", reachPath(id, question)),
+      (now) =>
+        now.refusal === undefined &&
+        now.maximum === maximum &&
+        now.leaves_engine_score === leavesEngineScore,
+    );
+    return isReached.ok && isReached.value
+      ? isStill(
+          readEvery<ExaminationOfContent>(
+            `/v1/content/${question}/examinations`,
+          ),
+          (every) =>
+            every.every(
+              (listed) =>
+                listed.id !== id ||
+                (listed.versions.join(", ") === scoredBy &&
+                  listed.released > 0 === released > 0),
+            ),
+        )
+      : isReached;
+  };
   const consequences = [
+    ...(scoredBy === scoredAtFirst ? [] : [words.scoredNow(scoredBy)]),
     words.reaches,
     ...(released > 0 ? [words.released] : []),
     ...(writing > 0 ? [words.stillWriting(writing)] : []),
@@ -69,7 +112,17 @@ function Asking({
     const answer = await annulling.answerTo<RescoredExamination>(
       "POST",
       `/v1/examinations/${id}/rescoring`,
-      { body: { item: question, annulled: true, reason } },
+      {
+        body: { item: question, annulled: true, reason },
+        changes: {
+          tag: undefined,
+          renew: async () => {
+            await onOvertaken();
+            await renew();
+          },
+        },
+        isAsTold,
+      },
     );
     if (answer?.ok === true) {
       say(words.done(title));
@@ -96,6 +149,7 @@ function Asking({
           onChange={setReason}
           {...errorAt(annulling.refusal, words.rules, "/reason")}
         />
+        <LackingResult examination={id} refusal={annulling.refusal} />
         <div className="provatia-dialog-actions">
           <Button type="submit" variant="primary">
             {words.give(candidates, maximum)}
@@ -141,15 +195,16 @@ export function AnnulmentButton({
   examination,
   isLatest,
   reading,
-  onAnnulled,
+  renew,
 }: {
   /** The identifier of the question. */
   readonly question: string;
-  readonly examination: ExaminationOfQuestion;
+  readonly examination: ExaminationOfContent;
   /** Whether its latest version scores the examination. */
   readonly isLatest: boolean;
   readonly reading: Operation;
-  readonly onAnnulled: () => void;
+  /** Reads the examinations of the question again. */
+  readonly renew: () => Promise<void>;
 }): ReactNode {
   const { used: words } = itemBankStrings.useStrings();
   const say = useToast();
@@ -160,12 +215,12 @@ export function AnnulmentButton({
     flushSync(onClose);
     // The button that opened the dialog goes from the row.
     focusHeading({ preventScroll: true });
-    onAnnulled();
+    void renew();
   };
   const ask = async () => {
     const read = await reading.send<AnnulmentOfQuestion>(
       "GET",
-      `/v1/examinations/${id}/annulments/${question}`,
+      reachPath(id, question),
     );
     if (read?.value.refusal === "annulled") {
       say(words.annulment.doneBefore(title));
@@ -189,6 +244,7 @@ export function AnnulmentButton({
           onClose={onClose}
           onAnnulled={finish}
           onOvertaken={ask}
+          renew={renew}
         />
       ) : (
         <Refused

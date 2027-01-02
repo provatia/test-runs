@@ -1,10 +1,12 @@
 //! What a candidate is shown with an item besides its markup: the shared
-//! stimuli it presents, in the versions its test version pins, read with
-//! their parts; the rubric blocks shown to candidates that apply at its
-//! position; and the test feedback visible. Each has its asset references
-//! replaced by asset URLs, and each document a candidate is shown, the item
-//! included, is shown without its catalogs: the catalog cards an attempt's
-//! PNP document selects reach the candidate apart from them.
+//! stimuli it presents, in the versions pinned by the test version of the
+//! last rescoring with one before the attempt started, or else by the
+//! delivered one, read with their parts; the rubric blocks shown to
+//! candidates that apply at its position; and the test feedback visible.
+//! Each has its asset references replaced by asset URLs, and each document a
+//! candidate is shown, the item included, is shown without its catalogs: the
+//! catalog cards an attempt's PNP document selects reach the candidate apart
+//! from them.
 
 use std::ops::RangeInclusive;
 use std::sync::Arc;
@@ -16,7 +18,7 @@ use provatia_qti::{
     TestFeedbackAccess,
 };
 use provatia_qti_package::{MANIFEST, resolve_href};
-use provatia_qti_runtime::{ItemKey, TestSession};
+use provatia_qti_runtime::{ItemContent, ItemKey, TestSession};
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -313,6 +315,24 @@ pub(super) fn presented_item(
     let mut shown = attempt.session.presented(&attempt.record.content, key)?;
     shown.rewrite_asset_references(grant.urls_in(location));
     Some(shown)
+}
+
+/// An item of a completed attempt as `present` presents a version of it, with
+/// the asset URLs of `grant`: `delivered`, explained by the version that scored
+/// it, `scored`, where that is another ([`AssessmentItem::explained_by`]).
+pub(super) fn explained_item(
+    (delivered, scored): (&CachedItem, Option<&CachedItem>),
+    grant: &AssetGrant,
+    present: impl Fn(&ItemContent) -> AssessmentItem,
+) -> AssessmentItem {
+    let mut shown = present(&delivered.content);
+    let asked = grant.urls_in(&delivered.location);
+    if let Some(scored) = scored {
+        let explained = grant.urls_in(&scored.location);
+        return shown.explained_by(present(&scored.content), asked, explained);
+    }
+    shown.rewrite_asset_references(asked);
+    shown
 }
 
 /// The test feedback that the outcomes of `attempt` make visible beside the
