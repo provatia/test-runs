@@ -28,7 +28,7 @@ use crate::attempts::presentation::{
 };
 use crate::attempts::recorded;
 use crate::attempts::result::ResultStatus;
-use crate::attempts::right_answers::is_right;
+use crate::attempts::right_answers::{Score, is_right};
 use crate::attempts::session::AttemptSession;
 use crate::attempts::status::AttemptStatus;
 use crate::content::cache::ContentCache;
@@ -91,10 +91,12 @@ struct ReviewedItem {
     #[schema(nullable = false, minimum = 2)]
     last_number: Option<usize>,
     /// The item as QTI XML, as the candidate was shown it, in the version
-    /// delivered, which a rescoring leaves as it was, without catalogs,
-    /// with the feedback its final outcomes make visible where the review
-    /// policy shows solutions and the effective `show-feedback` is true or
-    /// the item is adaptive, and with path-absolute asset URLs.
+    /// delivered, without catalogs, with path-absolute asset URLs, and, where
+    /// the review policy shows solutions and the effective `show-feedback` is
+    /// true or the item is adaptive, with the feedback its final outcomes make
+    /// visible. The feedback is that of the version that scored the item. Where
+    /// a rescoring put it in place and it asks otherwise, of its body only the
+    /// blocks directly in it are given, each after the answer it follows there.
     markup: String,
     /// The shared stimuli the item presents, as in the item view.
     stimuli: Vec<PresentedStimulus>,
@@ -127,6 +129,12 @@ struct ReviewedItem {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false, value_type = Option<BTreeMap<String, QtiValue>>)]
     outcomes: Option<BTreeMap<Identifier, Value>>,
+    /// Where `outcomes` is given: the greatest value the item declares its
+    /// `SCORE` normally takes, where it does, or the points of the item, where
+    /// it is annulled.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    maximum_score: Option<f64>,
     /// Where `outcomes` is given: the outcomes it leaves out because they
     /// rest on an external score still awaited.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -315,9 +323,10 @@ impl Reviewed<'_> {
 
     /// The markup of the item `planned`, delivered as `delivered`, as the
     /// candidate reviews it: with the feedback
-    /// `TestSession::item_feedback` gives where the review policy returns item
-    /// feedback and the item is not annulled, withheld otherwise; once
-    /// `catalogs` has collected the cards it selects in it.
+    /// `TestSession::item_feedback` gives, of the version that scored it, where
+    /// the review policy returns item feedback and the item is not annulled,
+    /// withheld otherwise; once `catalogs` has collected the cards it selects
+    /// in it.
     fn markup(
         &self,
         planned: &PlannedItem,
@@ -333,8 +342,14 @@ impl Reviewed<'_> {
             })
             .flatten()
             .unwrap_or(Feedback::Withheld);
-        let mut shown = session.presented(&delivered.content, feedback);
-        shown.rewrite_asset_references(self.grant.urls_in(&delivered.location));
+        // Without its feedback, nothing of the item explains.
+        let scored = match feedback {
+            Feedback::Shown => self.attempt.rescored_by(planned)?,
+            Feedback::Withheld => None,
+        };
+        let shown = presentation::explained_item((delivered, scored), self.grant, |version| {
+            session.presented(version, feedback)
+        });
         Ok(catalogs.markup(CardDocument::Item, shown))
     }
 
@@ -376,6 +391,9 @@ impl Reviewed<'_> {
                 outcomes.retain(|outcome, _| !unsettled.contains(outcome));
                 outcomes
             }),
+            maximum_score: unsettled
+                .as_ref()
+                .and_then(|_| Score::of(content.item(), &session).attainable(content)),
             unsettled_outcomes: unsettled.map(|unsettled| unsettled.into_iter().cloned().collect()),
             portable_custom_interactions,
             catalog_cards: catalogs.into_cards(),
