@@ -1,6 +1,6 @@
 import type { SupportStrings } from "./locale.js";
 
-/** The names of the supports, in Indonesian. */
+/** The names of the supports, and the words of their cards, in Indonesian. */
 export const INDONESIAN_SUPPORTS: SupportStrings = {
   "high-contrast": "Kontras tinggi",
   "layout-single-column": "Satu kolom",
@@ -21,6 +21,13 @@ export const INDONESIAN_SUPPORTS: SupportStrings = {
   tactile: "Panduan taktil",
   transcript: "Transkrip",
   spoken: "Pembacaan nyaring",
+  "screen-reader": "Putar rekaman sendiri",
   "spell-checker-on-screen": "Pemeriksa ejaan",
   "note-taking-on-screen": "Catatan",
+  cards: {
+    download: (file) => `Unduh ${file}`,
+    downloadFailed: (file) =>
+      `Berkas “${file}” tidak dapat diunduh. Coba lagi.`,
+    glossary: (term) => ["Definisi ", term],
+  },
 };

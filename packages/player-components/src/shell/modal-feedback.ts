@@ -8,6 +8,7 @@ import { css, html, nothing, type PropertyValues } from "lit";
 import { declaredLanguage } from "../accessibility/languages.js";
 import { contentChange, withoutGrants } from "../content/content-changes.js";
 import { childrenNamed, qtiElement } from "../content/content-document.js";
+import { coverPage } from "../content/covered-page.js";
 import { modalFeedbackParts } from "../item/item-rendering.js";
 import { FeedbackElement } from "./feedback-element.js";
 
@@ -132,6 +133,11 @@ export class ProvatiaModalFeedback extends FeedbackElement {
     this.submissions = 0;
   }
 
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.#cover();
+  }
+
   protected override willUpdate(changed: PropertyValues<this>): void {
     const { markup, catalogCards } = this;
     this.follow(
@@ -161,12 +167,26 @@ export class ProvatiaModalFeedback extends FeedbackElement {
     );
   }
 
+  protected override updated(changed: PropertyValues<this>): void {
+    super.updated(changed);
+    this.#open();
+    this.#cover();
+  }
+
+  /** Has the page beneath the dialog make no sound while that is open. */
+  #cover(): void {
+    coverPage(
+      this,
+      this.isConnected &&
+        this.renderRoot.querySelector("dialog")?.open === true,
+    );
+  }
+
   /**
    * Opens the dialog once for each markup and submission, so that an update
    * that keeps both does not open it again after the candidate closed it.
    */
-  protected override updated(changed: PropertyValues<this>): void {
-    super.updated(changed);
+  #open(): void {
     if (this.parts.length === 0) {
       this.#openedFor = undefined;
       return;
@@ -200,7 +220,7 @@ export class ProvatiaModalFeedback extends FeedbackElement {
       return nothing;
     }
     const { language, strings } = locale;
-    const { label, close } = strings.later.feedback;
+    const { label, close, readAloud } = strings.later.feedback;
     return html`<dialog
       part="feedback"
       class="provatia-floating provatia-dialog"
@@ -208,6 +228,10 @@ export class ProvatiaModalFeedback extends FeedbackElement {
       aria-describedby=${this.#isParagraph ? "sections" : nothing}
       @close=${() => {
         this.readAloud.clear();
+        this.#cover();
+        // Safari leaves it on the control for a while, though that is hidden,
+        // and whoever gives it back would find it taken.
+        (this.shadowRoot?.activeElement as HTMLElement | null)?.blur();
         this.dispatchEvent(new Event("close"));
       }}
     >
@@ -219,7 +243,7 @@ export class ProvatiaModalFeedback extends FeedbackElement {
       >
         ${label}
       </h2>
-      ${this.readAloud.button(strings.readAloud.startFeedback)}
+      ${this.readAloud.button(readAloud)}
       <div id="sections" class="sections">
         ${this.parts.map(({ host }) => host)}
       </div>
