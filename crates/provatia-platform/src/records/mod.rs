@@ -8,6 +8,7 @@
 pub(crate) mod audit;
 pub mod event_type;
 pub(crate) mod events;
+pub(crate) mod field_change;
 pub mod unconfirmed;
 
 use std::collections::HashMap;
@@ -18,6 +19,7 @@ use provatia_kernel_client::AttemptId;
 use serde::{Serialize, Serializer};
 use serde_json::Value;
 use sqlx::postgres::PgRow;
+use sqlx::types::Json;
 use sqlx::{FromRow, PgConnection, PgPool, QueryBuilder, Row};
 use thiserror::Error;
 use time::{Duration, OffsetDateTime};
@@ -25,6 +27,7 @@ use utoipa::ToSchema;
 use uuid::{ContextV7, Timestamp, Uuid};
 
 use self::event_type::EventType;
+use self::field_change::FieldChange;
 use crate::database::{organization_transaction, read_time};
 use crate::id::{AuditRecordId, EntryId, OrganizationId, PlatformCredentialId, StaffMemberId};
 use crate::kernel::HeldIdentifier;
@@ -69,7 +72,7 @@ impl Actor {
 
     /// The actor of the kind `kind` with the identifier `id`, as a row holds
     /// them.
-    fn read(kind: &str, id: Option<Uuid>) -> Result<Self, sqlx::Error> {
+    pub(crate) fn read(kind: &str, id: Option<Uuid>) -> Result<Self, sqlx::Error> {
         match (kind, id) {
             ("staff_member", Some(id)) => Ok(Self::StaffMember(StaffMemberId::from(id))),
             ("platform_credential", Some(id)) => {
@@ -193,7 +196,8 @@ pub(crate) struct RecordedAudit {
     /// Its identifier.
     #[sqlx(rename = "audit_record_id")]
     pub(crate) id: AuditRecordId,
-    /// When its change was made.
+    /// When its change was made, or was asked for where the kernel's answer
+    /// was lost.
     #[serde(with = "time::serde::rfc3339")]
     pub(crate) recorded_at: OffsetDateTime,
     /// Who made it: the identifier of a staff member or of a platform
@@ -206,6 +210,12 @@ pub(crate) struct RecordedAudit {
     pub(crate) action: String,
     /// The identifier of the resource it concerned.
     pub(crate) resource: String,
+    /// The fields it changed, of a change to an examination or to the
+    /// additional time of an entry.
+    #[sqlx(json(nullable))]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    pub(crate) changes: Option<Vec<FieldChange>>,
 }
 
 /// The audit records a list is limited to: each field given limits it.
@@ -231,6 +241,12 @@ pub struct AuditRecord {
     pub(crate) action: &'static str,
     /// The identifier of the resource it concerned, as the API writes it.
     pub(crate) resource: String,
+    /// The fields it changed, of an action whose record names them.
+    pub(crate) changes: Option<Vec<FieldChange>>,
+    /// When it was asked for, of a change whose answer from the kernel may
+    /// have been lost; without it, the record holds the time of the
+    /// transaction that writes it.
+    asked_at: Option<OffsetDateTime>,
 }
 
 impl AuditRecord {
@@ -240,6 +256,24 @@ impl AuditRecord {
         Self {
             action,
             resource: resource.to_string(),
+            changes: None,
+            asked_at: None,
+        }
+    }
+
+    /// The record, holding the time `at`, when it was asked for.
+    pub(crate) fn asked_at(self, at: OffsetDateTime) -> Self {
+        Self {
+            asked_at: Some(at),
+            ..self
+        }
+    }
+
+    /// The record, naming `changes`.
+    pub(crate) fn naming(self, changes: Vec<FieldChange>) -> Self {
+        Self {
+            changes: Some(changes),
+            ..self
         }
     }
 }
@@ -351,7 +385,7 @@ pub async fn write(
         let in_order = ContextV7::new();
         let ids: Vec<AuditRecordId> = records
             .iter()
-            .map(|_| identifier_at(now, &in_order))
+            .map(|record| identifier_at(record.asked_at.unwrap_or(now), &in_order))
             .collect();
         let times: Vec<OffsetDateTime> = ids.iter().map(|id| generated_at(id.uuid())).collect();
         let actions: Vec<&str> = records.iter().map(|record| record.action).collect();
@@ -359,12 +393,17 @@ pub async fn write(
             .iter()
             .map(|record| record.resource.as_str())
             .collect();
+        let changes: Vec<_> = records
+            .iter()
+            .map(|record| record.changes.as_ref().map(Json))
+            .collect();
         sqlx::query(
             "INSERT INTO audit_records
-               (organization_id, audit_record_id, recorded_at, actor, actor_id, action, resource)
-             SELECT $1, id, recorded_at, $2, $3, action, resource
-             FROM unnest($4::uuid[], $5::timestamptz[], $6::text[], $7::text[])
-               AS record (id, recorded_at, action, resource)",
+               (organization_id, audit_record_id, recorded_at, actor, actor_id, action, resource,
+                changes)
+             SELECT $1, id, recorded_at, $2, $3, action, resource, changes
+             FROM unnest($4::uuid[], $5::timestamptz[], $6::text[], $7::text[], $8::jsonb[])
+               AS record (id, recorded_at, action, resource, changes)",
         )
         .bind(organization)
         .bind(actor.kind())
@@ -373,6 +412,7 @@ pub async fn write(
         .bind(&times)
         .bind(&actions)
         .bind(&resources)
+        .bind(&changes)
         .execute(&mut *transaction)
         .await?;
     }
@@ -453,7 +493,7 @@ pub(crate) async fn list(
     page: Option<PageRequest>,
 ) -> Result<Vec<RecordedAudit>, sqlx::Error> {
     let mut statement = QueryBuilder::new(
-        "SELECT audit_record_id, recorded_at, actor, actor_id, action, resource
+        "SELECT audit_record_id, recorded_at, actor, actor_id, action, resource, changes
          FROM audit_records WHERE true",
     );
     if let Some(after) = page.and_then(PageRequest::after) {
@@ -691,12 +731,13 @@ pub(crate) async fn list_waiting_since(
     Ok(rows.into_iter().collect())
 }
 
-/// The identifier of an audit record made at `now`, the database's time and
-/// not that of this computer, so that the records of every instance stand in
-/// one order: later than each that `in_order` made before it.
-fn identifier_at(now: OffsetDateTime, in_order: &ContextV7) -> AuditRecordId {
-    let seconds = u64::try_from(now.unix_timestamp()).expect("the database's time is after 1970");
-    let made = Timestamp::from_unix(in_order, seconds, now.nanosecond());
+/// The identifier of an audit record of what was asked for at `at`, the
+/// database's time and not that of this computer, so that the records of every
+/// instance stand in one order: later than each of the same time that
+/// `in_order` made before it.
+fn identifier_at(at: OffsetDateTime, in_order: &ContextV7) -> AuditRecordId {
+    let seconds = u64::try_from(at.unix_timestamp()).expect("the database's time is after 1970");
+    let made = Timestamp::from_unix(in_order, seconds, at.nanosecond());
     Uuid::new_v7(made).into()
 }
 
