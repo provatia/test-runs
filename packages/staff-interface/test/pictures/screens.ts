@@ -17,6 +17,7 @@ import { selectWords } from "@provatia/platform-testing/staff-screens";
 import { type Answers, refusal } from "@provatia/platform-testing/stand-in";
 
 import type { ScreenPath } from "../../src/navigation/paths.ts";
+import { NO_RESULT } from "../release-counts.ts";
 import type { AllStrings } from "../strings.ts";
 import { ENGLISH_FOR_GUIDES } from "../test-templates.ts";
 import {
@@ -25,6 +26,7 @@ import {
   ADMINISTRATOR,
   ASSEMBLY,
   AT,
+  CHANGED_WHILE_OPEN,
   CLOSED,
   CORRECTED,
   DRAFT,
@@ -39,9 +41,11 @@ import {
   MARKERS,
   MEMBERS,
   NOT_EXCHANGEABLE,
+  ONE_HELD,
   OPEN,
   page as pageOf,
   PASSAGE,
+  PASSAGE_CORRECTED,
   PICTURE_STORED,
   PRACTICE,
   QUESTION,
@@ -53,9 +57,11 @@ import {
   RESULT,
   RESULT_READ,
   RESULTS,
+  REWORDED,
   SOUND_READ,
   STAFF_IMPORTED,
   TAKEN,
+  TEST,
   underWay,
   UNLIKE,
 } from "./stand-in.ts";
@@ -299,6 +305,11 @@ const choosePhotos: Step = async (page) => {
 
 const EMPTY = pageOf([]);
 
+/** The answers where what the open examination presents was changed since. */
+const CHANGED: Answers = {
+  [`GET /v1${AT.open}/corrected-content`]: pageOf(CHANGED_WHILE_OPEN),
+};
+
 /** Where a template of several test parts is filled. */
 const TEMPLATE = `/item-bank/templates/${ENGLISH_FOR_GUIDES.id}`;
 
@@ -376,6 +387,16 @@ export function screens(
       covers_every_entry: false,
       rooms: [{ name: "Lab 2", entries: 5, without_attempt: 4 }],
       without_room: { entries: 0, without_attempt: 0 },
+      // Who does not read the item bank is told of no question by its title.
+      shared_items: examination.shared_items?.map((shared) => ({
+        ...shared,
+        titles: undefined,
+        annulled_titles: undefined,
+      })),
+      superseded_content: examination.superseded_content?.map((corrected) => ({
+        ...corrected,
+        title: undefined,
+      })),
     },
   });
   /**
@@ -384,15 +405,22 @@ export function screens(
    */
   const ofMovingSeveral = (
     leftOut: readonly object[],
+    takenAlong: readonly object[],
     ...then: readonly Step[]
   ): Shown => ({
     at: `${AT.open}/invigilation/move`,
     answers: {
       [`GET /v1${AT.open}/observation`]: underWay,
       [`GET /v1/tests/${OPEN.test}`]: {
-        timed_units: [{ identifier: "P1", title: "Mechanics" }],
+        timed_units: [
+          { identifier: "P1", title: "Mechanics" },
+          { identifier: "P2", title: "Optics" },
+        ],
       },
-      [`POST /v1${AT.practice}/entries`]: { added: [], left_out: leftOut },
+      [`POST /v1${AT.practice}/entries`]: {
+        added: takenAlong,
+        left_out: leftOut,
+      },
       ...Object.fromEntries(
         ABSENT.map((entry, index) => [
           `POST /v1${AT.open}/entries/${entry.id}/move`,
@@ -522,6 +550,7 @@ export function screens(
       },
       "new examination, like another": {
         at: `/examinations/new?like=${CLOSED.id}`,
+        answers: { [`GET /v1/tests/${TEST.id}`]: { ...TEST, version: 4 } },
       },
     },
     "/examinations/:examination": {
@@ -533,6 +562,10 @@ export function screens(
       "examination, open, to an invigilator": {
         at: AT.open,
         answers: toTheStaffOfLab2(OPEN),
+      },
+      "examination, open, its content changed": {
+        at: AT.open,
+        answers: CHANGED,
       },
       "examination, entered alone": { at: AT.practice },
       "examination, a draft": { at: AT.draft },
@@ -655,6 +688,29 @@ export function screens(
     "/examinations/:examination/rooms/:room": {
       room: { at: `${AT.open}/rooms/Lab%203` },
     },
+    "/examinations/:examination/room-times": {
+      "times of several rooms": {
+        at: `${AT.draft}/room-times`,
+        answers: {
+          [`GET /v1/examinations/${DRAFT.id}`]: {
+            ...DRAFT,
+            entries: 60,
+            rooms: ["Lab 1", "Lab 2", "Lab 3"].map((name, place) => ({
+              name,
+              ...(place === 0
+                ? { opens_at: DRAFT.opens_at, closes_at: DRAFT.closes_at }
+                : {}),
+              entries: 20,
+              without_attempt: 20,
+            })),
+            without_room: { entries: 0, without_attempt: 0 },
+          } satisfies ExaminationInFull,
+        },
+        then: async (page) => {
+          await page.getByRole("checkbox", { name: "Lab 3" }).check();
+        },
+      },
+    },
     "/examinations/:examination/room-division": {
       "candidates divided among rooms": {
         at: `${AT.draft}/room-division`,
@@ -700,11 +756,13 @@ export function screens(
             not_started: 0,
             completed: 0,
             may_start_again: 0,
+            may_cancel_result: 0,
             absent: 0,
             still_to_come: 0,
             refused: 0,
             withdrawn: 0,
             examination_suspended: false,
+            cut_short: 0,
             timed_units: [],
           } satisfies ObservationCounts,
         },
@@ -716,17 +774,19 @@ export function screens(
       },
     },
     "/examinations/:examination/invigilation/move": {
-      "candidates to move": ofMovingSeveral([]),
+      "candidates to move": ofMovingSeveral([], []),
       "candidates to move, without their time": ofMovingSeveral(
         [
           { field: "/additional_seconds/P1", entries: 2 },
           { field: "/context_values/CHOSEN_PARTS", entries: 2 },
           { field: "/outcomes/FIRST_STAGE", entries: 1 },
         ],
+        [{ additional_seconds: { P2: 600 } }],
         moveThem,
         see(strings.leftOut.goOn),
       ),
       "candidates moved": ofMovingSeveral(
+        [],
         [],
         moveThem,
         see(strings.moves.formerCodes),
@@ -817,24 +877,32 @@ export function screens(
         at: `${AT.closed}/results`,
         answers: {
           [`GET /v1${AT.closed}/results`]: EMPTY,
-          [`GET /v1${AT.closed}/release`]: {
-            not_final: 0,
-            releasable: 0,
-            releasable_entries: [],
-            releasable_with_incidents: [],
-            released: 0,
-            results: 0,
-            not_rescored: 0,
-            keys_to_check: [],
-            keys_unchecked: [],
-            keys_counted: true,
-            wrong_options_lead: false,
-          },
+          [`GET /v1${AT.closed}/release`]: NO_RESULT,
         },
       },
       "results, keys to check": {
         at: `${AT.closed}/results`,
         answers: { [`GET /v1${AT.closed}/release`]: KEYS_TO_CHECK },
+      },
+      "results, one held back": {
+        at: `${AT.closed}/results`,
+        answers: {
+          [`GET /v1${AT.closed}/results`]: pageOf(
+            RESULTS.map((entry) =>
+              ONE_HELD.held_entries.includes(entry.entry)
+                ? {
+                    ...entry,
+                    hold: {
+                      held_at: "2027-01-11T02:18:00Z",
+                      held_by: MEMBERS[0]?.id ?? "",
+                      reason: "Someone else may have sat for them.",
+                    },
+                  }
+                : entry,
+            ),
+          ),
+          [`GET /v1${AT.closed}/release`]: ONE_HELD,
+        },
       },
       "results, an old score left": {
         at: `${AT.closed}/results`,
@@ -888,6 +956,33 @@ export function screens(
           },
         },
       },
+      "results, a release before the last mark": {
+        at: `${AT.closed}/results`,
+        answers: {
+          [`GET /v1${AT.closed}`]: {
+            ...CLOSED,
+            rank: { outcomes: ["SCORE"], shown_to_candidates: true },
+          },
+          [`GET /v1${AT.closed}/results`]: pageOf(
+            RESULTS.map((entry, index) =>
+              index > 1
+                ? entry
+                : {
+                    ...entry,
+                    rank: {
+                      attempt: entry.attempts[0]?.attempt,
+                      rank: index + 1,
+                      ranked: 2,
+                      final: false,
+                      to_rank: 1,
+                    },
+                  },
+            ),
+          ),
+          [`GET /v1${AT.closed}/release`]: { ...RELEASE, to_rank: 1 },
+        },
+        then: press(strings.results.release(RELEASE.releasable)),
+      },
       "results, more": {
         at: `${AT.closed}/results`,
         then: press(strings.more),
@@ -909,6 +1004,21 @@ export function screens(
           ),
         },
       },
+      "rescoring, reworded and put back": {
+        at: `${AT.closed}/results/rescoring`,
+        answers: {
+          [`GET /v1${AT.closed}/corrected-content`]: pageOf(REWORDED),
+        },
+      },
+      "rescoring, passages and a question set": {
+        at: `${AT.open}/results/rescoring`,
+        answers: CHANGED,
+      },
+      "rescoring, a passage to use": {
+        at: `${AT.open}/results/rescoring`,
+        answers: CHANGED,
+        then: press(strings.results.rescoreWith(TEST.title)),
+      },
       "rescoring, nothing corrected": {
         at: `${AT.closed}/results/rescoring`,
         answers: { [`GET /v1${AT.closed}/corrected-content`]: EMPTY },
@@ -928,13 +1038,17 @@ export function screens(
                   kind: "item",
                   title: ITEM.title,
                   version: 2,
+                  reason: "The key was B, and C is right",
                   asked_at: "2027-01-11T01:10:00Z",
-                  asked_by: ADMINISTRATOR.display_name,
+                  asked_by: ADMINISTRATOR.id,
                 },
               ],
               ended_at: "2027-01-11T01:10:04Z",
               scores_changed: 1,
               ranks_changed: 3,
+              passes_lost: 0,
+              passes_gained: 0,
+              no_longer_listed: 1,
             },
           },
         },
@@ -958,7 +1072,13 @@ export function screens(
             released_at: "2027-01-09T03:00:00Z",
             released_by: ADMINISTRATOR.id,
             report_number: "7K3M9QX2T4HW8RNC",
-            rank: { attempt: RESULT.attempt, rank: 12, ranked: 500 },
+            rank: {
+              attempt: RESULT.attempt,
+              rank: 12,
+              ranked: 500,
+              final: false,
+              to_rank: 3,
+            },
             candidate_outcomes: [
               ...RESULT.candidate_outcomes,
               {
@@ -992,6 +1112,7 @@ export function screens(
                   },
                 ],
                 annulled: [],
+                rescorings: [],
               },
             ],
           } satisfies ResultOfOneAttempt,
@@ -1064,6 +1185,12 @@ export function screens(
     "/examinations/:examination/results/:attempt/withdrawal": {
       "result to withdraw": { at: `${AT.result}/withdrawal` },
     },
+    "/examinations/:examination/results/:attempt/termination": {
+      "candidate to clear of misconduct": { at: `${AT.result}/termination` },
+    },
+    "/examinations/:examination/results/:attempt/hold": {
+      "result to hold back": { at: `${AT.result}/hold` },
+    },
     "/examinations/:examination/results/:attempt/:scored": {
       "score to correct": { at: AT.scored },
     },
@@ -1080,6 +1207,29 @@ export function screens(
     },
     "/item-bank/import": {
       "package to import": { at: "/item-bank/import" },
+      "package of names in use": {
+        at: "/item-bank/import",
+        answers: {
+          "POST /v1/packages": refusal(409, "qti_identifier_in_use", {
+            identifiers_in_use: {
+              count: 12,
+              documents: Array.from({ length: 10 }, (_, index) => ({
+                file: `q${String(index + 1)}.xml`,
+                qti_identifier: `q${String(index + 1)}`,
+                title: `Soal ${String(index + 1)}`,
+                content: `itm_${String(index + 1)}`,
+                content_title: `Soal ${String(index + 1)}`,
+                version: 1,
+              })),
+            },
+          }),
+        },
+        then: each(
+          chooseImport,
+          press(strings.files.import),
+          tick(itemBank.sameNames.others),
+        ),
+      },
       "package imported, two to check": {
         at: "/item-bank/import",
         answers: {
@@ -1352,7 +1502,7 @@ export function screens(
             <p><img src="data:image/png;base64,AAAA"></p>
             <p>A. Saturn</p><p>B. Neptune</p>
             <p>Answer: A</p>
-            <p>3. Which planet is nearest the Sun?</p>
+            <p>3. Which planet is <u>nearest</u> the Sun?</p>
             <p>A. Mercury</p><p>B. Earth</p>
             <p>4. How would you find out how far it is?</p>
             <p>A. By its light</p><p>B. By a guess</p><p>C. By a book</p>
@@ -1429,6 +1579,7 @@ export function screens(
       test: { at: AT.test },
       item: { at: AT.item },
       passage: { at: AT.passage },
+      "passage, corrected": { at: AT.passage, answers: PASSAGE_CORRECTED },
       "question set": { at: AT.questionSet },
       "item, corrected": { at: AT.item, answers: QUESTION_CORRECTED },
       "test, imported": { at: AT.test, answers: IMPORTED },
@@ -1789,10 +1940,31 @@ export function screens(
       candidate: { at: AT.record },
       "candidate, every access need": {
         at: AT.record,
+        answers: {
+          [`GET /v1${AT.record.replace("candidates", "candidate-records")}/additional-times`]:
+            {
+              data: [
+                {
+                  examination: DRAFT.id,
+                  examination_title: DRAFT.title,
+                  entry: AT.candidate.split("/").at(-1),
+                  additional_seconds: { P1: 600 },
+                },
+                {
+                  examination: PRACTICE.id,
+                  examination_title: PRACTICE.title,
+                  entry: "ent_practice",
+                  additional_seconds: {},
+                  cut_short_at: "2027-01-12T05:00:00Z",
+                },
+              ],
+            },
+        },
         then: each(
           open(strings.accessNeeds.change),
           open(strings.accessNeeds.more(0)),
           tick(strings.accessNeeds.supports["text-appearance"].label),
+          tick(strings.accessNeeds.supports["screen-reader"].label),
           tick(strings.accessNeeds.supports["sign-language"].label),
         ),
       },
