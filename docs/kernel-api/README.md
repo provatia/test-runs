@@ -90,6 +90,16 @@ jq '{root, tests: [.tests[] | {id, title, items}], items: [.items[] | .path], as
 
 The answer names the root that holds the package, the test with the item version it pins for each reference, the items, and the assets.
 
+A later package may hold documents whose QTI identifiers the tenant has: a corrected version of this one, or one of another author, who also began with `q1`. The kernel cannot tell which, so it refuses a package with a document that differs from the content here with 409 and `qti_identifier_in_use`, lists both in `identifiers_in_use`, and stores nothing. Send it again with what you know:
+
+| The package holds | Query |
+|---|---|
+| New versions of the content here | `?new_versions=true` |
+| Other content | `?identifier_prefix=physics-`, which goes before each identifier in the documents stored |
+| New versions of what was imported with that prefix | `?identifier_prefix=physics-&new_versions=true` |
+
+A test that names a section document by the document's own identifier, and not by that of its reference, takes no prefix: the kernel refuses it with `invalid_content`, naming the place.
+
 ### Deliver the test
 
 A delivery makes the test version available to candidates:
